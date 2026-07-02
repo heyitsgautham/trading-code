@@ -38,6 +38,13 @@
   .pos{color:#127a12} .neg{color:#c0392b}
   .disc{padding:10px 14px;color:#666;font-size:11px;border-top:1px solid var(--grid);background:#fff}
   .note{padding:6px 14px;background:#fff3cd;color:#856404;font-size:12px}
+  .abar{display:flex;gap:7px;flex-wrap:wrap;padding:7px 14px;background:#fff;border-bottom:1px solid var(--grid);font-size:12px;align-items:center}
+  .abar .a{padding:4px 9px;border-radius:5px;background:var(--band);white-space:nowrap}
+  .abar .a b{color:#1a1a1a;font-weight:700}
+  .abar .a.bull b{color:#127a12} .abar .a.bear b{color:#c0392b}
+  .badge{display:inline-block;font-size:9px;font-weight:700;padding:0 3px;border-radius:3px;margin-left:4px;vertical-align:middle;color:#fff}
+  .badge.r{background:#c0392b} .badge.s{background:#127a12}
+  td.strike.res{box-shadow:inset 0 0 0 2px #c0392b} td.strike.sup{box-shadow:inset 0 0 0 2px #127a12}
 </style>
 </head>
 <body>
@@ -60,16 +67,17 @@
   <span id="status"></span>
 </header>
 <div class="note" id="note" style="display:none"></div>
+<div class="abar" id="analytics"></div>
 <div class="wrap">
   <table>
     <thead>
-      <tr><th class="side call" colspan="6">CALL</th>
+      <tr><th class="side call" colspan="7">CALL</th>
           <th class="side" style="background:#fff">SPOT</th>
-          <th class="side put" colspan="6">PUT</th></tr>
+          <th class="side put" colspan="7">PUT</th></tr>
       <tr class="cols">
-        <th>Built Up</th><th>OI</th><th>Call OI Chg</th><th>Volume</th><th>Chg LTP</th><th>LTP</th>
+        <th>Built Up</th><th>OI</th><th>Call OI Chg</th><th>Volume</th><th>Chg LTP</th><th>LTP</th><th>IV</th>
         <th>Strike</th>
-        <th>LTP</th><th>Chg LTP</th><th>Volume</th><th>Put OI Chg</th><th>OI</th><th>Built Up</th>
+        <th>IV</th><th>LTP</th><th>Chg LTP</th><th>Volume</th><th>Put OI Chg</th><th>OI</th><th>Built Up</th>
       </tr>
       <tr class="totrow" id="totals"></tr>
     </thead>
@@ -142,9 +150,30 @@ function render(){
   data.sort((a,b)=>a.strikePrice-b.strikePrice);
 
   let cOI=0,cChg=0,cVol=0,pOI=0,pChg=0,pVol=0;
-  // find ATM strike (closest to spot)
-  let atm=null,atmDiff=Infinity;
-  data.forEach(d=>{ const df=Math.abs(d.strikePrice-spot); if(df<atmDiff){atmDiff=df;atm=d.strikePrice;} });
+  // ATM = strike closest to spot; also track max OI (S/R) and max |OI chg| (heatmap scale)
+  let atm=null,atmDiff=Infinity, sup=null,supOI=-1, res=null,resOI=-1, maxC=0,maxP=0;
+  data.forEach(d=>{
+    const df=Math.abs(d.strikePrice-spot); if(df<atmDiff){atmDiff=df;atm=d.strikePrice;}
+    const c=(d.CE&&d.CE.openInterest)||0, p=(d.PE&&d.PE.openInterest)||0;
+    if(p>supOI){supOI=p;sup=d.strikePrice;}            // max Put OI = support
+    if(c>resOI){resOI=c;res=d.strikePrice;}            // max Call OI = resistance
+    maxC=Math.max(maxC,Math.abs((d.CE&&d.CE.changeinOpenInterest)||0));
+    maxP=Math.max(maxP,Math.abs((d.PE&&d.PE.changeinOpenInterest)||0));
+  });
+
+  // Max Pain: strike minimizing total in-the-money OI value to writers (O(n^2), n<=~100)
+  let maxPain=null,minLoss=Infinity;
+  data.forEach(k=>{ const K=k.strikePrice; let loss=0;
+    data.forEach(s=>{ const S=s.strikePrice;
+      if(K>S) loss+=((s.CE&&s.CE.openInterest)||0)*(K-S);
+      if(K<S) loss+=((s.PE&&s.PE.openInterest)||0)*(S-K);
+    });
+    if(loss<minLoss){minLoss=loss;maxPain=K;}
+  });
+
+  // OI-change heatmap shading (green=OI added, red=OI shed), alpha scaled to magnitude
+  const shade=(v,max)=> (v&&max) ? `background:rgba(${v>0?'18,122,18':'192,57,43'},${Math.min(0.55,Math.abs(v)/max*0.55).toFixed(2)})` : '';
+  const iv=v=>(v&&v>0)?v.toFixed(1):'';
 
   const rows = data.map(d=>{
     const ce=d.CE||{}, pe=d.PE||{};
@@ -153,23 +182,27 @@ function render(){
     const [cbu,ccls]=buildup(ce.change, ce.changeinOpenInterest);
     const [pbu,pcls]=buildup(pe.change, pe.changeinOpenInterest);
     const atmCls = d.strikePrice===atm ? 'atm':'';
+    const srCls = d.strikePrice===res?'res':d.strikePrice===sup?'sup':'';
+    const srBadge = d.strikePrice===res?'<span class="badge r">R</span>':d.strikePrice===sup?'<span class="badge s">S</span>':'';
     return `<tr class="${atmCls}">
       <td class="buildup ${ccls}">${cbu}</td>
       <td>${fmt(ce.openInterest)}</td>
-      <td class="${sign(ce.changeinOpenInterest)}">${fmt(ce.changeinOpenInterest)}</td>
+      <td class="${sign(ce.changeinOpenInterest)}" style="${shade(ce.changeinOpenInterest,maxC)}">${fmt(ce.changeinOpenInterest)}</td>
       <td>${fmt(ce.totalTradedVolume)}</td>
       <td class="${sign(ce.change)}">${ce.change!=null?ce.change.toFixed(2):''}</td>
       <td>${ce.lastPrice!=null?ce.lastPrice.toFixed(2):''}</td>
-      <td class="strike">${fmt(d.strikePrice)}</td>
+      <td>${iv(ce.impliedVolatility)}</td>
+      <td class="strike ${srCls}">${fmt(d.strikePrice)}${srBadge}</td>
+      <td>${iv(pe.impliedVolatility)}</td>
       <td>${pe.lastPrice!=null?pe.lastPrice.toFixed(2):''}</td>
       <td class="${sign(pe.change)}">${pe.change!=null?pe.change.toFixed(2):''}</td>
       <td>${fmt(pe.totalTradedVolume)}</td>
-      <td class="${sign(pe.changeinOpenInterest)}">${fmt(pe.changeinOpenInterest)}</td>
+      <td class="${sign(pe.changeinOpenInterest)}" style="${shade(pe.changeinOpenInterest,maxP)}">${fmt(pe.changeinOpenInterest)}</td>
       <td>${fmt(pe.openInterest)}</td>
       <td class="buildup ${pcls}">${pbu}</td>
     </tr>`;
   }).join('');
-  $('rows').innerHTML = rows || '<tr><td colspan="13" style="text-align:center;padding:20px">No data for this expiry.</td></tr>';
+  $('rows').innerHTML = rows || '<tr><td colspan="15" style="text-align:center;padding:20px">No data for this expiry.</td></tr>';
   if(SCROLL_TO_ATM){
     const atmRow = $('rows').querySelector('tr.atm');
     if(atmRow) atmRow.scrollIntoView({block:'center'});
@@ -177,10 +210,30 @@ function render(){
   }
 
   $('totals').innerHTML =
-    `<td>Total→</td><td>${fmt(cOI)}</td><td>${fmt(cChg)}</td><td>${fmt(cVol)}</td><td></td><td></td>
+    `<td>Total→</td><td>${fmt(cOI)}</td><td>${fmt(cChg)}</td><td>${fmt(cVol)}</td><td></td><td></td><td></td>
      <td class="strike">—</td>
-     <td></td><td></td><td>${fmt(pVol)}</td><td>${fmt(pChg)}</td><td>${fmt(pOI)}</td><td>←Total</td>`;
-  $('pcr').textContent = 'OI PCR ' + (cOI? (pOI/cOI).toFixed(2):'—');
+     <td></td><td></td><td></td><td>${fmt(pVol)}</td><td>${fmt(pChg)}</td><td>${fmt(pOI)}</td><td>←Total</td>`;
+
+  // ---- analytics bar ----
+  const pcr = cOI? pOI/cOI : 0;
+  const pcrCls = pcr>=1.2?'bull':pcr>0&&pcr<0.8?'bear':'';
+  const pcrRead = pcr>=1.2?'bullish tilt':pcr>=0.8?'neutral':pcr>0?'bearish tilt':'—';
+  $('pcr').textContent = 'OI PCR ' + (pcr? pcr.toFixed(2):'—');
+  const atmRow = data.find(d=>d.strikePrice===atm)||{};
+  const ceL=(atmRow.CE&&atmRow.CE.lastPrice)||0, peL=(atmRow.PE&&atmRow.PE.lastPrice)||0;
+  const straddle=ceL+peL, emPct=spot?straddle/spot*100:0;
+  const ceIV=(atmRow.CE&&atmRow.CE.impliedVolatility)||0, peIV=(atmRow.PE&&atmRow.PE.impliedVolatility)||0;
+  const skew=peIV-ceIV;
+  const A=(label,val,cls='')=>`<span class="a ${cls}">${label} <b>${val}</b></span>`;
+  $('analytics').innerHTML = spot ? [
+    A('Support', fmt(sup)),
+    A('Resistance', fmt(res)),
+    A('Max Pain', fmt(maxPain)),
+    A('Exp. move', `±${straddle.toFixed(1)} (${emPct.toFixed(1)}%)`) + `<span class="a">range <b>${fmt(Math.round(spot-straddle))}–${fmt(Math.round(spot+straddle))}</b></span>`,
+    A('PCR', pcr?pcr.toFixed(2)+' '+pcrRead:'—', pcrCls),
+    A('ATM IV', `C ${ceIV.toFixed(1)} / P ${peIV.toFixed(1)}`),
+    A('IV skew', (skew>=0?'+':'')+skew.toFixed(1), skew>0?'bear':skew<0?'bull':''),
+  ].join('') : '';
 }
 
 let autoTimer = null;
