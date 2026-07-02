@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/favicon.ico">
+<title>OCD</title>
+<style>
+  :root{
+    --call:#e8f0e6; --put:#f7e7e7; --spot:#e63aa8; --grid:#d9d9d9;
+    --long-bu:#c6efce; --short-bu:#ffc7ce; --long-unw:#ffeb9c; --short-cov:#bdd7ee;
+    --hdr:#4a7a4a; --band:#f3f3f3;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:13px/1.3 -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#222;background:#fafafa}
+  header{padding:10px 14px;background:#fff;border-bottom:1px solid var(--grid);
+    display:flex;gap:18px;flex-wrap:wrap;align-items:center;position:sticky;top:0;z-index:5}
+  .ctrl{display:flex;gap:6px;align-items:center}
+  .ctrl label{font-weight:600;color:#2f5e2f}
+  select{padding:5px 8px;font-size:13px;border:1px solid #bbb;border-radius:4px;background:#fffbe6;min-width:120px}
+  .pill{padding:4px 10px;border-radius:4px;font-weight:600;background:var(--band)}
+  .spot{background:var(--spot);color:#fff}
+  .pcr{background:#dff0d8}
+  .warn{color:#a15c00;font-size:12px}
+  #status{font-size:12px;color:#888;margin-left:auto}
+  .wrap{overflow-x:auto;padding:0 0 40px}
+  table{border-collapse:collapse;width:100%;min-width:1000px;background:#fff}
+  th,td{border:1px solid var(--grid);padding:4px 8px;text-align:right;white-space:nowrap}
+  thead .side{font-style:italic;font-weight:700;text-align:center;font-size:14px}
+  thead .side.call{background:var(--call)} thead .side.put{background:var(--put)}
+  thead .cols th{background:#efefef;font-weight:700;text-align:center;position:sticky;top:52px}
+  td.strike{background:#fff8e1;font-weight:700;text-align:center}
+  tr.atm td.strike{background:var(--spot);color:#fff}
+  td.buildup{text-align:left;font-weight:600}
+  .lb{background:var(--long-bu)} .sb{background:var(--short-bu)}
+  .lu{background:var(--long-unw)} .sc{background:var(--short-cov)}
+  .totrow td{background:#fbeeee;font-weight:700}
+  .pos{color:#127a12} .neg{color:#c0392b}
+  .disc{padding:10px 14px;color:#666;font-size:11px;border-top:1px solid var(--grid);background:#fff}
+  .note{padding:6px 14px;background:#fff3cd;color:#856404;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <div class="ctrl"><label for="symbol">Stock/Index</label>
+    <select id="symbol" aria-label="Stock or Index"></select></div>
+  <div class="ctrl"><label for="expiry">Expiry</label>
+    <select id="expiry" aria-label="Expiry date"></select></div>
+  <span class="pill spot" id="spot">SPOT —</span>
+  <span class="pill pcr" id="pcr">OI PCR —</span>
+  <button id="refresh" style="padding:5px 10px">↻ Refresh</button>
+  <div class="ctrl"><label for="auto">Auto</label>
+    <select id="auto" aria-label="Auto refresh interval">
+      <option value="0">Off</option>
+      <option value="2">2s</option>
+      <option value="5" selected>5s</option>
+      <option value="10">10s</option>
+      <option value="30">30s</option>
+    </select></div>
+  <span id="status"></span>
+</header>
+<div class="note" id="note" style="display:none"></div>
+<div class="wrap">
+  <table>
+    <thead>
+      <tr><th class="side call" colspan="6">CALL</th>
+          <th class="side" style="background:#fff">SPOT</th>
+          <th class="side put" colspan="6">PUT</th></tr>
+      <tr class="cols">
+        <th>Built Up</th><th>OI</th><th>Call OI Chg</th><th>Volume</th><th>Chg LTP</th><th>LTP</th>
+        <th>Strike</th>
+        <th>LTP</th><th>Chg LTP</th><th>Volume</th><th>Put OI Chg</th><th>OI</th><th>Built Up</th>
+      </tr>
+      <tr class="totrow" id="totals"></tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+</div>
+<div class="disc">
+  <b>Disclaimer:</b> Data from NSE, delayed. Two-level delay possible
+  (source delay + your refresh interval). <b>Do not use for high-frequency or small-timeframe live trading.</b>
+  Informational only, not advice.
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const fmt = n => (n===0||n)? Number(n).toLocaleString('en-IN') : '';
+const sign = n => n>0?'pos':n<0?'neg':'';
+
+// Buildup: Chg in LTP vs Chg in OI (prompt's standard logic).
+function buildup(chgLtp, chgOi){
+  if(chgLtp>0 && chgOi>0) return ['Long Buildup','lb'];
+  if(chgLtp<0 && chgOi>0) return ['Short Buildup','sb'];
+  if(chgLtp<0 && chgOi<0) return ['Long Unwinding','lu'];
+  if(chgLtp>0 && chgOi<0) return ['Short Covering','sc'];
+  return ['',''];
+}
+
+let CHAIN = null;   // last fetched raw NSE payload
+let META = {};      // symbol -> 'index'|'equity'
+let SCROLL_TO_ATM = false;  // scroll only on symbol/expiry change, not refresh
+
+async function loadSymbols(){
+  const r = await fetch('/api/symbols'); const d = await r.json();
+  const sel = $('symbol'); sel.innerHTML='';
+  const add = (name, arr, kind) => {
+    const g = document.createElement('optgroup'); g.label=name;
+    arr.forEach(s=>{ META[s]=kind; const o=document.createElement('option'); o.value=s; o.textContent=s; g.appendChild(o); });
+    sel.appendChild(g);
+  };
+  add('Indices', d.indices, 'index');
+  add('Stocks', d.stocks, 'equity');
+  const saved = localStorage.getItem('ocd.sym');
+  sel.value = ([...sel.options].some(o=>o.value===saved) ? saved : 'NIFTY');
+}
+
+async function loadChain(keepExpiry, doScroll){
+  const sym = $('symbol').value;
+  const wantExp = keepExpiry ? $('expiry').value : '';
+  SCROLL_TO_ATM = !!doScroll;
+  $('status').textContent = 'loading '+sym+'…';
+  const r = await fetch(`/api/chain?symbol=${encodeURIComponent(sym)}&type=${META[sym]||'equity'}&expiry=${encodeURIComponent(wantExp)}`);
+  CHAIN = await r.json();
+  $('note').style.display = CHAIN._note ? 'block':'none';
+  $('note').textContent = CHAIN._note || '';
+  const rec = CHAIN.records || {};
+  const exp = $('expiry'); const prev = exp.value;
+  exp.innerHTML='';
+  const returned = (rec.data&&rec.data[0]&&rec.data[0].expiryDates) || (rec.expiryDates||[])[0];
+  (rec.expiryDates||[]).forEach(e=>{ const o=document.createElement('option'); o.value=e; o.textContent=e; exp.appendChild(o); });
+  exp.value = ([...exp.options].some(o=>o.value===prev) ? prev : returned) || '';
+  $('spot').textContent = 'SPOT ' + (rec.underlyingValue!=null? fmt(rec.underlyingValue):'—');
+  const srcTag = {fresh:'● live',cache:'● cached',stale:'⚠ STALE',sample:'⚠ SAMPLE',fallback:'⚠ offline'}[CHAIN._source] || '';
+  $('status').textContent = sym + '  ·  ' + (new Date()).toLocaleTimeString() + '  ·  ' + srcTag;
+  render();
+}
+
+function render(){
+  if(!CHAIN||!CHAIN.records) return;
+  const spot = CHAIN.records.underlyingValue;
+  const data = (CHAIN.records.data||[]).slice();  // backend already scoped to one expiry
+  data.sort((a,b)=>a.strikePrice-b.strikePrice);
+
+  let cOI=0,cChg=0,cVol=0,pOI=0,pChg=0,pVol=0;
+  // find ATM strike (closest to spot)
+  let atm=null,atmDiff=Infinity;
+  data.forEach(d=>{ const df=Math.abs(d.strikePrice-spot); if(df<atmDiff){atmDiff=df;atm=d.strikePrice;} });
+
+  const rows = data.map(d=>{
+    const ce=d.CE||{}, pe=d.PE||{};
+    cOI+=ce.openInterest||0; cChg+=ce.changeinOpenInterest||0; cVol+=ce.totalTradedVolume||0;
+    pOI+=pe.openInterest||0; pChg+=pe.changeinOpenInterest||0; pVol+=pe.totalTradedVolume||0;
+    const [cbu,ccls]=buildup(ce.change, ce.changeinOpenInterest);
+    const [pbu,pcls]=buildup(pe.change, pe.changeinOpenInterest);
+    const atmCls = d.strikePrice===atm ? 'atm':'';
+    return `<tr class="${atmCls}">
+      <td class="buildup ${ccls}">${cbu}</td>
+      <td>${fmt(ce.openInterest)}</td>
+      <td class="${sign(ce.changeinOpenInterest)}">${fmt(ce.changeinOpenInterest)}</td>
+      <td>${fmt(ce.totalTradedVolume)}</td>
+      <td class="${sign(ce.change)}">${ce.change!=null?ce.change.toFixed(2):''}</td>
+      <td>${ce.lastPrice!=null?ce.lastPrice.toFixed(2):''}</td>
+      <td class="strike">${fmt(d.strikePrice)}</td>
+      <td>${pe.lastPrice!=null?pe.lastPrice.toFixed(2):''}</td>
+      <td class="${sign(pe.change)}">${pe.change!=null?pe.change.toFixed(2):''}</td>
+      <td>${fmt(pe.totalTradedVolume)}</td>
+      <td class="${sign(pe.changeinOpenInterest)}">${fmt(pe.changeinOpenInterest)}</td>
+      <td>${fmt(pe.openInterest)}</td>
+      <td class="buildup ${pcls}">${pbu}</td>
+    </tr>`;
+  }).join('');
+  $('rows').innerHTML = rows || '<tr><td colspan="13" style="text-align:center;padding:20px">No data for this expiry.</td></tr>';
+  if(SCROLL_TO_ATM){
+    const atmRow = $('rows').querySelector('tr.atm');
+    if(atmRow) atmRow.scrollIntoView({block:'center'});
+    SCROLL_TO_ATM = false;
+  }
+
+  $('totals').innerHTML =
+    `<td>Total→</td><td>${fmt(cOI)}</td><td>${fmt(cChg)}</td><td>${fmt(cVol)}</td><td></td><td></td>
+     <td class="strike">—</td>
+     <td></td><td></td><td>${fmt(pVol)}</td><td>${fmt(pChg)}</td><td>${fmt(pOI)}</td><td>←Total</td>`;
+  $('pcr').textContent = 'OI PCR ' + (cOI? (pOI/cOI).toFixed(2):'—');
+}
+
+let autoTimer = null;
+function setAuto(){
+  if(autoTimer) clearInterval(autoTimer);
+  const secs = +$('auto').value;
+  if(secs>0) autoTimer = setInterval(() => loadChain(true), secs*1000);
+}
+$('symbol').onchange = () => { localStorage.setItem('ocd.sym', $('symbol').value); loadChain(false, true); };
+$('expiry').onchange = () => loadChain(true, true);
+$('refresh').onclick = () => loadChain(true, false);
+$('auto').onchange = () => { localStorage.setItem('ocd.auto', $('auto').value); setAuto(); };
+(async()=>{
+  $('auto').value = localStorage.getItem('ocd.auto') ?? '5';
+  await loadSymbols(); await loadChain(false, true); setAuto();
+})();
+</script>
+</body>
+</html>

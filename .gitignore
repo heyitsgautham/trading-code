@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Tooling / scratch
+.firecrawl/
+excalidraw.log
+
+# OS
+.DS_Store
