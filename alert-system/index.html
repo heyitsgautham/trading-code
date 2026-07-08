@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/favicon.ico">
+<title>F&O 15m Alert System</title>
+<style>
+  :root{
+    --bg:#0b0e14; --panel:#11151f; --line:#1e2633; --txt:#cdd6e4; --dim:#7c88a1;
+    --buy:#26d07c; --sell:#ff5c6c; --neutral:#3a4256; --warn:#f5a623;
+    --buy-bg:#0f2b1f; --sell-bg:#2b1216;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:13px/1.4 -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:var(--txt);background:var(--bg)}
+  header{padding:10px 14px;background:var(--panel);border-bottom:1px solid var(--line);
+    display:flex;gap:14px;flex-wrap:wrap;align-items:center;position:sticky;top:0;z-index:5}
+  h1{font-size:15px;margin:0;color:#fff;letter-spacing:.3px}
+  h1 span{color:var(--buy)}
+  .tf{font-size:11px;color:var(--dim);border:1px solid var(--line);border-radius:4px;padding:2px 7px}
+  .tfbtn{padding:5px 12px;font-size:13px;border:1px solid var(--line);border-radius:4px;background:#0b0f17;color:var(--dim);cursor:pointer;font-weight:600}
+  .tfbtn.sel{background:var(--buy);color:#04160d;border-color:var(--buy)}
+  .ctrl{display:flex;gap:6px;align-items:center}
+  .ctrl label{color:var(--dim)}
+  select,input{padding:5px 8px;font-size:13px;border:1px solid var(--line);border-radius:4px;background:#0b0f17;color:var(--txt)}
+  input#q{min-width:140px}
+  button{padding:5px 10px;font-size:13px;border:1px solid var(--line);border-radius:4px;background:#0b0f17;color:var(--txt);cursor:pointer}
+  button:hover{border-color:#33405a}
+  #status{font-size:12px;color:var(--dim);margin-left:auto;text-align:right}
+  .prog{height:3px;background:#0b0f17}
+  .prog>i{display:block;height:100%;background:var(--buy);width:0;transition:width .3s}
+  .counts{display:flex;gap:7px;flex-wrap:wrap;padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--line)}
+  .chip{padding:4px 11px;border-radius:20px;font-weight:600;cursor:pointer;border:1px solid var(--line);user-select:none;font-size:12px}
+  .chip.sel{outline:2px solid #445; background:#0b0f17}
+  .chip.buy{color:var(--buy)} .chip.sell{color:var(--sell)} .chip.neu{color:var(--dim)}
+  .wrap{overflow-x:auto;padding:0 0 60px}
+  table{border-collapse:collapse;width:100%;min-width:760px}
+  th,td{border-bottom:1px solid var(--line);padding:7px 12px;white-space:nowrap;text-align:left}
+  th{background:#0d1119;color:var(--dim);font-weight:600;position:sticky;top:0;cursor:pointer;font-size:11px;text-transform:uppercase;letter-spacing:.4px}
+  th.num,td.num{text-align:right;font-variant-numeric:tabular-nums}
+  td.sym{font-weight:700;color:#fff}
+  tr.buy{background:var(--buy-bg)} tr.sell{background:var(--sell-bg)}
+  tbody tr:hover td{background:#151b27}
+  .badge{font-weight:700;padding:2px 9px;border-radius:4px;font-size:12px}
+  .badge.BUY{background:var(--buy);color:#04160d} .badge.SELL{background:var(--sell);color:#1b0508}
+  .badge.NEUTRAL{color:var(--dim)} .badge.NODATA,.badge.ERROR{color:var(--warn)}
+  .dots{display:inline-flex;gap:4px}
+  .dot{width:16px;height:16px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;background:#1a2130;color:#54607a}
+  .dot.on-buy{background:var(--buy);color:#04160d} .dot.on-sell{background:var(--sell);color:#1b0508}
+  .pos{color:var(--buy)} .neg{color:var(--sell)}
+  .fresh{color:var(--warn);font-weight:700;margin-left:5px}
+  .disc{padding:12px 14px;color:var(--dim);font-size:11px;border-top:1px solid var(--line)}
+  .err{padding:10px 14px;background:var(--sell-bg);color:var(--sell);border-bottom:1px solid var(--line);display:none}
+  .login{padding:14px;background:#0f2b1f;color:var(--txt);border-bottom:1px solid var(--line);display:none;align-items:center;gap:14px}
+  .login a{background:var(--buy);color:#04160d;font-weight:700;padding:8px 16px;border-radius:6px;text-decoration:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>F&amp;O <span>Alert</span> System</h1>
+  <a class="tf" href="/supertrend/clean" style="text-decoration:none">⚡ Supertrend (cleaned)</a>
+  <a class="tf" href="/supertrend" style="text-decoration:none">raw flips</a>
+  <div class="ctrl" id="tfBar"><label>Timeframe</label></div>
+  <div class="ctrl"><label for="q">Search</label><input id="q" placeholder="symbol…" autocomplete="off"></div>
+  <label class="ctrl"><input type="checkbox" id="freshOnly" style="width:auto"> fresh cross</label>
+  <label class="ctrl"><input type="checkbox" id="notify" style="width:auto"> notify</label>
+  <button id="refresh">↻ Refresh</button>
+  <div class="ctrl"><label for="auto">Auto</label>
+    <select id="auto">
+      <option value="0">Off</option>
+      <option value="15">15s</option>
+      <option value="30" selected>30s</option>
+      <option value="60">60s</option>
+    </select></div>
+  <span id="status"></span>
+</header>
+<div class="prog"><i id="progbar"></i></div>
+<div class="login" id="login">
+  <span>🔐 Log in to your Alice Blue account to start the scan (required once per trading day).</span>
+  <a id="loginBtn" href="/login" target="_blank" rel="noopener">Login to Alice Blue</a>
+</div>
+<div class="err" id="err"></div>
+<div class="counts" id="counts"></div>
+<div class="wrap">
+  <table>
+    <thead>
+      <tr>
+        <th data-k="symbol">Stock</th>
+        <th data-k="signal">Signal</th>
+        <th data-k="_cond">Conditions</th>
+        <th class="num" data-k="close">LTP</th>
+        <th class="num" data-k="vwap">VWAP</th>
+        <th class="num" data-k="macd">MACD</th>
+        <th class="num" data-k="volume">Volume</th>
+        <th class="num" data-k="volRef">Vol avg</th>
+        <th data-k="candleTime">Candle</th>
+      </tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+</div>
+<div class="disc" id="disc"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const fmt = n => (n===0||n)? Number(n).toLocaleString('en-IN') : '—';
+const CONDS = [['vwap','V'],['channel','C'],['macd','M'],['volume','Vol']];
+
+let DATA=[], META={}, sortK='signal', sortDir=1, filterSig='SIGNALS', seen=new Set();
+let TF=null, TFS=[];
+
+const rank = s => ({BUY:0,SELL:1,NEUTRAL:2,NODATA:3,ERROR:4}[s] ?? 5);
+// analysis object for the currently selected timeframe (empty if missing)
+const A = r => (r.tf && r.tf[TF]) ? r.tf[TF] : {};
+
+function buildTfBar(){
+  const tfs = META.timeframes || [15];
+  if(JSON.stringify(tfs)===JSON.stringify(TFS)) return;   // unchanged
+  TFS = tfs;
+  if(!TF || !tfs.map(String).includes(TF))
+    TF = localStorage.getItem('alert.tf') || String(META.defaultTf || tfs[tfs.length-1]);
+  $('tfBar').innerHTML = '<label>Timeframe</label>' + tfs.map(m=>
+    `<button class="tfbtn ${String(m)===TF?'sel':''}" data-tf="${m}">${m}m</button>`).join('');
+  document.querySelectorAll('.tfbtn').forEach(b=>b.onclick=()=>{
+    TF=b.dataset.tf; localStorage.setItem('alert.tf',TF);
+    document.querySelectorAll('.tfbtn').forEach(x=>x.classList.toggle('sel',x.dataset.tf===TF));
+    render();
+  });
+}
+
+async function load(){
+  $('status').textContent='loading…';
+  try{
+    const r = await fetch('/api/alerts'); const d = await r.json();
+    DATA = d.rows||[]; META = d.meta||{};
+    const m = META;
+    buildTfBar();
+    $('progbar').style.width = (m.total? Math.round((m.scanned/m.total)*100):0)+'%';
+    const upd = m.updated? new Date(m.updated*1000).toLocaleTimeString():'—';
+    $('status').innerHTML = `cycle ${m.cycle||0} · ${m.scanned||0}/${m.total||0} scanned<br>updated ${upd}`;
+    $('login').style.display = m.needsLogin? 'flex':'none';
+    if(m.needsLogin && m.loginUrl) $('loginBtn').href = m.loginUrl;
+    $('err').style.display = m.error? 'block':'none';
+    if(m.error) $('err').textContent = '⚠ '+m.error;
+    maybeNotify();
+    render();
+  }catch(e){ $('status').textContent='error: '+e; }
+}
+
+function maybeNotify(){
+  if(!$('notify').checked || Notification.permission!=='granted') return;
+  DATA.forEach(r=>{
+    const a=A(r); if(a.signal!=='BUY'&&a.signal!=='SELL') return;
+    const key = r.symbol+':'+TF+':'+a.signal+':'+a.candleTime;
+    if(seen.has(key)) return; seen.add(key);
+    if(seen.size>2000) seen=new Set([...seen].slice(-1000));
+    new Notification(`${a.signal} ${r.symbol}`, {body:`${TF}m · LTP ${a.close} · MACD ${a.macd}`});
+  });
+}
+
+function dots(a){
+  return '<span class="dots">'+CONDS.map(([k,lbl])=>{
+    const on = a.buy&&a.buy[k]? 'on-buy' : (a.sell&&a.sell[k]? 'on-sell':'');
+    return `<span class="dot ${on}" title="${k}">${lbl[0]}</span>`;
+  }).join('')+'</span>';
+}
+
+function render(){
+  const t={BUY:0,SELL:0,NEUTRAL:0,NODATA:0,ERROR:0};
+  DATA.forEach(r=>{ const s=A(r).signal||'NODATA'; t[s]=(t[s]||0)+1; });
+  const chip=(lbl,key,cls)=>`<span class="chip ${cls} ${filterSig===key?'sel':''}" data-f="${key}">${lbl}</span>`;
+  $('counts').innerHTML =
+    chip(`Signals ${t.BUY+t.SELL}`,'SIGNALS','') +
+    chip(`Buy ${t.BUY}`,'BUY','buy') + chip(`Sell ${t.SELL}`,'SELL','sell') +
+    chip(`Neutral ${t.NEUTRAL}`,'NEUTRAL','neu') + chip(`All ${DATA.length}`,'ALL','');
+  document.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{filterSig=c.dataset.f;render();});
+
+  const q=$('q').value.trim().toUpperCase(), fresh=$('freshOnly').checked;
+  let rows = DATA.filter(r=>{
+    const a=A(r);
+    if(q && !r.symbol.includes(q)) return false;
+    if(fresh && !a.freshCross) return false;
+    if(filterSig==='ALL') return true;
+    if(filterSig==='SIGNALS') return a.signal==='BUY'||a.signal==='SELL';
+    return a.signal===filterSig;
+  });
+  rows.sort((ra,rb)=>{
+    const a=A(ra), b=A(rb); let x,y;
+    if(sortK==='signal'){ x=rank(a.signal);y=rank(b.signal); }
+    else if(sortK==='symbol'){ return ra.symbol<rb.symbol?-sortDir:ra.symbol>rb.symbol?sortDir:0; }
+    else if(sortK==='candleTime'){ x=a.candleTime||'';y=b.candleTime||''; return x<y?-sortDir:x>y?sortDir:0; }
+    else if(sortK==='_cond'){ x=(a.buyCount||0)-(a.sellCount||0);y=(b.buyCount||0)-(b.sellCount||0); }
+    else { x=a[sortK]??-Infinity;y=b[sortK]??-Infinity; }
+    return (x-y)*sortDir;
+  });
+
+  $('rows').innerHTML = rows.map(r=>{
+    const a=A(r);
+    const cls = a.signal==='BUY'?'buy':a.signal==='SELL'?'sell':'';
+    const ct = a.candleTime? a.candleTime.slice(11,16):'—';
+    return `<tr class="${cls}">
+      <td class="sym">${r.symbol}</td>
+      <td><span class="badge ${a.signal||''}">${a.signal||'—'}</span>${a.freshCross?'<span class="fresh" title="MACD crossover on this candle">✦</span>':''}</td>
+      <td>${a.buy?dots(a):'—'}</td>
+      <td class="num">${fmt(a.close)}</td>
+      <td class="num ${a.close>a.vwap?'pos':a.close<a.vwap?'neg':''}">${fmt(a.vwap)}</td>
+      <td class="num ${a.macd>0?'pos':a.macd<0?'neg':''}">${a.macd??'—'}</td>
+      <td class="num">${fmt(a.volume)}</td>
+      <td class="num">${fmt(a.volRef)}</td>
+      <td>${ct}</td>
+    </tr>`;
+  }).join('') || `<tr><td colspan="9" style="text-align:center;padding:24px;color:var(--dim)">No stocks match — scan may still be populating.</td></tr>`;
+}
+
+document.querySelectorAll('th[data-k]').forEach(th=>th.onclick=()=>{
+  const k=th.dataset.k; if(sortK===k) sortDir=-sortDir; else {sortK=k;sortDir=1;} render();
+});
+$('q').oninput=render; $('freshOnly').onchange=render; $('refresh').onclick=load;
+$('notify').onchange=e=>{ if(e.target.checked && Notification.permission==='default') Notification.requestPermission(); };
+
+let timer=null;
+function setAuto(){ if(timer)clearInterval(timer); const s=+$('auto').value; if(s>0) timer=setInterval(load,s*1000); }
+$('auto').onchange=()=>{ localStorage.setItem('alert.auto',$('auto').value); setAuto(); };
+
+$('disc').innerHTML = `<b>How signals fire (per selected timeframe):</b> BUY = close &gt; VWAP · close &gt; MAC channel · MACD line &gt; signal · volume rising — all four. SELL = the mirror. ✦ marks a MACD crossover on the latest candle. Dots show each condition: <span style="color:var(--buy)">green</span>=bullish, <span style="color:var(--sell)">red</span>=bearish, grey=neutral. Switch timeframe (top-left) to re-read the same scan at 3m or 15m — no reload. Data: Alice Blue, delayed. Informational only, not advice.`;
+
+(async()=>{ $('auto').value=localStorage.getItem('alert.auto')??'30'; await load(); setAuto(); })();
+</script>
+</body>
+</html>

@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/favicon.ico">
+<title>Supertrend Cleaned (long-only) — F&O</title>
+<style>
+  :root{
+    --bg:#0b0e14; --panel:#11151f; --line:#1e2633; --txt:#cdd6e4; --dim:#7c88a1;
+    --buy:#26d07c; --sell:#ff5c6c; --warn:#f5a623; --mut:#54607a;
+    --buy-bg:#0f2b1f; --sell-bg:#2b1216; --buy-weak:#0c1a14; --card:#0d1119;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:13px/1.4 -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:var(--txt);background:var(--bg)}
+  header{padding:10px 14px;background:var(--panel);border-bottom:1px solid var(--line);
+    display:flex;gap:12px;flex-wrap:wrap;align-items:center;position:sticky;top:0;z-index:6}
+  h1{font-size:15px;margin:0;color:#fff;letter-spacing:.3px}
+  h1 span{color:var(--buy)}
+  a.back{font-size:11px;color:var(--dim);border:1px solid var(--line);border-radius:4px;padding:3px 8px;text-decoration:none}
+  a.back:hover{border-color:#33405a;color:var(--txt)}
+  a.back.on{color:var(--buy);border-color:#2c6b4c}
+  .params{font-size:11px;color:var(--dim);border:1px solid var(--line);border-radius:4px;padding:3px 8px}
+  .tfbtn{padding:5px 12px;font-size:13px;border:1px solid var(--line);border-radius:4px;background:#0b0f17;color:var(--dim);cursor:pointer;font-weight:600}
+  .tfbtn.sel{background:var(--buy);color:#04160d;border-color:var(--buy)}
+  .chip{padding:4px 11px;border-radius:20px;font-weight:600;cursor:pointer;border:1px solid var(--line);user-select:none;font-size:12px;color:var(--dim)}
+  .chip.sel{outline:2px solid #445;background:#0b0f17;color:var(--txt)}
+  .chip.buy.sel{color:var(--buy)} .chip.sell.sel{color:var(--sell)}
+  .toggle{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dim);cursor:pointer;user-select:none;
+    border:1px solid var(--line);border-radius:4px;padding:4px 9px;background:#0b0f17}
+  .toggle input{accent-color:var(--buy);cursor:pointer}
+  .toggle.on{color:var(--txt);border-color:#2c6b4c}
+  .bellbtn{font:inherit;font-size:12px;color:var(--dim);border:1px solid var(--line);border-radius:4px;
+    padding:4px 10px;background:#0b0f17;cursor:pointer;user-select:none;white-space:nowrap}
+  .bellbtn:hover{border-color:#33405a;color:var(--txt)}
+  .bellbtn.on{color:var(--buy);border-color:#2c6b4c}
+  .bellbtn.blocked{color:var(--sell);border-color:#5a2c34}
+  input#q{padding:5px 8px;font-size:13px;border:1px solid var(--line);border-radius:4px;background:#0b0f17;color:var(--txt);min-width:130px}
+  #status{font-size:12px;color:var(--dim);margin-left:auto;text-align:right;line-height:1.5}
+  .prog{height:3px;background:#0b0f17}
+  .prog>i{display:block;height:100%;background:var(--buy);width:0;transition:width .3s}
+  .stats{display:flex;gap:8px;flex-wrap:wrap;padding:8px 14px;background:var(--card);border-bottom:1px solid var(--line)}
+  .stat{border:1px solid var(--line);border-radius:6px;padding:5px 11px;font-size:12px;color:var(--dim);display:flex;gap:7px;align-items:baseline}
+  .stat b{font-size:15px;font-weight:700;color:var(--txt);font-variant-numeric:tabular-nums}
+  .stat.buy b{color:var(--buy)} .stat.sell b{color:var(--sell)} .stat.warn b{color:var(--warn)}
+  .login{padding:14px;background:#0f2b1f;border-bottom:1px solid var(--line);display:none;align-items:center;gap:14px}
+  .login a{background:var(--buy);color:#04160d;font-weight:700;padding:8px 16px;border-radius:6px;text-decoration:none}
+  .wrap{overflow-x:auto;padding:0 0 60px}
+  table{border-collapse:collapse;width:100%;min-width:860px}
+  th,td{border-bottom:1px solid var(--line);padding:7px 12px;white-space:nowrap;text-align:left}
+  th{background:var(--card);color:var(--dim);font-weight:600;position:sticky;top:0;font-size:11px;text-transform:uppercase;letter-spacing:.4px}
+  th.num,td.num{text-align:right;font-variant-numeric:tabular-nums}
+  td.sym{font-weight:700;color:#fff;cursor:pointer}
+  td.sym:hover{color:var(--buy)}
+  td.dim{color:var(--dim)}
+  tr.buy{background:var(--buy-bg)} tr.sell{background:var(--sell-bg)}
+  tr.buy.weak{background:var(--buy-weak)} tr.buy.weak td.sym{color:var(--dim)}
+  tbody tr:hover td{background:#151b27}
+  .badge{font-weight:700;padding:2px 9px;border-radius:4px;font-size:12px}
+  .badge.BUY{background:var(--buy);color:#04160d} .badge.SELL{background:var(--sell);color:#1b0508}
+  .badge.weak{background:none;color:var(--buy);border:1px solid #2c6b4c}
+  .badge.pend{background:none;color:var(--warn);border:1px solid #6b5320}
+  .role{font-size:10px;color:var(--dim);margin-left:6px;text-transform:uppercase;letter-spacing:.3px}
+  .pill{display:inline-block;font-size:10px;font-weight:700;padding:1px 6px;border-radius:3px;margin-right:4px;
+    background:#1a2130;color:var(--mut);letter-spacing:.2px}
+  .pill.on{background:var(--buy);color:#04160d}
+  .pill.off{background:#241318;color:#9a5560}
+  .arrow.up{color:var(--buy)} .arrow.down{color:var(--sell)}
+  .fresh{color:var(--warn);font-weight:700;margin-left:6px}
+  .daysep td{background:var(--card);color:var(--dim);font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+  .disc{padding:12px 14px;color:var(--dim);font-size:11px;border-top:1px solid var(--line);line-height:1.7}
+  .disc b{color:var(--txt)}
+  .k{color:var(--buy)} .kr{color:var(--sell)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Supertrend <span>Cleaned</span></h1>
+  <a class="back" href="/">&larr; alert dashboard</a>
+  <a class="back" href="/supertrend">raw flips</a>
+  <span class="params" id="params"></span>
+  <div id="tfs" style="display:flex;gap:6px"></div>
+  <div style="display:flex;gap:6px">
+    <span class="chip sel" data-side="ALL">All</span>
+    <span class="chip buy" data-side="BUY">BUY</span>
+    <span class="chip sell" data-side="SELL">SELL</span>
+  </div>
+  <label class="toggle" id="confWrap"><input type="checkbox" id="confOnly"> confirmed only</label>
+  <button id="bell" class="bellbtn" title="Desktop notifications when a new signal appears (respects the BUY/SELL & timeframe filters)">🔕 alerts off</button>
+  <button id="bellTest" class="bellbtn" title="Fire a sample notification to preview how alerts look &amp; sound">send sample</button>
+  <input id="q" placeholder="filter symbol…">
+  <div id="status">loading…</div>
+</header>
+<div class="prog"><i id="bar"></i></div>
+<div class="login" id="login">Not connected to Alice Blue.
+  <a id="loginLink" href="/login">Login</a></div>
+<div class="stats" id="stats"></div>
+<div class="wrap">
+<table>
+<thead><tr>
+  <th>Time</th><th>Ago</th><th>Symbol</th><th>Signal</th><th>Gate</th>
+  <th class="num">Price</th><th class="num">ST&nbsp;Stop</th><th class="num">Gap</th>
+  <th class="num">VWAP</th><th class="num">Vol&nbsp;×</th>
+</tr></thead>
+<tbody id="rows"><tr><td colspan="10" style="color:var(--dim)">waiting for first scan…</td></tr></tbody>
+</table>
+</div>
+<div class="disc" id="disc"></div>
+<script>
+let side = "ALL", tfSel = null, q = "", confOnly = false;
+
+const ago = s => {
+  const d = Math.max(0, Date.now()/1000 - s);
+  if (d < 90) return Math.round(d) + "s";
+  if (d < 5400) return Math.round(d/60) + "m";
+  if (d < 129600) return (d/3600).toFixed(1) + "h";
+  return Math.round(d/86400) + "d";
+};
+const fmtT = iso => new Date(iso).toLocaleTimeString("en-IN",
+  {hour:"2-digit", minute:"2-digit", hour12:false, timeZone:"Asia/Kolkata"});
+const fmtD = iso => new Date(iso).toLocaleDateString("en-IN",
+  {weekday:"short", day:"2-digit", month:"short", timeZone:"Asia/Kolkata"});
+
+// A BUY counts as an entry only when the cleaned gate passes (ADX trend-strength
+// at the flip AND the up-flip persisted N bars). A SELL is the exit of the long,
+// so the bare flip is enough (confirmed always true server-side). A BUY that is
+// still `pending` hasn't had enough bars close to judge persistence yet.
+// Events from before the cleaning upgrade lack the field -> treat as confirmed.
+const isConfirmed = e => e.confirmed !== false;
+const isPending = e => e.side === "BUY" && e.pending === true;
+const passFilters = e =>
+  !(side !== "ALL" && e.side !== side) &&
+  !(tfSel !== null && e.tf !== tfSel) &&
+  !(q && !e.symbol.toUpperCase().includes(q)) &&
+  !(confOnly && e.side === "BUY" && !isConfirmed(e));
+
+function pill(label, ok){
+  if (ok === undefined || ok === null) return '';
+  return `<span class="pill ${ok ? "on" : "off"}">${label}</span>`;
+}
+
+function gateCell(e){
+  if (e.side === "SELL")
+    return '<span class="role">exit long</span>';
+  if (e.adxOk === undefined)   // legacy event, pre-cleaning (VWAP+vol era)
+    return e.aboveVwap === undefined ? '<span class="dim">—</span>'
+      : pill("VWAP", e.aboveVwap) + pill("VOL", e.volConfirm);
+  if (isPending(e))
+    return '<span class="role" title="not enough bars closed to confirm the hold">forming…</span>';
+  const val = e.adx == null ? '' : ` <span class="dim">${e.adx.toFixed(0)}</span>`;
+  return pill("ADX", e.adxOk) + pill("HELD", e.persisted) + val;
+}
+
+function render(){
+  const shown = cache.filter(passFilters);
+  let stat = {conf:0, pend:0, weak:0, sell:0, fresh:0};
+  for (const e of cache){
+    if (tfSel !== null && e.tf !== tfSel) continue;
+    if (e.side === "BUY"){
+      if (isPending(e)) stat.pend++;
+      else if (isConfirmed(e)) stat.conf++;
+      else stat.weak++;
+    } else stat.sell++;
+    if ((Date.now()/1000 - e.epoch) < 1800) stat.fresh++;
+  }
+  document.getElementById("stats").innerHTML =
+    `<div class="stat buy"><b>${stat.conf}</b> confirmed entries</div>` +
+    `<div class="stat warn"><b>${stat.pend}</b> forming</div>` +
+    `<div class="stat"><b>${stat.weak}</b> rejected buys</div>` +
+    `<div class="stat sell"><b>${stat.sell}</b> exits</div>` +
+    `<div class="stat warn"><b>${stat.fresh}</b> fresh (&lt;30m)</div>` +
+    `<div class="stat"><b>${shown.length}</b> shown</div>`;
+
+  const rows = [];
+  let lastDay = "", n = 0;
+  for (const e of shown){
+    if (++n > 500) break;
+    const day = fmtD(e.time);
+    if (day !== lastDay){ rows.push(`<tr class="daysep"><td colspan="10">${day}</td></tr>`); lastDay = day; }
+    const pend = isPending(e);
+    const weak = e.side === "BUY" && !pend && !isConfirmed(e);
+    const fresh = (Date.now()/1000 - e.epoch) < 1800 ? '<span class="fresh" title="within last 30 min">●</span>' : "";
+    const badge = pend ? `<span class="badge pend">BUY…</span>`
+      : weak ? `<span class="badge weak">BUY?</span>`
+      : `<span class="badge ${e.side}">${e.side}</span>`;
+    const vwapCell = e.vwap == null ? '<span class="dim">—</span>'
+      : `<span class="arrow ${e.aboveVwap ? "up" : "down"}">${e.aboveVwap ? "▲" : "▼"}</span> ${e.vwap.toFixed(2)}`;
+    const volCell = e.volRatio == null ? '<span class="dim">—</span>'
+      : `<span class="${e.volConfirm ? "k" : "dim"}">${e.volRatio.toFixed(2)}×</span>`;
+    const gapCell = e.gapPct == null ? '<span class="dim">—</span>'
+      : `${Math.abs(e.gapPct).toFixed(1)}%`;
+    rows.push(`<tr class="${e.side.toLowerCase()}${(weak || pend) ? " weak" : ""}">
+      <td>${fmtT(e.time)}${fresh}</td>
+      <td class="dim">${ago(e.epoch)}</td>
+      <td class="sym" data-sym="${e.symbol}">${e.symbol}</td>
+      <td>${badge}</td>
+      <td>${gateCell(e)}</td>
+      <td class="num">${e.price.toFixed(2)}</td>
+      <td class="num dim">${e.level.toFixed(2)}</td>
+      <td class="num dim">${gapCell}</td>
+      <td class="num">${vwapCell}</td>
+      <td class="num">${volCell}</td>
+    </tr>`);
+  }
+  document.getElementById("rows").innerHTML = rows.join("") ||
+    '<tr><td colspan="10" style="color:var(--dim)">no signals match the current filters</td></tr>';
+  document.querySelectorAll("td.sym").forEach(td => td.onclick = () => {
+    document.getElementById("q").value = td.dataset.sym; q = td.dataset.sym.toUpperCase(); render();
+  });
+}
+
+// ---- desktop notifications for new signals -------------------------------
+// A signal's identity matches the server key (symbol|tf|time). We keep a set of
+// every key we've ever observed; a key absent from it is a genuinely new flip.
+// The first load only seeds the baseline (no notification burst for the history
+// that was already on the board when you opened it). New flips arrive in bursts
+// at candle close (many F&O names flip at once), so >3 collapse into one summary.
+let notifyOn = localStorage.getItem("st.notify") === "1";
+let notifyBaselined = false;
+const seenKeys = new Set();
+const sigKey = e => `${e.symbol}|${e.tf}|${e.time}`;
+const supported = "Notification" in window;
+
+const notifyMatch = e =>          // honour the side + timeframe filters, not q/confOnly
+  !(side !== "ALL" && e.side !== side) &&
+  !(tfSel !== null && e.tf !== tfSel);
+
+function sideLabel(e){
+  if (e.side === "SELL") return "SELL · exit long";
+  if (isPending(e))      return "BUY forming";
+  if (!isConfirmed(e))   return "BUY? rejected";
+  return "BUY confirmed";
+}
+
+function updateBell(){
+  const b = document.getElementById("bell");
+  const perm = supported ? Notification.permission : "denied";
+  if (!supported){ b.textContent = "🔕 no notif support"; b.classList.add("blocked"); return; }
+  b.classList.toggle("blocked", perm === "denied");
+  b.classList.toggle("on", notifyOn && perm === "granted");
+  b.textContent = perm === "denied" ? "🔕 alerts blocked"
+    : notifyOn && perm === "granted" ? "🔔 alerts on" : "🔕 alerts off";
+}
+
+async function toggleNotify(){
+  if (!supported) return;
+  if (notifyOn){ notifyOn = false; }
+  else {
+    let perm = Notification.permission;
+    if (perm === "default") perm = await Notification.requestPermission();
+    notifyOn = perm === "granted";
+  }
+  localStorage.setItem("st.notify", notifyOn ? "1" : "0");
+  updateBell();
+}
+
+function fireNotifications(list){
+  const icon = "/favicon.ico";
+  if (list.length > 3){
+    const buys = list.filter(e => e.side === "BUY").length;
+    const sells = list.length - buys;
+    const parts = [];
+    if (buys)  parts.push(`${buys} BUY`);
+    if (sells) parts.push(`${sells} SELL`);
+    const n = new Notification(`Supertrend — ${list.length} new signals`, {
+      body: `${parts.join(" · ")}  ·  open the board for details`,
+      icon, tag: "st-batch", renotify: true });
+    n.onclick = () => { window.focus(); n.close(); };
+    return;
+  }
+  for (const e of list){
+    const n = new Notification(`${sideLabel(e)} — ${e.symbol}`, {
+      body: `${e.tf}m · ₹${e.price.toFixed(2)} · ${fmtT(e.time)} IST`,
+      icon, tag: sigKey(e) });
+    n.onclick = () => { window.focus(); n.close(); };
+  }
+}
+
+function detectNew(signals){
+  const fresh = [];
+  for (const e of signals){
+    const k = sigKey(e);
+    if (!seenKeys.has(k)){ seenKeys.add(k); fresh.push(e); }
+  }
+  if (!notifyBaselined){ notifyBaselined = true; return; }   // first load: seed only
+  if (!fresh.length) return;
+  if (!(notifyOn && supported && Notification.permission === "granted")) return;
+  const matched = fresh.filter(notifyMatch);
+  if (matched.length) fireNotifications(matched);
+}
+
+async function sendSample(){
+  if (!supported){ alert("This browser has no notification support."); return; }
+  let perm = Notification.permission;
+  if (perm === "default") perm = await Notification.requestPermission();
+  updateBell();
+  if (perm !== "granted"){ alert("Allow notifications to preview the alert."); return; }
+  fireNotifications([{ symbol:"RELIANCE", tf:15, time:new Date().toISOString(),
+    side:"BUY", price:2841.5, confirmed:true, pending:false }]);
+}
+
+document.getElementById("bell").onclick = toggleNotify;
+document.getElementById("bellTest").onclick = sendSample;
+updateBell();
+
+let cache = [];
+async function load(){
+  try{
+    const r = await fetch("/api/supertrend");
+    const {signals, meta} = await r.json();
+    cache = signals;
+    detectNew(signals);
+
+    const c = meta.config || {};
+    document.getElementById("params").textContent =
+      `ST ${c.stLength}·${c.stMult}·${c.stSrc}  ·  ADX≥${c.adxThr ?? 20}(${c.adxLen ?? 14})` +
+      `  ·  hold ${c.confirmBars ?? 2}b  ·  ${signals.length} signals`;
+
+    const tfs = document.getElementById("tfs");
+    if (!tfs.childElementCount && meta.timeframes){
+      if (tfSel === null) tfSel = meta.defaultTf ?? null;
+      const mk = (label, val) => {
+        const b = document.createElement("button");
+        b.className = "tfbtn" + (val === tfSel ? " sel" : "");
+        b.textContent = label;
+        b.onclick = () => { tfSel = val;
+          [...tfs.children].forEach(x => x.classList.remove("sel"));
+          b.classList.add("sel"); render(); };
+        tfs.appendChild(b);
+      };
+      mk("All TF", null);
+      meta.timeframes.forEach(m => mk(m + "m", m));
+    }
+
+    document.getElementById("login").style.display = meta.needsLogin ? "flex" : "none";
+    if (meta.loginUrl) document.getElementById("loginLink").href = meta.loginUrl;
+    document.getElementById("bar").style.width =
+      meta.total ? (100 * meta.scanned / meta.total) + "%" : "0";
+    document.getElementById("status").innerHTML =
+      (meta.connected ? '<span class="k">● connected</span>' : '<span class="kr">● offline</span>') +
+      ` · cycle ${meta.cycle} · ${meta.scanned}/${meta.total}<br>` +
+      (meta.updated ? `updated ${new Date(meta.updated*1000).toLocaleTimeString("en-IN",{hour12:false,timeZone:"Asia/Kolkata"})} IST` : "");
+
+    render();
+  }catch(e){
+    document.getElementById("status").textContent = "fetch failed: " + e;
+  }
+}
+
+document.querySelectorAll(".chip").forEach(ch => ch.onclick = () => {
+  document.querySelectorAll(".chip").forEach(x => x.classList.remove("sel"));
+  ch.classList.add("sel");
+  side = ch.dataset.side;
+  render();
+});
+const confBox = document.getElementById("confOnly");
+confOnly = localStorage.getItem("st.confOnly") === "1";
+confBox.checked = confOnly;
+document.getElementById("confWrap").classList.toggle("on", confOnly);
+confBox.onchange = e => {
+  confOnly = e.target.checked;
+  localStorage.setItem("st.confOnly", confOnly ? "1" : "0");
+  document.getElementById("confWrap").classList.toggle("on", confOnly);
+  render();
+};
+document.getElementById("q").oninput = e => { q = e.target.value.trim().toUpperCase(); render(); };
+
+document.getElementById("disc").innerHTML =
+  `<b>Cleaned Supertrend reversals</b> (flip on candle close — no repaint) across all NSE F&amp;O stocks, newest first. ` +
+  `<b>This board is long-only.</b> A <span class="k">BUY</span> is an <b>entry</b> and only counts when the flip clears the ` +
+  `out-of-sample cleaning: <span class="k">ADX ≥ 20</span> at the flip (skip the ranging chop) <i>and</i> the up-flip ` +
+  `<span class="k">persists 2 bars</span> with no re-flip (ADX + HELD pills lit). This mirrors ` +
+  `<code>tsm_s3_supertrend_labels.pine</code> and lifted the OOS edge ~60% vs the bare flip. ` +
+  `A <span class="warn">BUY…</span> is still <b>forming</b> (not enough bars have closed to confirm the hold); ` +
+  `a dim <span class="k">BUY?</span> is a flip that <b>failed</b> the gate (chop / didn't hold). ` +
+  `A <span class="kr">SELL</span> is the <b>exit</b> of a long (bare flip is enough) — <b>not</b> a short-entry signal ` +
+  `(backtests show shorting these flips loses). See every ungated flip on the <a class="k" href="/supertrend">raw board</a>. ` +
+  `<b>Gap</b> = distance from price to the ST stop (entry risk / how extended the move already is; smaller = tighter stop). ` +
+  `<b>VWAP</b> and <b>Vol×</b> are shown for context only — the VWAP+volume filter was disproven OOS and no longer gates entries. ` +
+  `Every settled flip is logged to <code>signals_history.jsonl</code> for forward outcome analysis. ` +
+  `Educational tool, not investment advice — the edge has decayed to flat on liquid names, so this is a monitor, not a trade signal.`;
+
+load();
+setInterval(load, 10000);
+</script>
+</body>
+</html>

@@ -1,0 +1,112 @@
+//@version=6
+indicator("Liquidity Sweep + Anchored VWAP", shorttitle="LiqSweep + AVWAP", overlay=true, max_lines_count=200, max_labels_count=200)
+
+// ---------- Inputs ----------
+grpLS = "Liquidity Sweeps"
+pivLen   = input.int(10, "Swing pivot length", minval = 2, group = grpLS)
+maxLvls  = input.int(15, "Max active levels per side", minval = 1, maxval = 40, group = grpLS)
+showLvls = input.bool(true, "Show liquidity level lines", group = grpLS)
+
+grpAV = "Anchored VWAP"
+anchorMode = input.string("Session", "Anchor", options = ["Session", "Week", "Month", "Custom time", "Auto: last sweep"], group = grpAV)
+customTime = input.time(timestamp("2026-07-01 09:15 +0530"), "Custom anchor time", group = grpAV)
+showB1 = input.bool(true,  "Show ±1σ bands", group = grpAV)
+showB2 = input.bool(false, "Show ±2σ bands", group = grpAV)
+
+// ---------- Liquidity levels from swing pivots ----------
+var array<float> hiLvls = array.new<float>()
+var array<line>  hiLns  = array.new<line>()
+var array<float> loLvls = array.new<float>()
+var array<line>  loLns  = array.new<line>()
+
+lvlColHi = color.new(color.red,   showLvls ? 35 : 100)
+lvlColLo = color.new(color.green, showLvls ? 35 : 100)
+
+// extend active level lines to the current bar
+for ln in hiLns
+    line.set_x2(ln, bar_index)
+for ln in loLns
+    line.set_x2(ln, bar_index)
+
+// ---------- Sweep detection ----------
+bool bearSweep = false   // swing high wicked through, close back below = buy-side liquidity grab
+bool bullSweep = false   // swing low wicked through, close back above = sell-side liquidity grab
+
+if array.size(hiLvls) > 0
+    for i = array.size(hiLvls) - 1 to 0
+        lvl = array.get(hiLvls, i)
+        if high > lvl
+            if close < lvl
+                bearSweep := true
+                line.set_style(array.get(hiLns, i), line.style_dashed)
+                label.new(bar_index, high, "Sweep", style = label.style_label_down, color = color.new(color.red, 20), textcolor = color.white, size = size.tiny)
+            array.remove(hiLvls, i)   // level consumed (swept or broken)
+            array.remove(hiLns, i)
+
+if array.size(loLvls) > 0
+    for i = array.size(loLvls) - 1 to 0
+        lvl = array.get(loLvls, i)
+        if low < lvl
+            if close > lvl
+                bullSweep := true
+                line.set_style(array.get(loLns, i), line.style_dashed)
+                label.new(bar_index, low, "Sweep", style = label.style_label_up, color = color.new(color.green, 20), textcolor = color.white, size = size.tiny)
+            array.remove(loLvls, i)
+            array.remove(loLns, i)
+
+// ---------- Register new confirmed pivots ----------
+ph = ta.pivothigh(high, pivLen, pivLen)
+pl = ta.pivotlow(low, pivLen, pivLen)
+
+if not na(ph)
+    array.push(hiLvls, ph)
+    array.push(hiLns, line.new(bar_index - pivLen, ph, bar_index, ph, color = lvlColHi))
+    if array.size(hiLvls) > maxLvls
+        array.shift(hiLvls)
+        array.shift(hiLns)
+if not na(pl)
+    array.push(loLvls, pl)
+    array.push(loLns, line.new(bar_index - pivLen, pl, bar_index, pl, color = lvlColLo))
+    if array.size(loLvls) > maxLvls
+        array.shift(loLvls)
+        array.shift(loLns)
+
+// ---------- Anchored VWAP ----------
+newDay    = ta.change(time("D")) != 0
+newWeek   = ta.change(time("W")) != 0
+newMonth  = ta.change(time("M")) != 0
+customHit = time >= customTime and nz(time[1]) < customTime
+
+anchorEvt = anchorMode == "Session" ? newDay :
+     anchorMode == "Week" ? newWeek :
+     anchorMode == "Month" ? newMonth :
+     anchorMode == "Custom time" ? customHit :
+     (bearSweep or bullSweep)
+
+var bool  anchored = false
+var float cumPV  = 0.0
+var float cumV   = 0.0
+var float cumPV2 = 0.0
+
+if anchorEvt
+    anchored := true
+    cumPV  := 0.0
+    cumV   := 0.0
+    cumPV2 := 0.0
+if anchored
+    cumPV  += hlc3 * volume
+    cumV   += volume
+    cumPV2 += hlc3 * hlc3 * volume
+
+avwap = anchored and cumV > 0 ? cumPV / cumV : na
+sd    = anchored and cumV > 0 ? math.sqrt(math.max(cumPV2 / cumV - avwap * avwap, 0)) : na
+
+plot(avwap, "AVWAP", color = color.fuchsia, linewidth = 2)
+plot(showB1 ? avwap + sd : na,     "+1σ", color = color.new(color.fuchsia, 55))
+plot(showB1 ? avwap - sd : na,     "-1σ", color = color.new(color.fuchsia, 55))
+plot(showB2 ? avwap + 2 * sd : na, "+2σ", color = color.new(color.fuchsia, 75))
+plot(showB2 ? avwap - 2 * sd : na, "-2σ", color = color.new(color.fuchsia, 75))
+
+// ---------- Alerts ----------
+alertcondition(bullSweep, "Bullish liquidity sweep", "Swing low swept and reclaimed — potential long")
+alertcondition(bearSweep, "Bearish liquidity sweep", "Swing high swept and rejected — potential short")

@@ -1,0 +1,156 @@
+//@version=6
+indicator("CPR + Floor Pivots (D/W/M + Next)", shorttitle="CPR Pivots+", overlay=true, max_lines_count=100, max_labels_count=100)
+
+// ---------- Inputs ----------
+grpD = "Daily CPR & Floor Pivots"
+showCPR  = input.bool(true, "Show Daily CPR (TC / CP / BC)", group = grpD)
+showR1S1 = input.bool(true, "Show R1 / S1",                  group = grpD)
+showR2S2 = input.bool(true, "Show R2 / S2",                  group = grpD)
+showR3S3 = input.bool(true, "Show R3 / S3",                  group = grpD)
+fillBand = input.bool(true, "Fill CPR band",                 group = grpD)
+
+grpHL = "Previous Day High / Low"
+showPDHL = input.bool(true, "Show PDH / PDL", group = grpHL)
+
+grpHTF = "Higher timeframe CPR"
+showW = input.bool(true, "Show Weekly CPR (prev week)",   group = grpHTF)
+showM = input.bool(true, "Show Monthly CPR (prev month)", group = grpHTF)
+
+grpNx = "Next-period CPR (projected from running period)"
+showND = input.bool(true,  "Show Next Day CPR (final at 15:30)",     group = grpNx)
+showNW = input.bool(false, "Show Next Week CPR (final Fri close)",   group = grpNx)
+showNM = input.bool(false, "Show Next Month CPR (final month end)",  group = grpNx)
+
+showLbls = input.bool(true, "Show price labels")
+
+// ---------- CPR helper ----------
+cprOf(float h, float l, float c) =>
+    _cp = (h + l + c) / 3
+    _bc = (h + l) / 2
+    _tc = (_cp - _bc) + _cp
+    [_cp, _bc, _tc]
+
+// ---------- Previous period H/L/C (confirmed bars only — non-repainting) ----------
+[pdh, pdl, pdc] = request.security(syminfo.tickerid, "D", [high[1], low[1], close[1]], lookahead = barmerge.lookahead_on)
+[pwh, pwl, pwc] = request.security(syminfo.tickerid, "W", [high[1], low[1], close[1]], lookahead = barmerge.lookahead_on)
+[pmh, pml, pmc] = request.security(syminfo.tickerid, "M", [high[1], low[1], close[1]], lookahead = barmerge.lookahead_on)
+
+// running (developing) period H/L/C — used only for the next-period projections
+[cdh, cdl, cdc] = request.security(syminfo.tickerid, "D", [high, low, close])
+[cwh, cwl, cwc] = request.security(syminfo.tickerid, "W", [high, low, close])
+[cmh, cml, cmc] = request.security(syminfo.tickerid, "M", [high, low, close])
+
+// ---------- Levels ----------
+[cp, bc, tc] = cprOf(pdh, pdl, pdc)      // daily CPR
+r1 = 2 * cp - pdl                        // R1 = (2 x CP) - PDL
+r2 = cp + (pdh - pdl)                    // R2 = CP + (PDH - PDL)
+r3 = r1 + (pdh - pdl)                    // R3 = R1 + (PDH - PDL)
+s1 = 2 * cp - pdh                        // S1 = (2 x CP) - PDH
+s2 = cp - (pdh - pdl)                    // S2 = CP - (PDH - PDL)
+s3 = s1 - (pdh - pdl)                    // S3 = S1 - (PDH - PDL)
+
+[wcp, wbc, wtc] = cprOf(pwh, pwl, pwc)   // weekly CPR (prev week)
+[mcp, mbc, mtc] = cprOf(pmh, pml, pmc)   // monthly CPR (prev month)
+
+[ndcp, ndbc, ndtc] = cprOf(cdh, cdl, cdc)   // next day CPR (from today's running H/L/C)
+[nwcp, nwbc, nwtc] = cprOf(cwh, cwl, cwc)   // next week CPR
+[nmcp, nmbc, nmtc] = cprOf(cmh, cml, cmc)   // next month CPR
+
+// break lines at each period boundary so levels don't join diagonally
+newDay   = ta.change(time("D")) != 0
+newWeek  = ta.change(time("W")) != 0
+newMonth = ta.change(time("M")) != 0
+lvlD(v, show) => show and not newDay   ? v : na
+lvlW(v, show) => show and not newWeek  ? v : na
+lvlM(v, show) => show and not newMonth ? v : na
+
+// ---------- Plots: daily ----------
+pTC = plot(lvlD(tc, showCPR), "TC", color = color.teal, style = plot.style_linebr)
+pBC = plot(lvlD(bc, showCPR), "BC", color = color.teal, style = plot.style_linebr)
+pCP = plot(lvlD(cp, showCPR), "CP", color = color.blue, style = plot.style_linebr, linewidth = 2)
+fill(pTC, pBC, color = fillBand ? color.new(color.teal, 88) : na, title = "CPR band")
+
+plot(lvlD(r1, showR1S1), "R1", color = color.new(color.red, 20),   style = plot.style_linebr)
+plot(lvlD(r2, showR2S2), "R2", color = color.new(color.red, 45),   style = plot.style_linebr)
+plot(lvlD(r3, showR3S3), "R3", color = color.new(color.red, 65),   style = plot.style_linebr)
+plot(lvlD(s1, showR1S1), "S1", color = color.new(color.green, 20), style = plot.style_linebr)
+plot(lvlD(s2, showR2S2), "S2", color = color.new(color.green, 45), style = plot.style_linebr)
+plot(lvlD(s3, showR3S3), "S3", color = color.new(color.green, 65), style = plot.style_linebr)
+
+// ---------- Plots: previous day high / low ----------
+plot(lvlD(pdh, showPDHL), "PDH", color = color.new(color.gray, 0), style = plot.style_linebr)
+plot(lvlD(pdl, showPDHL), "PDL", color = color.new(color.gray, 0), style = plot.style_linebr)
+
+// ---------- Plots: weekly / monthly CPR ----------
+pWTC = plot(lvlW(wtc, showW), "W-TC", color = color.new(color.orange, 25), style = plot.style_linebr)
+pWBC = plot(lvlW(wbc, showW), "W-BC", color = color.new(color.orange, 25), style = plot.style_linebr)
+plot(lvlW(wcp, showW), "W-CP", color = color.orange, style = plot.style_linebr, linewidth = 2)
+fill(pWTC, pWBC, color = color.new(color.orange, 92), title = "Weekly CPR band")
+
+pMTC = plot(lvlM(mtc, showM), "M-TC", color = color.new(color.purple, 25), style = plot.style_linebr)
+pMBC = plot(lvlM(mbc, showM), "M-BC", color = color.new(color.purple, 25), style = plot.style_linebr)
+plot(lvlM(mcp, showM), "M-CP", color = color.purple, style = plot.style_linebr, linewidth = 2)
+fill(pMTC, pMBC, color = color.new(color.purple, 92), title = "Monthly CPR band")
+
+// ---------- Next-period CPR: dotted projection lines to the right of the chart ----------
+var line[]  nxLn = array.new<line>()
+var label[] nxLb = array.new<label>()
+
+drawNext(float _tc, float _cp, float _bc, color col, string tag) =>
+    x1 = bar_index + 25
+    x2 = bar_index + 45
+    array.push(nxLn, line.new(x1, _tc, x2, _tc, color = col, style = line.style_dotted))
+    array.push(nxLn, line.new(x1, _cp, x2, _cp, color = col, style = line.style_dotted, width = 2))
+    array.push(nxLn, line.new(x1, _bc, x2, _bc, color = col, style = line.style_dotted))
+    array.push(nxLb, label.new(x2, _cp, tag + "  TC " + str.tostring(_tc, format.mintick) + " · CP " + str.tostring(_cp, format.mintick) + " · BC " + str.tostring(_bc, format.mintick),
+         style = label.style_label_left, color = color.new(col, 100), textcolor = col, size = size.small))
+
+if barstate.islast
+    for l in nxLn
+        line.delete(l)
+    array.clear(nxLn)
+    for l in nxLb
+        label.delete(l)
+    array.clear(nxLb)
+    if showND
+        drawNext(ndtc, ndcp, ndbc, color.teal, "Next Day")
+    if showNW
+        drawNext(nwtc, nwcp, nwbc, color.orange, "Next Week")
+    if showNM
+        drawNext(nmtc, nmcp, nmbc, color.purple, "Next Month")
+
+// ---------- Right-edge price labels ----------
+var label[] lbls = array.new<label>()
+
+mkLbl(float price, string txt, color col) =>
+    array.push(lbls, label.new(bar_index + 5, price, txt + "  " + str.tostring(price, format.mintick),
+         style = label.style_label_left, color = color.new(col, 100), textcolor = col, size = size.small))
+
+if barstate.islast and showLbls
+    for l in lbls
+        label.delete(l)
+    array.clear(lbls)
+    if showCPR
+        mkLbl(tc, "TC", color.teal)
+        mkLbl(cp, "CP", color.blue)
+        mkLbl(bc, "BC", color.teal)
+    if showPDHL
+        mkLbl(pdh, "PDH", color.gray)
+        mkLbl(pdl, "PDL", color.gray)
+    if showR1S1
+        mkLbl(r1, "R1", color.red)
+        mkLbl(s1, "S1", color.green)
+    if showR2S2
+        mkLbl(r2, "R2", color.red)
+        mkLbl(s2, "S2", color.green)
+    if showR3S3
+        mkLbl(r3, "R3", color.red)
+        mkLbl(s3, "S3", color.green)
+    if showW
+        mkLbl(wtc, "W-TC", color.orange)
+        mkLbl(wcp, "W-CP", color.orange)
+        mkLbl(wbc, "W-BC", color.orange)
+    if showM
+        mkLbl(mtc, "M-TC", color.purple)
+        mkLbl(mcp, "M-CP", color.purple)
+        mkLbl(mbc, "M-BC", color.purple)

@@ -1,0 +1,170 @@
+//@version=6
+indicator("Order Flow (Delta/CVD) + Volume Profile", shorttitle="OF + VP", overlay=true, max_boxes_count=500, max_lines_count=100, max_labels_count=100, max_bars_back=500)
+
+// ---------- Inputs ----------
+grpOF = "Order Flow (volume delta)"
+useLTF    = input.bool(true,  "Use 1-min intrabars for delta (chart TF ≥ 5m)", group = grpOF)
+showDiv   = input.bool(true,  "Mark absorption / delta divergence", group = grpOF)
+colorBars = input.bool(false, "Color candles by delta", group = grpOF)
+showTable = input.bool(true,  "Show order-flow table", group = grpOF)
+
+grpVP = "Volume Profile"
+vpSess  = input.bool(true,  "Anchor profile to session start", group = grpVP)
+vpLen   = input.int(200, "Lookback bars (when not session-anchored)", minval = 20, maxval = 480, group = grpVP)
+bins    = input.int(24, "Profile rows", minval = 5, maxval = 50, group = grpVP)
+vpWidth = input.int(30, "Profile width (bars)", minval = 10, maxval = 100, group = grpVP)
+splitBS = input.bool(true, "Split rows into buy/sell volume", group = grpVP)
+showVA  = input.bool(true, "Show POC / VAH / VAL", group = grpVP)
+
+// ---------- Volume delta ----------
+// true order flow (bid/ask) is not available in Pine; delta is estimated from
+// 1-min intrabars when possible, else from where the close sits in the bar's range
+arrD = request.security_lower_tf(syminfo.tickerid, "1", close >= open ? volume : -volume)
+geoDelta = (high - low) > 0 ? volume * ((close - low) - (high - close)) / (high - low) : 0.0
+ltfOk = useLTF and timeframe.isintraday and timeframe.multiplier >= 5 and array.size(arrD) > 0
+delta = ltfOk ? array.sum(arrD) : geoDelta
+
+buyVol  = math.max(0.0, math.min(volume, (volume + delta) / 2))
+sellVol = volume - buyVol
+
+newDay = ta.change(time("D")) != 0
+var float cvd      = 0.0
+var float sessBuy  = 0.0
+var float sessSell = 0.0
+if newDay
+    cvd      := 0.0
+    sessBuy  := 0.0
+    sessSell := 0.0
+cvd      += delta
+sessBuy  += buyVol
+sessSell += sellVol
+
+// absorption: price moves one way while estimated delta leans the other way
+avgVol = ta.sma(volume, 20)
+strongDelta = math.abs(delta) > avgVol * 0.3
+plotshape(showDiv and close > open and delta < 0 and strongDelta, "Selling into rally", style = shape.triangledown, location = location.abovebar, color = color.red,   size = size.tiny, text = "δ−")
+plotshape(showDiv and close < open and delta > 0 and strongDelta, "Buying into dip",    style = shape.triangleup,   location = location.belowbar, color = color.green, size = size.tiny, text = "δ+")
+
+barcolor(colorBars ? (delta >= 0 ? color.teal : color.red) : na)
+
+alertcondition(close > open and delta < 0 and math.abs(delta) > ta.sma(volume, 20) * 0.3, "Bearish absorption", "Up candle on negative delta")
+alertcondition(close < open and delta > 0 and math.abs(delta) > ta.sma(volume, 20) * 0.3, "Bullish absorption", "Down candle on positive delta")
+
+// ---------- Order-flow table ----------
+var table t = table.new(position.top_right, 2, 4, bgcolor = color.new(color.black, 15))
+if barstate.islast and showTable
+    txtCol = color.white
+    table.cell(t, 0, 0, "Bar Δ",       text_color = txtCol, text_size = size.small)
+    table.cell(t, 1, 0, str.tostring(delta, format.volume), text_color = delta >= 0 ? color.lime : color.red, text_size = size.small)
+    table.cell(t, 0, 1, "Session CVD", text_color = txtCol, text_size = size.small)
+    table.cell(t, 1, 1, str.tostring(cvd, format.volume), text_color = cvd >= 0 ? color.lime : color.red, text_size = size.small)
+    table.cell(t, 0, 2, "Buy vol %",   text_color = txtCol, text_size = size.small)
+    buyPct = sessBuy + sessSell > 0 ? 100 * sessBuy / (sessBuy + sessSell) : 50.0
+    table.cell(t, 1, 2, str.tostring(buyPct, "#.#") + " %", text_color = buyPct >= 50 ? color.lime : color.red, text_size = size.small)
+    table.cell(t, 0, 3, "Δ source",    text_color = txtCol, text_size = size.small)
+    table.cell(t, 1, 3, ltfOk ? "1m intrabars" : "candle geometry", text_color = txtCol, text_size = size.small)
+
+// ---------- Volume profile ----------
+var int sessStart = 0
+if newDay
+    sessStart := bar_index
+
+var array<box>   vpBoxes = array.new<box>()
+var array<line>  vpLines = array.new<line>()
+var array<label> vpLbls  = array.new<label>()
+
+if barstate.islast
+    for b in vpBoxes
+        box.delete(b)
+    array.clear(vpBoxes)
+    for l in vpLines
+        line.delete(l)
+    array.clear(vpLines)
+    for l in vpLbls
+        label.delete(l)
+    array.clear(vpLbls)
+
+    win = vpSess ? bar_index - sessStart + 1 : vpLen
+    win := math.min(math.min(win, 480), bar_index + 1)
+
+    float hi = high
+    float lo = low
+    for i = 0 to win - 1
+        hi := math.max(hi, high[i])
+        lo := math.min(lo, low[i])
+    step = (hi - lo) / bins
+
+    if step > 0
+        buyB = array.new<float>(bins, 0.0)
+        selB = array.new<float>(bins, 0.0)
+        for i = 0 to win - 1
+            bh  = high[i]
+            bl  = low[i]
+            rng = bh - bl
+            bFrac = rng > 0 ? (close[i] - bl) / rng : 0.5
+            bV = volume[i] * bFrac
+            sV = volume[i] - bV
+            b0 = math.max(0, math.min(bins - 1, math.floor((bl - lo) / step)))
+            b1 = math.max(0, math.min(bins - 1, math.floor((bh - lo) / step)))
+            nb = b1 - b0 + 1
+            for b = b0 to b1
+                array.set(buyB, b, array.get(buyB, b) + bV / nb)
+                array.set(selB, b, array.get(selB, b) + sV / nb)
+
+        // totals, POC, value area (70%)
+        totB = array.new<float>(bins, 0.0)
+        float totAll = 0.0
+        float maxTot = 0.0
+        int poc = 0
+        for b = 0 to bins - 1
+            tv = array.get(buyB, b) + array.get(selB, b)
+            array.set(totB, b, tv)
+            totAll += tv
+            if tv > maxTot
+                maxTot := tv
+                poc := b
+        float cum = array.get(totB, poc)
+        int up = poc + 1
+        int dn = poc - 1
+        while cum < 0.7 * totAll and (up < bins or dn >= 0)
+            vu = up < bins ? array.get(totB, up) : -1.0
+            vd = dn >= 0 ? array.get(totB, dn) : -1.0
+            if vu >= vd
+                cum += vu
+                up += 1
+            else
+                cum += vd
+                dn -= 1
+        vaHiIdx = up - 1
+        vaLoIdx = dn + 1
+
+        // draw rows
+        x0 = bar_index + 3
+        if maxTot > 0
+            for b = 0 to bins - 1
+                y1 = lo + b * step
+                y2 = y1 + step
+                tv = array.get(totB, b)
+                w  = math.max(1, math.round(vpWidth * tv / maxTot))
+                inVA = b >= vaLoIdx and b <= vaHiIdx
+                aBuy = inVA ? 55 : 78
+                aSel = inVA ? 55 : 78
+                if splitBS
+                    bw = math.round(w * array.get(buyB, b) / math.max(tv, 1e-10))
+                    if bw > 0
+                        array.push(vpBoxes, box.new(x0, y2, x0 + bw, y1, border_color = na, bgcolor = color.new(color.green, aBuy)))
+                    if w - bw > 0
+                        array.push(vpBoxes, box.new(x0 + bw, y2, x0 + w, y1, border_color = na, bgcolor = color.new(color.red, aSel)))
+                else
+                    array.push(vpBoxes, box.new(x0, y2, x0 + w, y1, border_color = na, bgcolor = color.new(color.blue, inVA ? 55 : 78)))
+
+            if showVA
+                pocPx = lo + (poc + 0.5) * step
+                vahPx = lo + (vaHiIdx + 1) * step
+                valPx = lo + vaLoIdx * step
+                array.push(vpLines, line.new(bar_index - win + 1, pocPx, x0 + vpWidth, pocPx, color = color.red, width = 2))
+                array.push(vpLines, line.new(bar_index - win + 1, vahPx, x0 + vpWidth, vahPx, color = color.blue, style = line.style_dashed))
+                array.push(vpLines, line.new(bar_index - win + 1, valPx, x0 + vpWidth, valPx, color = color.blue, style = line.style_dashed))
+                array.push(vpLbls, label.new(x0 + vpWidth, pocPx, "POC " + str.tostring(pocPx, format.mintick), style = label.style_label_left, color = color.new(color.red, 100),  textcolor = color.red,  size = size.small))
+                array.push(vpLbls, label.new(x0 + vpWidth, vahPx, "VAH " + str.tostring(vahPx, format.mintick), style = label.style_label_left, color = color.new(color.blue, 100), textcolor = color.blue, size = size.small))
+                array.push(vpLbls, label.new(x0 + vpWidth, valPx, "VAL " + str.tostring(valPx, format.mintick), style = label.style_label_left, color = color.new(color.blue, 100), textcolor = color.blue, size = size.small))

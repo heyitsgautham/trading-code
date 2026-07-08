@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/favicon.ico">
+<title>Supertrend Raw Flips — F&O</title>
+<style>
+  :root{
+    --bg:#0b0e14; --panel:#11151f; --line:#1e2633; --txt:#cdd6e4; --dim:#7c88a1;
+    --buy:#26d07c; --sell:#ff5c6c; --warn:#f5a623; --mut:#54607a;
+    --buy-bg:#0f2b1f; --sell-bg:#2b1216; --card:#0d1119;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:13px/1.4 -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:var(--txt);background:var(--bg)}
+  header{padding:10px 14px;background:var(--panel);border-bottom:1px solid var(--line);
+    display:flex;gap:12px;flex-wrap:wrap;align-items:center;position:sticky;top:0;z-index:6}
+  h1{font-size:15px;margin:0;color:#fff;letter-spacing:.3px}
+  h1 span{color:var(--dim)}
+  a.back{font-size:11px;color:var(--dim);border:1px solid var(--line);border-radius:4px;padding:3px 8px;text-decoration:none}
+  a.back:hover{border-color:#33405a;color:var(--txt)}
+  a.back.on{color:var(--buy);border-color:#2c6b4c}
+  .params{font-size:11px;color:var(--dim);border:1px solid var(--line);border-radius:4px;padding:3px 8px}
+  .tfbtn{padding:5px 12px;font-size:13px;border:1px solid var(--line);border-radius:4px;background:#0b0f17;color:var(--dim);cursor:pointer;font-weight:600}
+  .tfbtn.sel{background:var(--buy);color:#04160d;border-color:var(--buy)}
+  .chip{padding:4px 11px;border-radius:20px;font-weight:600;cursor:pointer;border:1px solid var(--line);user-select:none;font-size:12px;color:var(--dim)}
+  .chip.sel{outline:2px solid #445;background:#0b0f17;color:var(--txt)}
+  .chip.buy.sel{color:var(--buy)} .chip.sell.sel{color:var(--sell)}
+  input#q{padding:5px 8px;font-size:13px;border:1px solid var(--line);border-radius:4px;background:#0b0f17;color:var(--txt);min-width:130px}
+  #status{font-size:12px;color:var(--dim);margin-left:auto;text-align:right;line-height:1.5}
+  .prog{height:3px;background:#0b0f17}
+  .prog>i{display:block;height:100%;background:var(--buy);width:0;transition:width .3s}
+  .stats{display:flex;gap:8px;flex-wrap:wrap;padding:8px 14px;background:var(--card);border-bottom:1px solid var(--line)}
+  .stat{border:1px solid var(--line);border-radius:6px;padding:5px 11px;font-size:12px;color:var(--dim);display:flex;gap:7px;align-items:baseline}
+  .stat b{font-size:15px;font-weight:700;color:var(--txt);font-variant-numeric:tabular-nums}
+  .stat.buy b{color:var(--buy)} .stat.sell b{color:var(--sell)} .stat.warn b{color:var(--warn)}
+  .login{padding:14px;background:#0f2b1f;border-bottom:1px solid var(--line);display:none;align-items:center;gap:14px}
+  .login a{background:var(--buy);color:#04160d;font-weight:700;padding:8px 16px;border-radius:6px;text-decoration:none}
+  .wrap{overflow-x:auto;padding:0 0 60px}
+  table{border-collapse:collapse;width:100%;min-width:860px}
+  th,td{border-bottom:1px solid var(--line);padding:7px 12px;white-space:nowrap;text-align:left}
+  th{background:var(--card);color:var(--dim);font-weight:600;position:sticky;top:0;font-size:11px;text-transform:uppercase;letter-spacing:.4px}
+  th.num,td.num{text-align:right;font-variant-numeric:tabular-nums}
+  td.sym{font-weight:700;color:#fff;cursor:pointer}
+  td.sym:hover{color:var(--buy)}
+  td.dim{color:var(--dim)}
+  tr.buy{background:var(--buy-bg)} tr.sell{background:var(--sell-bg)}
+  tbody tr:hover td{background:#151b27}
+  .badge{font-weight:700;padding:2px 9px;border-radius:4px;font-size:12px}
+  .badge.BUY{background:var(--buy);color:#04160d} .badge.SELL{background:var(--sell);color:#1b0508}
+  .arrow.up{color:var(--buy)} .arrow.down{color:var(--sell)}
+  .adx{font-weight:700} .adx.hi{color:var(--buy)} .adx.lo{color:var(--dim)}
+  .fresh{color:var(--warn);font-weight:700;margin-left:6px}
+  .daysep td{background:var(--card);color:var(--dim);font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+  .disc{padding:12px 14px;color:var(--dim);font-size:11px;border-top:1px solid var(--line);line-height:1.7}
+  .disc b{color:var(--txt)}
+  .k{color:var(--buy)} .kr{color:var(--sell)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Supertrend <span>Raw&nbsp;Flips</span></h1>
+  <a class="back" href="/">&larr; alert dashboard</a>
+  <a class="back on" href="/supertrend/clean">cleaned board</a>
+  <span class="params" id="params"></span>
+  <div id="tfs" style="display:flex;gap:6px"></div>
+  <div style="display:flex;gap:6px">
+    <span class="chip sel" data-side="ALL">All</span>
+    <span class="chip buy" data-side="BUY">BUY</span>
+    <span class="chip sell" data-side="SELL">SELL</span>
+  </div>
+  <input id="q" placeholder="filter symbol…">
+  <div id="status">loading…</div>
+</header>
+<div class="prog"><i id="bar"></i></div>
+<div class="login" id="login">Not connected to Alice Blue.
+  <a id="loginLink" href="/login">Login</a></div>
+<div class="stats" id="stats"></div>
+<div class="wrap">
+<table>
+<thead><tr>
+  <th>Time</th><th>Ago</th><th>Symbol</th><th>Flip</th><th class="num">ADX</th>
+  <th class="num">Price</th><th class="num">ST&nbsp;Stop</th><th class="num">Gap</th>
+  <th class="num">VWAP</th><th class="num">Vol&nbsp;×</th>
+</tr></thead>
+<tbody id="rows"><tr><td colspan="10" style="color:var(--dim)">waiting for first scan…</td></tr></tbody>
+</table>
+</div>
+<div class="disc" id="disc"></div>
+<script>
+let side = "ALL", tfSel = null, q = "";
+
+const ago = s => {
+  const d = Math.max(0, Date.now()/1000 - s);
+  if (d < 90) return Math.round(d) + "s";
+  if (d < 5400) return Math.round(d/60) + "m";
+  if (d < 129600) return (d/3600).toFixed(1) + "h";
+  return Math.round(d/86400) + "d";
+};
+const fmtT = iso => new Date(iso).toLocaleTimeString("en-IN",
+  {hour:"2-digit", minute:"2-digit", hour12:false, timeZone:"Asia/Kolkata"});
+const fmtD = iso => new Date(iso).toLocaleDateString("en-IN",
+  {weekday:"short", day:"2-digit", month:"short", timeZone:"Asia/Kolkata"});
+
+// Raw board: show EVERY Supertrend flip, ungated. No confirmation filter — this
+// is the unfiltered signal for comparison against the cleaned long-only board.
+const passFilters = e =>
+  !(side !== "ALL" && e.side !== side) &&
+  !(tfSel !== null && e.tf !== tfSel) &&
+  !(q && !e.symbol.toUpperCase().includes(q));
+
+function adxCell(e){
+  if (e.adx == null) return '<span class="dim">—</span>';
+  const thr = (cfg.adxThr ?? 20);
+  return `<span class="adx ${e.adx >= thr ? "hi" : "lo"}">${e.adx.toFixed(0)}</span>`;
+}
+
+let cfg = {};
+function render(){
+  const shown = cache.filter(passFilters);
+  let stat = {buy:0, sell:0, fresh:0};
+  for (const e of cache){
+    if (tfSel !== null && e.tf !== tfSel) continue;
+    (e.side === "BUY") ? stat.buy++ : stat.sell++;
+    if ((Date.now()/1000 - e.epoch) < 1800) stat.fresh++;
+  }
+  document.getElementById("stats").innerHTML =
+    `<div class="stat buy"><b>${stat.buy}</b> up-flips</div>` +
+    `<div class="stat sell"><b>${stat.sell}</b> down-flips</div>` +
+    `<div class="stat warn"><b>${stat.fresh}</b> fresh (&lt;30m)</div>` +
+    `<div class="stat"><b>${shown.length}</b> shown</div>`;
+
+  const rows = [];
+  let lastDay = "", n = 0;
+  for (const e of shown){
+    if (++n > 500) break;
+    const day = fmtD(e.time);
+    if (day !== lastDay){ rows.push(`<tr class="daysep"><td colspan="10">${day}</td></tr>`); lastDay = day; }
+    const fresh = (Date.now()/1000 - e.epoch) < 1800 ? '<span class="fresh" title="within last 30 min">●</span>' : "";
+    const vwapCell = e.vwap == null ? '<span class="dim">—</span>'
+      : `<span class="arrow ${e.aboveVwap ? "up" : "down"}">${e.aboveVwap ? "▲" : "▼"}</span> ${e.vwap.toFixed(2)}`;
+    const volCell = e.volRatio == null ? '<span class="dim">—</span>'
+      : `<span class="${e.volConfirm ? "k" : "dim"}">${e.volRatio.toFixed(2)}×</span>`;
+    const gapCell = e.gapPct == null ? '<span class="dim">—</span>'
+      : `${Math.abs(e.gapPct).toFixed(1)}%`;
+    rows.push(`<tr class="${e.side.toLowerCase()}">
+      <td>${fmtT(e.time)}${fresh}</td>
+      <td class="dim">${ago(e.epoch)}</td>
+      <td class="sym" data-sym="${e.symbol}">${e.symbol}</td>
+      <td><span class="badge ${e.side}">${e.side}</span></td>
+      <td class="num">${adxCell(e)}</td>
+      <td class="num">${e.price.toFixed(2)}</td>
+      <td class="num dim">${e.level.toFixed(2)}</td>
+      <td class="num dim">${gapCell}</td>
+      <td class="num">${vwapCell}</td>
+      <td class="num">${volCell}</td>
+    </tr>`);
+  }
+  document.getElementById("rows").innerHTML = rows.join("") ||
+    '<tr><td colspan="10" style="color:var(--dim)">no flips match the current filters</td></tr>';
+  document.querySelectorAll("td.sym").forEach(td => td.onclick = () => {
+    document.getElementById("q").value = td.dataset.sym; q = td.dataset.sym.toUpperCase(); render();
+  });
+}
+
+let cache = [];
+async function load(){
+  try{
+    const r = await fetch("/api/supertrend");
+    const {signals, meta} = await r.json();
+    cache = signals;
+    cfg = meta.config || {};
+
+    document.getElementById("params").textContent =
+      `ST ${cfg.stLength}·${cfg.stMult}·${cfg.stSrc}  ·  ${signals.length} flips  ·  ungated`;
+
+    const tfs = document.getElementById("tfs");
+    if (!tfs.childElementCount && meta.timeframes){
+      if (tfSel === null) tfSel = meta.defaultTf ?? null;
+      const mk = (label, val) => {
+        const b = document.createElement("button");
+        b.className = "tfbtn" + (val === tfSel ? " sel" : "");
+        b.textContent = label;
+        b.onclick = () => { tfSel = val;
+          [...tfs.children].forEach(x => x.classList.remove("sel"));
+          b.classList.add("sel"); render(); };
+        tfs.appendChild(b);
+      };
+      mk("All TF", null);
+      meta.timeframes.forEach(m => mk(m + "m", m));
+    }
+
+    document.getElementById("login").style.display = meta.needsLogin ? "flex" : "none";
+    if (meta.loginUrl) document.getElementById("loginLink").href = meta.loginUrl;
+    document.getElementById("bar").style.width =
+      meta.total ? (100 * meta.scanned / meta.total) + "%" : "0";
+    document.getElementById("status").innerHTML =
+      (meta.connected ? '<span class="k">● connected</span>' : '<span class="kr">● offline</span>') +
+      ` · cycle ${meta.cycle} · ${meta.scanned}/${meta.total}<br>` +
+      (meta.updated ? `updated ${new Date(meta.updated*1000).toLocaleTimeString("en-IN",{hour12:false,timeZone:"Asia/Kolkata"})} IST` : "");
+
+    render();
+  }catch(e){
+    document.getElementById("status").textContent = "fetch failed: " + e;
+  }
+}
+
+document.querySelectorAll(".chip").forEach(ch => ch.onclick = () => {
+  document.querySelectorAll(".chip").forEach(x => x.classList.remove("sel"));
+  ch.classList.add("sel");
+  side = ch.dataset.side;
+  render();
+});
+document.getElementById("q").oninput = e => { q = e.target.value.trim().toUpperCase(); render(); };
+
+document.getElementById("disc").innerHTML =
+  `<b>Raw Supertrend reversals</b> (ST ${''}10·3·hl2, flip on candle close — no repaint) across all NSE F&amp;O stocks, newest first. ` +
+  `<b>This is the unfiltered feed:</b> every up-flip (<span class="k">BUY</span>) and down-flip (<span class="kr">SELL</span>) ` +
+  `is shown with no gating — use it to see the raw signal and eyeball how the cleaning would trim it. ` +
+  `<b>ADX</b> = trend strength at the flip bar (green when ≥ the cleaning threshold, dim below = ranging chop); ` +
+  `<b>Gap</b> = distance from price to the ST stop; <b>VWAP</b>/<b>Vol×</b> = location and participation context. ` +
+  `For the tradeable, long-only view — where a BUY must clear ADX ≥ 20 <i>and</i> hold 2 bars, and SELL is a bare-flip exit — ` +
+  `see the <a class="k" href="/supertrend/clean">cleaned board</a>. Raw flips are <b>not</b> a trade signal; shorting down-flips loses in backtests. ` +
+  `Educational tool, not investment advice.`;
+
+load();
+setInterval(load, 10000);
+</script>
+</body>
+</html>

@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/favicon.ico">
+<title>F&O Buildup Scanner</title>
+<style>
+  :root{
+    --grid:#d9d9d9; --hdr:#4a7a4a;
+    --long-bu:#c6efce; --short-bu:#ffc7ce; --long-unw:#ffeb9c; --short-cov:#bdd7ee;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:13px/1.35 -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#222;background:#fafafa}
+  header{padding:10px 14px;background:#fff;border-bottom:1px solid var(--grid);
+    display:flex;gap:14px;flex-wrap:wrap;align-items:center;position:sticky;top:0;z-index:5}
+  h1{font-size:15px;margin:0;color:#2f5e2f}
+  .ctrl{display:flex;gap:6px;align-items:center}
+  .ctrl label{font-weight:600;color:#2f5e2f}
+  select,input{padding:5px 8px;font-size:13px;border:1px solid #bbb;border-radius:4px;background:#fffbe6}
+  input#q{min-width:150px}
+  button{padding:5px 10px;font-size:13px;border:1px solid #bbb;border-radius:4px;background:#fff;cursor:pointer}
+  #status{font-size:12px;color:#888;margin-left:auto;text-align:right}
+  .prog{height:3px;background:#eee}
+  .prog>i{display:block;height:100%;background:var(--hdr);width:0;transition:width .3s}
+  .counts{display:flex;gap:7px;flex-wrap:wrap;padding:8px 14px;background:#fff;border-bottom:1px solid var(--grid);font-size:12px}
+  .chip{padding:4px 10px;border-radius:5px;font-weight:600;cursor:pointer;border:1px solid transparent;user-select:none}
+  .sep{display:inline-block;width:1px;align-self:stretch;background:var(--grid);margin:0 4px}
+  .chip.sel{border-color:#333}
+  .chip.all{background:#eee}
+  .lb{background:var(--long-bu)} .sb{background:var(--short-bu)}
+  .lu{background:var(--long-unw)} .sc{background:var(--short-cov)}
+  .none{background:#f0f0f0;color:#888}
+  .wrap{overflow-x:auto;padding:0 0 40px}
+  table{border-collapse:collapse;width:100%;min-width:520px;background:#fff}
+  th,td{border:1px solid var(--grid);padding:6px 10px;white-space:nowrap}
+  th{background:#efefef;font-weight:700;position:sticky;top:0;cursor:pointer;text-align:left}
+  th.num,td.num{text-align:right}
+  td.sym{font-weight:700}
+  td.signal{font-weight:600}
+  .pos{color:#127a12} .neg{color:#c0392b}
+  tbody tr:hover td{background:#fffde7}
+  .disc{padding:10px 14px;color:#666;font-size:11px;border-top:1px solid var(--grid);background:#fff}
+</style>
+</head>
+<body>
+<header>
+  <h1>F&amp;O Buildup Scanner</h1>
+  <div class="ctrl"><label for="q">Search</label><input id="q" placeholder="filter symbol…" autocomplete="off"></div>
+  <button id="refresh">↻ Refresh</button>
+  <div class="ctrl"><label for="auto">Auto</label>
+    <select id="auto">
+      <option value="0">Off</option>
+      <option value="5">5s</option>
+      <option value="10" selected>10s</option>
+      <option value="30">30s</option>
+      <option value="60">60s</option>
+    </select></div>
+  <div class="ctrl"><label for="at">At</label>
+    <input id="at" type="time" step="60" title="Show the snapshot recorded at this time today">
+    <button id="live" style="display:none">● Live</button></div>
+  <span id="status"></span>
+</header>
+<div class="prog"><i id="progbar"></i></div>
+<div class="counts" id="counts"></div>
+<div class="wrap">
+  <table>
+    <thead>
+      <tr>
+        <th data-k="symbol">Stock ▲▼</th>
+        <th data-k="reversal">Reversal ▲▼</th>
+        <th data-k="signal">Buildup ▲▼</th>
+        <th class="num" data-k="spotChg">Spot % ▲▼</th>
+        <th class="num" data-k="spot">LTP ▲▼</th>
+        <th class="num" data-k="volume">F&amp;O Volume ▲▼</th>
+        <th class="num" data-k="oiChg">Total F&amp;O OI Chg ▲▼</th>
+      </tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+</div>
+<div class="disc">
+  <b>How it's computed:</b> <b>Spot % change</b> = (live spot − previous close) ÷ previous close
+  — prev close from NSE's daily security bhavcopy, live spot from the OI feed.
+  <b>OI change</b> = total F&amp;O open-interest change (futures + options) for the stock.
+  <b>LTP</b> = live spot price · <b>F&amp;O Volume</b> = today's derivatives volume.
+  Spot ↑ &amp; OI ↑ = Long Buildup · Spot ↓ &amp; OI ↑ = Short Buildup · Spot ↓ &amp; OI ↓ = Long Unwinding · Spot ↑ &amp; OI ↓ = Short Covering.
+  <br><b>Reversal (strict):</b> 🟢 <b>BUY</b> = price dipped below open then turned back up, <b>confirmed by</b> OI building + volume expanding.
+  🔴 <b>SELL</b> = popped above open then rolled over, same confirmation. ⭐ = strength (reclaimed open / size of turn).
+  Built from the intraday path we record, so it needs the server running from the open and ~5 min of data before it fires.
+  <br><b>Disclaimer:</b> NSE data, delayed. Reversals fake out — this flags candidates to confirm, not a guaranteed buy/sell. Not advice.
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const CLS = {'Long Buildup':'lb','Short Buildup':'sb','Long Unwinding':'lu','Short Covering':'sc','':'none'};
+const fmt = n => (n===0||n)? Number(n).toLocaleString('en-IN') : '—';
+const pct = n => (n===0||n)? (n>0?'+':'')+Number(n).toFixed(2)+'%' : '—';
+
+let DATA = [];
+let sortK = 'symbol', sortDir = 1;
+let filterSig = 'ALL';
+let filterRev = 'ALL';   // ALL | BUY | SELL
+const REV = {BUY:['🟢 BUY','lb'], SELL:['🔴 SELL','sb']};
+
+let viewingAt = '';   // '' = live; 'HH:MM' = replaying a recorded time
+
+async function load(){
+  $('status').textContent = 'loading…';
+  try{
+    const url = viewingAt ? '/api/scan?at='+encodeURIComponent(viewingAt) : '/api/scan';
+    const r = await fetch(url); const d = await r.json();
+    DATA = d.rows || [];
+    const m = d.meta || {};
+    if(m.historical){
+      const rec = m.recordedAt ? new Date(m.recordedAt*1000).toLocaleTimeString() : '—';
+      $('progbar').style.width = '100%'; $('progbar').style.background = '#a15c00';
+      $('status').innerHTML = `<b class="neg">⏱ FROZEN @ ${m.at}</b> · ${m.count||0} stocks`
+        + `<br>snapshot recorded ${rec}`
+        + (m.note? ` · <span class="warn">${m.note}</span>`:'')
+        + (m.error? ` · <span class="neg">${m.error}</span>`:'');
+    } else {
+      $('progbar').style.width = (DATA.length ? 100 : 0) + '%'; $('progbar').style.background = '';
+      const upd = m.updated ? new Date(m.updated*1000).toLocaleTimeString() : '—';
+      $('status').innerHTML = `${m.count||DATA.length} stocks · prev close ${m.prevAsOf||'—'}`
+        + `<br>updated ${upd}` + (m.error? ` · <span class="neg">${m.error}</span>`:'');
+    }
+    render();
+  }catch(e){ $('status').textContent = 'error: '+e; }
+}
+
+function render(){
+  // counts per signal
+  const tally = {'Long Buildup':0,'Short Buildup':0,'Long Unwinding':0,'Short Covering':0,'':0};
+  DATA.forEach(r => tally[r.signal] = (tally[r.signal]||0)+1);
+  const chip = (label, key, cls) =>
+    `<span class="chip ${cls} ${filterSig===key?'sel':''}" data-f="${key}">${label} ${tally[key]!=null?tally[key]:DATA.length}</span>`;
+  // reversal tally (BUY/SELL toggle chips)
+  const rev = {BUY:0, SELL:0};
+  DATA.forEach(r => { if(r.reversal) rev[r.reversal] = (rev[r.reversal]||0)+1; });
+  const revChip = (key,label,cls) =>
+    `<span class="chip ${cls} ${filterRev===key?'sel':''}" data-fr="${key}">${label} ${rev[key]||0}</span>`;
+  $('counts').innerHTML =
+    `<span class="chip all ${filterSig==='ALL'?'sel':''}" data-f="ALL">All ${DATA.length}</span>` +
+    chip('Long Buildup','Long Buildup','lb') + chip('Short Buildup','Short Buildup','sb') +
+    chip('Long Unwinding','Long Unwinding','lu') + chip('Short Covering','Short Covering','sc') +
+    chip('Unclassified','','none') +
+    `<span class="sep"></span>` + revChip('BUY','🟢 BUY','lb') + revChip('SELL','🔴 SELL','sb');
+  document.querySelectorAll('.chip[data-f]').forEach(c => c.onclick = () => { filterSig=c.dataset.f; render(); });
+  // reversal chips toggle (click again to clear)
+  document.querySelectorAll('.chip[data-fr]').forEach(c => c.onclick = () => {
+    filterRev = (filterRev===c.dataset.fr) ? 'ALL' : c.dataset.fr; render(); });
+
+  const q = $('q').value.trim().toUpperCase();
+  let rows = DATA.filter(r => (filterSig==='ALL' || r.signal===filterSig)
+                           && (filterRev==='ALL' || r.reversal===filterRev)
+                           && (!q || r.symbol.includes(q)));
+  rows.sort((a,b)=>{
+    let x=a[sortK], y=b[sortK];
+    if(sortK==='symbol'||sortK==='signal'||sortK==='reversal'){ x=x||''; y=y||''; return x<y?-sortDir:x>y?sortDir:0; }
+    x = (x==null?-Infinity:x); y = (y==null?-Infinity:y);
+    return (x-y)*sortDir;
+  });
+
+  const revCell = r => {
+    if(!r.reversal) return '<td>—</td>';
+    const [label,cls] = REV[r.reversal]||['',''];
+    return `<td class="signal ${cls}" title="strength ${r.revStars||0}/3">${label} ${'⭐'.repeat(r.revStars||0)}</td>`;
+  };
+  $('rows').innerHTML = rows.map(r => `
+    <tr>
+      <td class="sym">${r.symbol}</td>
+      ${revCell(r)}
+      <td class="signal ${CLS[r.signal]}">${r.signal||'—'}</td>
+      <td class="num ${r.spotChg>0?'pos':r.spotChg<0?'neg':''}">${pct(r.spotChg)}</td>
+      <td class="num">${fmt(r.spot)}</td>
+      <td class="num">${fmt(r.volume)}</td>
+      <td class="num ${r.oiChg>0?'pos':r.oiChg<0?'neg':''}">${fmt(r.oiChg)}</td>
+    </tr>`).join('')
+    || `<tr><td colspan="7" style="text-align:center;padding:20px;color:#888">No stocks match.</td></tr>`;
+}
+
+document.querySelectorAll('th[data-k]').forEach(th => th.onclick = () => {
+  const k = th.dataset.k;
+  if(sortK===k) sortDir=-sortDir; else { sortK=k; sortDir=1; }
+  render();
+});
+$('q').oninput = render;
+$('refresh').onclick = load;
+
+let autoTimer=null;
+function setAuto(){
+  if(autoTimer) clearInterval(autoTimer);
+  const s = +$('auto').value;
+  if(s>0 && !viewingAt) autoTimer = setInterval(load, s*1000);  // no auto while frozen
+}
+$('auto').onchange = () => { localStorage.setItem('bus.auto', $('auto').value); setAuto(); };
+
+// Time-travel: pick a time -> freeze on that recorded snapshot; Live -> resume.
+$('at').onchange = () => {
+  viewingAt = $('at').value;
+  $('live').style.display = viewingAt ? '' : 'none';
+  setAuto();          // pauses auto if frozen, resumes if cleared
+  load();
+};
+$('live').onclick = () => { viewingAt=''; $('at').value=''; $('live').style.display='none'; setAuto(); load(); };
+
+(async()=>{ $('auto').value = localStorage.getItem('bus.auto') ?? '10'; await load(); setAuto(); })();
+</script>
+</body>
+</html>

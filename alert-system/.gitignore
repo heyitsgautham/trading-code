@@ -1,0 +1,15 @@
+# secrets — never commit
+config.json
+session.json
+.env
+
+# broker contract masters (re-downloaded daily)
+NFO.csv
+NSE.csv
+
+__pycache__/
+*.py[cod]
+*.log
+
+# captured signal history (data flywheel)
+signals_history.jsonl
