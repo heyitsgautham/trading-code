@@ -1,0 +1,263 @@
+# Research Log — every strategy tested, with verdicts
+
+> **Read this before proposing, building, or backtesting ANY strategy idea.**
+> Most "obvious" ideas below have already been tested on 4.5 years of 1-minute
+> data (210 F&O stocks, 82.9M candles, 2022-01 → 2026-07) and refuted. Re-running
+> them wastes hours of compute and repeats known dead ends. All numbers are
+> **net of realistic Indian transaction costs** unless marked *gross*.
+
+Conventions used everywhere:
+- **IS** = in-sample 2022–2024, **OOS** = out-of-sample 2025–2026 (holdout).
+- ₹1L/trade notional unless stated. bps = basis points (0.01%).
+- "Full-210" = all F&O stocks; "liquid-50" = top-50 by futures turnover
+  (`backtest/results/liquid_universe.json`) — the names actually tradeable.
+- Costs: intraday equity ≈ 8–11bps round trip; cash delivery adds ~20bps STT;
+  stock futures ≈ STT 0.02% sell-side + 2–3bp/side slippage.
+
+## TL;DR — verdict table
+
+| # | Strategy family | Verdict | Key OOS number |
+|---|---|---|---|
+| 1 | 4-cond confluence, intraday cash | **DEAD** — negative even gross | PF 0.83, −₹95/trade, loses every year |
+| 2 | 4-cond fresh BUY → overnight (futures) | Was real, **decayed**; paper-log only | +9.1bps/trade OOS, +ve every year, but see ST liquid caveat |
+| 3 | 4-cond on daily bars (swing) | **DEAD** — walk-forward trap | IS PF 1.61 → OOS PF 0.86 |
+| 4 | CE-only options momentum buying | **DEAD** — killed by real entry IV | −₹1,800/trade with real premiums |
+| 5a | Supertrend 15m intraday (flip→EOD) | **DEAD** — negative gross | PF 0.85, −0.08%/trade |
+| 5b | Supertrend flip-to-flip long-only | Edge 2022–25, **flat/dead in 2026** | PF 1.12, +0.10%/trade (all-yrs) |
+| 5c | ST BUY flip → overnight, cleaned | Best discovery, **but flat on liquid names 2025–26** | full-210 +7.9bps OOS; liquid-50 2026 negative |
+| 6 | No-brain index overnight (nobrain.py) | Results not persisted — rerun if needed | — |
+
+**Bottom line (as of 2026-07-05): NO strategy in the repo currently justifies
+capital.** The durable finding is a long-side overnight-continuation edge that
+was real 2022–24 but has decayed to ~flat on tradeable (liquid) names in
+2025–26. Current mode: **monitor + paper-log** (`signals_history.jsonl` data
+flywheel) to detect if/when the edge returns.
+
+---
+
+## 1. The 4-condition confluence, intraday cash equity — DEAD
+
+The alert-system's live signal: close>VWAP + close>MAC channel + MACD>signal +
+volume rising (SELL = mirror). Backtested as-is (`backtest/backtest.py`,
+signal-on-close → enter next 15m open, 15:15 square-off, full cost model).
+
+- Baseline (eod exit): 204k trades, **PF 0.83, −₹95/trade net, −₹1.94cr total**,
+  loses EVERY year 2022–2026, t-stat −29.
+- **Gross edge before costs ≈ −₹25/trade** — the signal buys 15m exhaustion.
+  This is not a cost problem; the signal itself is anti-predictive intraday.
+- Walk-forward grids (`research.py`: 36 entry × 11 exit combos at 15m;
+  selectivity/1-per-day/direction/fade grids at 15m/30m/60m): **ALL net-negative
+  in-sample.** Best shaped config (60m, fresh, 1.5×vol, 1/day, shorts-only,
+  0.8/1.6 stops) reaches only +₹33/trade gross vs ~₹70 costs. Still negative at
+  zero brokerage and at ₹5L notional. Edge cap ≈ 3bps vs 8–11bps cost hurdle.
+- **Conclusion: the signal family is unfixable intraday. Do NOT trade the alert
+  board mechanically, and do NOT re-grid it.**
+
+Useful scraps that generalized:
+- 10:00–14:30 entry window always beats full day; 9:15–10:00 signals are the worst.
+- Asymmetric SL/TP (−0.8%/+1.6%) is the only gross-positive intraday exit shape.
+
+Files: `backtest/{backtest,research}.py`, `results/summary*_15m.json`,
+`results/research_report*.json`, `results/oos_*.csv.gz`, `results/trades*_15m.csv.gz`.
+
+## 2. Overnight continuation of the fresh BUY — the one real (but decaying) edge
+
+Diagnostic (`diag_overnight.py`, 357,936 fresh signals, no costs): BUY
+confluence signals gap **+23bps overnight**, peaking +26.6bps at next-day OPEN
+(n=102,742); fade if held to next close. SELL signals lose to overnight drift
+(−11.3bps). **The edge is long-side overnight continuation ONLY.**
+
+Strategy backtest (`overnight_bt.py`, 68,720 trades: fresh BUY 15m, vol≥1.5×,
+10:00–14:30 → enter next bar open → exit next-day open, 1/stock/day):
+- Raw gross +26.3bps, win 56.4%.
+- **Cash BTST is NET NEGATIVE** (−5bps full, −11.9 OOS) — delivery STT kills it.
+- **Futures route (2bp slip): +16bps full (t+22), +9.1bps OOS (t+8.5), positive
+  every year** (11.6/22.3/23.5/9.0/9.3 bps 2022→26).
+- 10-slot × ₹1L replay (`portfolio.py`, `project_20L.py`): +27.6%/yr, maxDD −26.6%.
+- Regime-robust vs everything else: positive every single year, OOS t +24, win 64%.
+
+Caveats (unresolved): futures proxied on spot (no basis/rollover), edge decaying
+(23→9bps), config mildly selected, real lot sizes ₹15–30L not ₹1L. **The ST
+liquid-50 pressure test (§5e) strongly suggests this full-210 result is also
+partly an illiquidity mirage — validate on liquid names before believing it.**
+
+Agreed next step: **live paper logger** (record fresh BUYs at 15:15, check next
+open) before any capital.
+
+Files: `backtest/{diag_overnight,overnight_bt,portfolio,project_20L}.py`,
+`results/overnight_{summary.json,trades.csv.gz}`.
+
+## 3. Daily swing version — textbook walk-forward trap
+
+`swing.py`: same 4-cond confluence on 1D bars, long-only, delivery costs.
+- IS 2022–24: flip exit **PF 1.61, +₹1,710/trade, +₹62L**. Looks great.
+- OOS 2025–26: SAME configs **PF 0.86, −₹495/trade**.
+- The IS profit was the 2022–24 midcap bull regime (beta), not edge.
+- **Lesson: never trust this signal family on daily bars without a holdout.**
+
+Files: `backtest/swing.py`, `results/swing_*.csv.gz`, `results/swing_report_long_open.json`.
+
+## 4. Options: CE-only momentum buying — DEAD (killed by real-world entry IV)
+
+Pipeline: `opt_stage_a.py` (trigger discovery) → `opt_engine.py` (Black-Scholes
+P&L model, no historical chains exist) → `opt_stage_b.py` (sim + ₹5L replay) →
+`opt_sensitivity.py` (IV stress) → `iv_calibration2.py` (real-premium check).
+
+Best strategy found (top-60 turnover, IS-tuned): stock up ≥2.5% from prev close
+by 10:15/11:15 checkpoint + rel-volume ≥1.5× → buy 1 lot ATM CE next 15m open →
+exit premium −40%/+100% or 15:15. CE-only (**PE side dies OOS**: −1.2%/premium,
+t −2.4 — same long-bias as everything else). Spot continuation after trigger:
++24bps to 15:15.
+
+- At constant IV: IS +2.6%/premium/trade, OOS +1.4% (t 2.5, n=1,036); ₹5L replay
+  +703% over 4.4y, maxDD −79%. **Spectacular-looking and WRONG.**
+- IV stress: pay 1.2× IV at entry, exit at base IV → **−15%/trade OOS (t −24)**.
+  At 1.4×: −26%. Deep-ITM doesn't fix it; 1% half-spread alone halves the edge.
+- **Real-data resolution (2026-07-04, `iv_calibration2.py`)**: fetched real NSE
+  premiums from F&O bhavcopy UDiFF archives for 228 OOS trigger events at actual
+  strike/expiry. Event-day IV richening (iv_lift) **median 1.047, p75 1.172** vs
+  breakeven ~1.02. Entry markup ≥ close-to-close lift ⇒ **≈ −₹1,800/trade with
+  real premiums. FINAL: do not trade it.**
+- The spot-side edge is real; the option vehicle eats it via panic premium +
+  IV crush. Would need live chain capture (entry IV observation) to ever revisit.
+
+Files: `backtest/opt_*.py`, `backtest/iv_calibration*.py`,
+`results/opt_*.csv.gz`, `results/oos_ce_triggers.csv`, `results/iv_calibration.csv`.
+
+## 5. Supertrend family — 15m ST(10, 3, hl2)
+
+### 5a. Intraday (enter on flip, square off EOD) — DEAD
+270k trades: PF 0.85, −0.08%/trade, **negative gross**, loses every year, both
+sides, every entry hour (9am worst). (`supertrend_backtest.py`)
+
+### 5b. Flip-to-flip, long-only — edge 2022–25, dead in 2026
+- Long-only flip-to-flip: **PF 1.12, +0.103%/trade, +₹74L**, positive 2022–25,
+  2026 H1 flat. Avg hold ~1.5 days.
+- **SHORT flips lose badly (PF 0.86, −₹94L) — never short this signal.**
+- Edge dies under cash-delivery STT; survives only via stock futures.
+
+### 5c. VWAP+volume "confluence" BUY filter — REFUTED (anti-predictive)
+The intuitive gate (flip + aboveVWAP + vol≥1.5×) was built into the live board,
+then backtested (`supertrend_confluence_bt.py`, 2026 entries): **confirmed arm
+gross −0.066%/trade vs raw gross +0.018%** — the filter *removes the better
+flips*. A high-volume push above VWAP at the flip is often the blow-off top.
+**Removed from the live board. Do not resurrect.**
+
+### 5d. Signal cleaning that WORKS (and the filters that don't)
+`st_clean_bt.py` + full study `st_study.py` (+ `st_oi_test.py`), flip-to-flip
+long-only, futures costs, ranked by robustness (+ve OOS 2025 AND 2026):
+
+**WINNER: ADX(14) ≥ 20 at flip + 2-bar persistence confirmation (+ volume≥1.5×).**
+- clean: OOS +4.4 → **+7.1bps/trade**, 35% fewer trades, 2026 −5.7 → +0.2bps.
+- clean+vol (15m): full-210 OOS **+7.9bps, the ONLY arm positive in both 2025
+  and 2026.** Volume helps ONLY on top of cleaning (raw+vol hurts: 2026 −8.9).
+- 15m is the most robust timeframe: 30m/60m look bigger IS but ALL arms blow up
+  in 2026 (−22 to −52bps).
+
+**REFUTED filters — tested and they HURT OOS, do not use or re-test:**
+| Filter | OOS effect |
+|---|---|
+| 52-week-high proximity gate | **Catastrophic**: −13 to −22bps (buying extended) |
+| Daily higher-TF trend agreement | Hurts (−2.2 clean / −6.4 raw) — kills bounce-from-below flips |
+| EMA-200 "trend-only" gate | Hurts (−3.9bps), same trap |
+| MACD agreement | Mildly hurts, −ve 2026 |
+| VWAP position | Mildly hurts, −ve 2026 |
+| Daily OI-rising (2024+ data) | Lifts 2025 but 2026 → −0.1 and halves signals; fails robustness |
+
+Pattern: **any filter that gates entries to the "obvious" established uptrend
+discards the profitable bounce-from-below flips.** Win-rate is the wrong
+metric — cleaning can lower win% while raising net/trade.
+
+### 5e. ST BUY flip → hold one overnight — best discovery, then the reality check
+`st_overnight_bt.py`: flip → enter next 15m open → exit NEXT-DAY OPEN, futures
+costs. The volume filter that hurt flip-to-flip **helps overnight** (high-vol
+mid-day breakout continues overnight, mean-reverts over 2 days):
+- Arm C (10:00–14:30 window + vol≥1.5×): **NET +11.4bps/trade, t+6.8, positive
+  every year** on full-210.
+- **Pressure test `st_overnight_liquid.py` (liquid-50, 3bp slip): the
+  "positive every year" was largely an ILLIQUIDITY MIRAGE.** Per-year net:
+  2022 +6.2 / 2023 +18.9 / 2024 +13.2 / **2025 −6.5 / 2026 +0.2**. Gross
+  collapses in the recent regime. The most-liquid names arb it away fastest.
+- Slippage sensitivity (all-yrs): 2bp +9.0 / 3bp +7.0 / 4bp +5.0 / 5bp +3.0 bps.
+
+**VERDICT (2026-07-05): edge was real 2022–24, decayed to flat/negative on
+tradeable names 2025–26. NOT currently tradeable. Keep the live board as
+monitor + paper-log arm-C signals; commit no capital on current numbers.**
+
+Live board state: `alert-system` /supertrend (raw monitor) and /supertrend/clean
+(ADX+2-bar cleaned, long-only; SELL = bare-flip exit only) mirror
+`indicators/tsm_s3_supertrend_labels.pine`. Every settled flip is appended to
+`alert-system/signals_history.jsonl` (the data flywheel).
+
+Files: `backtest/st_*.py`, `backtest/supertrend_*.py`,
+`results/st_*.csv.gz|json`, `results/supertrend_*`.
+
+## 6. No-brain index overnight (`nobrain.py`)
+Buy NIFTY/BANKNIFTY at close, sell next open, every day, futures costs, ₹20L
+deployment model. Results print to console and were **not persisted** — rerun
+the script if the numbers are needed (index 1m cache in `backtest/data/idx/`).
+
+---
+
+## Cross-cutting lessons (apply to every future idea)
+
+1. **Costs are the strategy killer in Indian intraday.** 8–11bps RT hurdle for
+   cash intraday, +20bps STT for delivery. Any gross edge under ~10bps is noise.
+   Always backtest net-of-costs; futures execution is usually the only viable route.
+2. **Always hold out 2025–26.** IS 2022–24 was a midcap bull; several strategies
+   showed PF>1.5 IS and died OOS (swing §3 is the canonical example).
+3. **Full-210 results lie.** Small/illiquid names show bigger apparent edges you
+   cannot capture. Validate every winner on liquid-50 with ≥3bp slip (§5e).
+4. **Every edge found is LONG-side only.** Shorts lose in every family tested
+   (SELL confluence, PE options, short ST flips). India drifts up overnight.
+5. **Intraday horizon has no edge for these signal families; overnight does.**
+   Same signal, opposite result by horizon (§2, §5e).
+6. **"Confirmation" filters that select the obvious trend hurt** (VWAP+vol gate,
+   EMA200, 52wk-high, daily-HTF). Filters that measure *trend existence*
+   (ADX≥20) + *flip persistence* (2-bar confirm) help.
+7. **Win-rate is the wrong optimization metric** — judge net/trade, PF, per-year
+   robustness, t-stat.
+8. **Beware spectacular equity curves** (+703% options replay §4): find the
+   unmodeled assumption (entry IV) before believing anything.
+
+## Data-source knowledge (hard-won, don't rediscover)
+
+- **Alice Blue a3 chart API**: only resolutions "1" and "1D" work; NSE cash 1m
+  history back to ≥2022-01-27 (docs claim 2y — wrong); ~92k candles/request →
+  fetch 180-day chunks; NFO = current expiry only; `time` field is a naive-IST
+  datetime STRING. Full protocol: `alert-system/ALICEBLUE_API.md`.
+- **pya3 (old SDK) does NOT work for a3 accounts** (`customer/getUserSID` →
+  "Invalid Input"). Use the a3 open-api OAuth flow only.
+- **Expired-option data**: Alice Blue, Kite, TradingView = dead ends. Free:
+  NSE F&O bhavcopy UDiFF zips (`nsearchives.nseindia.com`, daily EOD, expired
+  contracts included). If minute-level ever needed: Breeze API (3y of 1m
+  options, free with ICICI account) or Upstox Plus expired API (Oct-2024+).
+- **NSE expiries are TUESDAYS now** (not Thursdays).
+- **Daily futures OI**: free via NSE bhavcopy (`download_fo_oi.py`), 2024+ only
+  (legacy 2022–23 archive download failed). No free intraday OI — OI-based
+  filters can only be validated in the paper phase via the data flywheel.
+- **NSE website APIs** for the scanners: bulk equity feed removed; per-stock
+  quote APIs blocked; `live-analysis-oi-spurts-underlyings` gives all ~215
+  underlyings in one call (buildup-scanner's source); needs `curl_cffi` Chrome
+  TLS impersonation.
+- **AlgoTest rejected** as backtester: cannot express the custom MAC-channel
+  confluence across 210 stocks or OI filters. Own engine built instead
+  (backtest–live parity via alert-system's `indicators.py`).
+
+## Current status & agreed next steps (as of 2026-07-08)
+
+Roadmap (locked 2026-07-03): backtest → fine-tune → **paper trade** → live.
+Phase one instrument: cash equity intraday was REFUTED by backtest; the
+surviving candidates are overnight futures strategies, currently flat on
+liquid names.
+
+1. **Paper-log, don't trade**: signals_history.jsonl captures settled ST flips;
+   same logging exists in buildup-scanner (`history/`). Measure forward edge of
+   arm-C and 4-cond fresh-BUY overnight signals against live data.
+2. **OI filters** (buildup-scanner, option-chain) have no historical data —
+   validate in paper phase by logging trades with vs without OI confirmation.
+3. Integration architecture (agreed): alert-system = trigger, buildup-scanner =
+   OI confirmation, option-chain = context/veto; a future orchestrator + risk
+   manager + paper/live execution layer consumes all three. Not built yet.
+4. Execution autonomy (semi vs full auto) deferred until paper results.
+   Capital sizing deferred to live phase.
