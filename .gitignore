@@ -8,12 +8,8 @@ venv/
 .firecrawl/
 excalidraw.log
 
-# Scanner intraday snapshot logs + server logs
-history/
+# Server logs
 *.log
-
-# Bulk-downloaded market data (regenerable via backtest/download_history.py)
-backtest/data/
 
 # OS
 .DS_Store

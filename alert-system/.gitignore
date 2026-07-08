@@ -11,5 +11,3 @@ __pycache__/
 *.py[cod]
 *.log
 
-# captured signal history (data flywheel)
-signals_history.jsonl
