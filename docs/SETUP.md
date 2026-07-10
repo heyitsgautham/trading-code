@@ -2,7 +2,10 @@
 
 The repo is designed to be machine-independent: **all code, research results,
 1m market data (~950MB) and captured signal history are in git.** The only
-things you must recreate on a new machine are the secrets.
+things you must recreate on a new machine are the secrets — plus, since
+2026-07, the bulk data archives (Dhan options ~20GB, bhav_full, idx_1m) which
+are gitignored; see `docs/DATA-INVENTORY.md` §"Machine portability" for how to
+re-derive or rsync them.
 
 ## 1. Prerequisites
 

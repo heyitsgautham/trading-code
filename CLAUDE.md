@@ -14,6 +14,10 @@ phase; no strategy has earned capital yet).
 - `docs/ARCHITECTURE.md` — what each directory/script is, how systems connect,
   cross-cutting invariants.
 - `docs/SETUP.md` — new-machine bootstrap (secrets, runs, data refresh).
+- `docs/DATA-INVENTORY.md` — data schemas/conventions (rolling-series
+  semantics, CA adjustment). MANDATORY before touching any data loader.
+- `docs/BACKTEST-ENGINE-PLAN.md` — engine build plan; prerequisites met
+  2026-07-10, has a build-session bootstrap section.
 
 ## Map (details in ARCHITECTURE.md)
 

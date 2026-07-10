@@ -13,3 +13,15 @@ excalidraw.log
 
 # OS
 .DS_Store
+
+# Bulk data archives — re-derivable via backtest/scripts/ (see docs/DATA-INVENTORY.md)
+backtest/data/dhan_options_1m/
+backtest/data/nifty_options_1m/
+backtest/data/idx_1m/
+backtest/data/1m_ext2021/
+backtest/data/bhav_full/
+backtest/data/dhan_scrip_master.csv
+backtest/data/fut_oi.csv.bak
+
+# Dhan token lives in ~/.dhan_token.txt — never in repo
+dhan_token.txt
