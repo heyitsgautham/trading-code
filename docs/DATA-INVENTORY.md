@@ -34,6 +34,10 @@ Rate cap 5 req/s shared across all scripts.
   `/charts/intraday` (different vendor — volumes may differ slightly from
   Alice Blue conventions; do not mix vendors within one day).
 - Loader rule: use for dates < 2022-01-03 only; `1m/` wins on overlap.
+- 192/210 symbols. Missing 18 = 15 post-2021 IPOs (LICI, PAYTM, NYKAA,
+  SWIGGY, HYUNDAI, JIOFIN, DELHIVERY, IREDA, KAYNES, KFINTECH, MANKIND,
+  NUVAMA, POLICYBZR, PREMIERENE, VMM, WAAREEENER) — correctly absent —
+  plus ADANIPOWER, CDSL (genuine Dhan depth holes, confirmed on 2 passes).
 - Rebuild: `scripts/extend_spot_2021.py`.
 
 ## 3. `dhan_options_1m/{SYM}/{FLAG}/{STRIKE}_{SIDE}.parquet` — options 1m **[not in git]**
@@ -85,6 +89,12 @@ backtests — but to compare vs raw NSE (`bhav_full`) multiply by the
   (absent from bhav by construction). Zero unexplained mismatches.
   OI ratio median 1.0000. Validators: `scripts/validate_dhan_harvest.py`
   (index), `scripts/validate_stocks_harvest.py`.
+- FINNIFTY/MIDCPNIFTY (2026-07-11): 1,329 contract-days, 98.6% matched,
+  close diff median 2.57%, OI ratio 1.0066. SENSEX: no NSE bhav to cross-check
+  (BSE product); spans 2023-05-15 → 2026-07-08, sanity-clean.
+- Archive FINAL 2026-07-11: 3,780 parquets (168 NIFTY/BANKNIFTY + 672
+  FINNIFTY/MIDCPNIFTY/SENSEX + next-expiry + 2,940 stocks), ~20GB, zero
+  failed series.
 
 ### Known holes (permanent)
 
