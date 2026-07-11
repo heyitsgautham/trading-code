@@ -1,0 +1,9 @@
+# secrets — never commit
+config.json
+
+# machine-local state
+seen_state.json
+
+__pycache__/
+*.py[cod]
+*.log

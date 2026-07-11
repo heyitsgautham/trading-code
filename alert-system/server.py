@@ -444,6 +444,24 @@ LOGGED_IN_HTML = ("<!doctype html><meta charset=utf-8>"
                   "<a style='color:#7c88a1' href='/'>open dashboard</a></body>")
 
 
+# /api/calendar — events from news-alerts/calendar_events.py, cached 1h
+_cal_cache = {"ts": 0.0, "events": None}
+_cal_lock = threading.Lock()
+
+
+def calendar_events_cached(days=60):
+    with _cal_lock:
+        if _cal_cache["events"] is None or time.time() - _cal_cache["ts"] > 3600:
+            import sys
+            na = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "news-alerts")
+            if na not in sys.path:
+                sys.path.insert(0, na)
+            import calendar_events
+            _cal_cache["events"] = calendar_events.upcoming(days)
+            _cal_cache["ts"] = time.time()
+        return _cal_cache["events"], _cal_cache["ts"]
+
+
 class Handler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **k):
         super().__init__(*a, directory=str(HERE), **k)
@@ -502,6 +520,19 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
         if path == "/supertrend":
             self.path = "/supertrend.html"
+            return super().do_GET()
+
+        if path == "/api/calendar":
+            try:
+                events, ts = calendar_events_cached()
+                return self._send(json.dumps({"events": events, "fetched": ts}),
+                                  "application/json")
+            except Exception as e:
+                return self._send(json.dumps({"error": str(e)}),
+                                  "application/json", code=502)
+
+        if path in ("/calendar", "/calendar/"):
+            self.path = "/calendar.html"
             return super().do_GET()
 
         if path == "/api/alerts":

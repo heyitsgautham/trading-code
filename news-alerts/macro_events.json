@@ -1,0 +1,24 @@
+{
+  "_note": "Hand-maintained. dates are IST event days. verify=true means schedule taken from published calendars but not re-confirmed — check before relying on it.",
+  "events": [
+    {"date": "2026-07-28", "name": "FOMC meeting day 1", "verify": false},
+    {"date": "2026-07-29", "name": "FOMC rate decision (11:30pm IST)", "verify": false},
+    {"date": "2026-08-04", "name": "RBI MPC meeting starts", "verify": true},
+    {"date": "2026-08-06", "name": "RBI MPC rate decision (10:00 IST)", "verify": true},
+    {"date": "2026-08-12", "name": "India CPI (~17:30 IST)", "verify": true},
+    {"date": "2026-09-14", "name": "India CPI (~17:30 IST)", "verify": true},
+    {"date": "2026-09-15", "name": "FOMC meeting day 1", "verify": false},
+    {"date": "2026-09-16", "name": "FOMC rate decision (11:30pm IST)", "verify": false},
+    {"date": "2026-09-29", "name": "RBI MPC meeting starts", "verify": true},
+    {"date": "2026-10-01", "name": "RBI MPC rate decision (10:00 IST)", "verify": true},
+    {"date": "2026-10-12", "name": "India CPI (~17:30 IST)", "verify": true},
+    {"date": "2026-10-27", "name": "FOMC meeting day 1", "verify": false},
+    {"date": "2026-10-28", "name": "FOMC rate decision (11:30pm IST)", "verify": false},
+    {"date": "2026-11-12", "name": "India CPI (~17:30 IST)", "verify": true},
+    {"date": "2026-12-03", "name": "RBI MPC meeting starts", "verify": true},
+    {"date": "2026-12-04", "name": "RBI MPC rate decision (10:00 IST)", "verify": true},
+    {"date": "2026-12-08", "name": "FOMC meeting day 1", "verify": false},
+    {"date": "2026-12-09", "name": "FOMC rate decision (11:30pm IST)", "verify": false},
+    {"date": "2026-12-14", "name": "India CPI (~17:30 IST)", "verify": true}
+  ]
+}

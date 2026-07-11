@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/favicon.ico">
+<title>Events — F&O Desk Calendar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0a0d13; --bg2:#0d1119; --panel:#10151f;
+    --card:#0e131c; --line:#1c2433; --line2:#28324a;
+    --txt:#d7dfeb; --dim:#7d89a3; --mut:#4e5972;
+    --res:#26d07c; --div:#54a9ff; --fund:#f5a623; --macro:#ffb224;
+    --sell:#ff5c6c; --cyan:#39d3d3;
+    --res-bg:rgba(38,208,124,.10); --div-bg:rgba(84,169,255,.10);
+    --fund-bg:rgba(245,166,35,.10); --macro-bg:rgba(255,178,36,.08);
+    --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+    --sans:"IBM Plex Sans",-apple-system,Segoe UI,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.5 var(--sans);
+    background-image:radial-gradient(1200px 500px at 70% -10%,rgba(38,208,124,.045),transparent 60%),
+                     radial-gradient(900px 420px at 10% 110%,rgba(84,169,255,.04),transparent 60%)}
+  ::selection{background:rgba(38,208,124,.25)}
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-thumb{background:#1d2536;border-radius:5px;border:2px solid var(--bg)}
+  ::-webkit-scrollbar-track{background:transparent}
+  a{color:inherit}
+
+  /* ── header ─────────────────────────────── */
+  header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:14px;
+    padding:0 18px;height:54px;background:rgba(10,13,19,.86);backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line)}
+  .brand{display:flex;align-items:baseline;gap:8px;font-family:var(--mono);white-space:nowrap}
+  .brand b{font-size:15px;letter-spacing:.4px;color:#fff;font-weight:700}
+  .brand b span{color:var(--macro)}
+  .brand small{font-size:10px;color:var(--mut);letter-spacing:.18em;text-transform:uppercase}
+  nav.boards{display:flex;gap:6px}
+  nav.boards a{font-family:var(--mono);font-size:11px;color:var(--dim);text-decoration:none;
+    border:1px solid var(--line);border-radius:4px;padding:4px 10px;transition:all .15s}
+  nav.boards a:hover{border-color:var(--line2);color:var(--txt)}
+  #q{margin-left:auto;background:var(--bg2);border:1px solid var(--line);border-radius:5px;
+    color:var(--txt);font:12px var(--mono);padding:7px 11px;min-width:210px;outline:none;transition:border-color .15s}
+  #q:focus{border-color:#33518a}
+  #q::placeholder{color:var(--mut)}
+  #hdr-status{font:11px var(--mono);color:var(--mut);white-space:nowrap}
+  #hdr-status b{color:var(--dim);font-weight:500}
+
+  /* ── shell ──────────────────────────────── */
+  .shell{display:grid;grid-template-columns:236px minmax(430px,1fr) 400px;gap:0;max-width:1560px;margin:0 auto}
+
+  /* ── left rail ──────────────────────────── */
+  aside{position:sticky;top:54px;height:calc(100vh - 54px);overflow-y:auto;
+    padding:18px 14px 30px 18px;border-right:1px solid var(--line)}
+  .rail-h{font:10px var(--mono);letter-spacing:.2em;color:var(--mut);text-transform:uppercase;margin:20px 0 8px}
+  .rail-h:first-child{margin-top:0}
+  .mini{margin-bottom:6px}
+  .mini h4{font:11px var(--mono);color:var(--dim);margin:10px 0 6px;font-weight:600;letter-spacing:.08em}
+  .mg{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+  .mg .wd{font:9px var(--mono);color:var(--mut);text-align:center;padding:2px 0}
+  .md{position:relative;font:10px var(--mono);color:var(--mut);text-align:center;
+    padding:4px 0 9px;border-radius:4px;cursor:default}
+  .md.has{color:var(--txt);cursor:pointer}
+  .md.has:hover{background:#141b2a}
+  .md.today{outline:1px solid var(--macro);color:var(--macro);font-weight:700}
+  .md i{position:absolute;left:50%;transform:translateX(-50%);bottom:3px;width:4px;height:4px;border-radius:2px;background:transparent}
+  .md.h1 i{background:#1f5c40}.md.h2 i{background:#26a065}.md.h3 i{background:var(--res);box-shadow:0 0 6px rgba(38,208,124,.7)}
+  .md.macro-day i{background:var(--macro);box-shadow:0 0 6px rgba(255,178,36,.6)}
+  .chips{display:flex;flex-direction:column;gap:5px}
+  .fchip{display:flex;align-items:center;gap:8px;font:12px var(--mono);color:var(--dim);
+    border:1px solid var(--line);border-radius:5px;padding:6px 10px;cursor:pointer;user-select:none;
+    background:transparent;transition:all .15s;text-align:left}
+  .fchip:hover{border-color:var(--line2)}
+  .fchip.on{color:var(--txt);background:#131a29;border-color:var(--line2)}
+  .fchip .dot{width:8px;height:8px;border-radius:2px;flex:none;opacity:.35;transition:opacity .15s}
+  .fchip.on .dot{opacity:1}
+  .fchip .n{margin-left:auto;font-size:10px;color:var(--mut)}
+  .nextmacro{border:1px solid #3a2f14;background:var(--macro-bg);border-radius:6px;padding:9px 11px;
+    font:11px/1.6 var(--mono);color:var(--dim)}
+  .nextmacro b{display:block;color:var(--macro);font-size:12px}
+
+  /* ── agenda ─────────────────────────────── */
+  main{min-height:calc(100vh - 54px);padding:6px 22px 80px}
+  .dayh{position:sticky;top:54px;z-index:10;display:flex;align-items:baseline;gap:10px;
+    padding:14px 2px 8px;background:linear-gradient(var(--bg) 82%,transparent);font-family:var(--mono)}
+  .dayh .dname{font-size:13px;font-weight:700;letter-spacing:.12em;color:var(--txt)}
+  .dayh .dcount{font-size:10px;color:var(--mut);letter-spacing:.05em}
+  .dayh .away{font-size:10px;padding:2px 8px;border-radius:10px;border:1px solid var(--line);color:var(--dim)}
+  .dayh.today .dname{color:var(--macro)}
+  .dayh.today .away{border-color:#665117;background:var(--macro-bg);color:var(--macro);font-weight:700}
+  .dayh .rule{flex:1;height:1px;background:var(--line);align-self:center}
+  .ev{position:relative;display:flex;align-items:center;gap:13px;padding:11px 14px;margin:4px 0;
+    border:1px solid var(--line);border-radius:7px;background:var(--card);cursor:pointer;
+    transition:border-color .15s,background .15s,transform .15s;
+    animation:rise .3s ease-out both;animation-delay:calc(var(--i)*22ms)}
+  @keyframes rise{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:reduce){.ev{animation:none}}
+  .ev:hover{border-color:var(--line2);background:#111828}
+  .ev.sel{border-color:#2c6b4c;background:#0f1d17}
+  .ev.sel.mac{border-color:#665117;background:#191507}
+  .ev.sel::before,.ev.sel::after{content:"";position:absolute;width:7px;height:7px;pointer-events:none}
+  .ev.sel::before{top:-1px;left:-1px;border-top:2px solid var(--res);border-left:2px solid var(--res)}
+  .ev.sel::after{bottom:-1px;right:-1px;border-bottom:2px solid var(--res);border-right:2px solid var(--res)}
+  .ev.sel.mac::before{border-color:var(--macro)}
+  .ev.sel.mac::after{border-color:var(--macro)}
+  .sym{font:13px/1 var(--mono);font-weight:700;letter-spacing:.03em;min-width:118px;flex:none}
+  .sym.res{color:var(--res)} .sym.mac{color:var(--macro)}
+  .co{flex:1;min-width:0}
+  .co .nm{font-size:13px;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .co .tags{display:flex;gap:5px;margin-top:3px;flex-wrap:wrap}
+  .tag{font:9px/1 var(--mono);font-weight:600;letter-spacing:.09em;padding:3px 7px;border-radius:3px;text-transform:uppercase}
+  .tag.res{color:var(--res);background:var(--res-bg)}
+  .tag.div{color:var(--div);background:var(--div-bg)}
+  .tag.fund{color:var(--fund);background:var(--fund-bg)}
+  .tag.mac{color:var(--macro);background:var(--macro-bg)}
+  .tag.oth{color:var(--dim);background:#161d2c}
+  .tag.buy{color:var(--cyan);background:rgba(57,211,211,.09)}
+  .liq{font:9px/1 var(--mono);font-weight:700;letter-spacing:.1em;color:#0a0d13;background:var(--res);
+    border-radius:3px;padding:3px 6px;flex:none}
+  .chev{color:var(--mut);font-family:var(--mono);flex:none;transition:transform .15s,color .15s}
+  .ev:hover .chev{color:var(--dim);transform:translateX(2px)}
+  .empty-agenda{padding:60px 0;text-align:center;color:var(--mut);font-family:var(--mono);font-size:12px}
+
+  /* ── dossier ────────────────────────────── */
+  .dossier{position:sticky;top:54px;height:calc(100vh - 54px);overflow-y:auto;
+    border-left:1px solid var(--line);padding:20px 20px 40px;background:var(--bg2)}
+  .dos-empty{height:70%;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:14px;color:var(--mut);font:12px var(--mono);text-align:center}
+  .dos-empty[hidden],#dos-body[hidden]{display:none}
+  .dos-empty svg{opacity:.4}
+  .dos-empty kbd{border:1px solid var(--line);border-radius:3px;padding:1px 6px;font-size:10px;color:var(--dim)}
+  #dos-body{animation:rise .22s ease-out both}
+  .dos-date{font:11px var(--mono);color:var(--dim);letter-spacing:.14em;text-transform:uppercase;display:flex;gap:8px;align-items:center}
+  .dos-date .away{color:var(--macro);font-weight:700}
+  .dos-sym{font:26px/1.1 var(--mono);font-weight:700;color:#fff;margin:10px 0 2px;letter-spacing:.01em}
+  .dos-co{font-size:13px;color:var(--dim);margin-bottom:12px}
+  .dos-tags{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+  .dos-sec{font:10px var(--mono);letter-spacing:.2em;color:var(--mut);text-transform:uppercase;margin:18px 0 7px}
+  .dos-quote{font-size:12.5px;line-height:1.65;color:#b9c4d6;background:var(--panel);
+    border:1px solid var(--line);border-left:2px solid var(--res);border-radius:0 6px 6px 0;padding:11px 13px}
+  .dos-quote.mac{border-left-color:var(--macro)}
+  .whym{font-size:12.5px;line-height:1.65;color:var(--dim)}
+  .whym b{color:var(--txt);font-weight:600}
+  .warn{display:flex;gap:9px;font-size:12px;line-height:1.55;color:#e8b96f;background:var(--macro-bg);
+    border:1px solid #3a2f14;border-radius:6px;padding:10px 12px;margin-top:12px}
+  .warn.red{color:#ff8a95;background:rgba(255,92,108,.07);border-color:#4a2027}
+  .links{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+  .lnk{display:flex;align-items:center;gap:9px;border:1px solid var(--line);border-radius:6px;
+    padding:9px 11px;text-decoration:none;color:var(--txt);font:12px var(--mono);
+    background:var(--panel);transition:all .15s}
+  .lnk:hover{border-color:var(--line2);background:#141b2b;transform:translateY(-1px)}
+  .lnk svg{flex:none;color:var(--dim)}
+  .lnk small{display:block;font-size:9px;color:var(--mut);letter-spacing:.05em;margin-top:1px}
+  .liqline{display:flex;align-items:center;gap:8px;font:11px var(--mono);margin-top:12px;padding:8px 11px;
+    border-radius:6px;border:1px solid #1d4433;background:var(--res-bg);color:var(--res)}
+  .liqline.no{border-color:var(--line);background:var(--panel);color:var(--mut)}
+
+  @media (max-width:1280px){.shell{grid-template-columns:minmax(430px,1fr) 400px}aside{display:none}}
+  @media (max-width:940px){
+    .shell{grid-template-columns:1fr}
+    .dossier{position:fixed;right:0;top:54px;width:min(400px,92vw);transform:translateX(105%);
+      transition:transform .25s ease;box-shadow:-20px 0 60px rgba(0,0,0,.5);z-index:30}
+    .dossier.open{transform:none}
+    #q{min-width:120px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><b>EVENTS<span>/</span>CALENDAR</b><small>F&amp;O desk</small></div>
+  <nav class="boards">
+    <a href="/">alerts</a><a href="/supertrend/clean">supertrend</a>
+  </nav>
+  <input id="q" type="search" placeholder="filter symbol / company…" autocomplete="off">
+  <div id="hdr-status">loading…</div>
+</header>
+
+<div class="shell">
+  <aside>
+    <div class="rail-h">Navigator</div>
+    <div id="minis"></div>
+    <div class="rail-h">Show</div>
+    <div class="chips" id="filters"></div>
+    <div class="rail-h">Next macro</div>
+    <div class="nextmacro" id="nextmacro">—</div>
+  </aside>
+
+  <main id="agenda"></main>
+
+  <section class="dossier" id="dossier">
+    <div class="dos-empty" id="dos-empty">
+      <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2">
+        <circle cx="12" cy="12" r="9"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/>
+      </svg>
+      <div>select an event<br><br><kbd>↑</kbd> <kbd>↓</kbd> navigate &nbsp; <kbd>esc</kbd> close</div>
+    </div>
+    <div id="dos-body" hidden></div>
+  </section>
+</div>
+
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const WD=["SUN","MON","TUE","WED","THU","FRI","SAT"];
+
+let EVENTS=[], SEL=-1;
+const state={kinds:new Set(["results","dividend","fund","macro","other"]),liquidOnly:false,q:""};
+
+/* ── tag parsing ── */
+function tagsOf(e){
+  if(e.kind==="macro") return [["mac", e.name.replace(/\s*\[verify\]/,"")]];
+  const t=[]; const p=e.name||"";
+  if(/result/i.test(p)) t.push(["res","Results"]);
+  if(/dividend/i.test(p)) t.push(["div","Dividend"]);
+  if(/bonus/i.test(p)) t.push(["buy","Bonus"]);
+  if(/buy\s*back/i.test(p)) t.push(["buy","Buyback"]);
+  if(/fund raising/i.test(p)) t.push(["fund","Fund raise"]);
+  if(/stock split/i.test(p)) t.push(["buy","Split"]);
+  if(!t.length||/other/i.test(p)) t.push(["oth","Other matters"]);
+  return t;
+}
+function bucketOf(e){
+  if(e.kind==="macro")return"macro";
+  const p=e.name||"";
+  if(/dividend/i.test(p))return"dividend";
+  if(/result/i.test(p))return"results";
+  if(/fund raising/i.test(p))return"fund";
+  return"other";
+}
+const FILTER_DEFS=[
+  ["results","Results","var(--res)"],["dividend","Dividend","var(--div)"],
+  ["fund","Fund raise","var(--fund)"],["macro","Macro","var(--macro)"],["other","Other","var(--mut)"]];
+
+/* ── dates ── */
+const today=new Date(); today.setHours(0,0,0,0);
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+function awayTxt(ds){
+  const d=(new Date(ds+"T00:00:00")-today)/864e5;
+  return d===0?"TODAY":d===1?"TMRW":`in ${d}d`;
+}
+function dayTitle(ds){
+  const d=new Date(ds+"T00:00:00");
+  return `${WD[d.getDay()]} ${String(d.getDate()).padStart(2,"0")} ${MONTHS[d.getMonth()].toUpperCase()}`;
+}
+
+/* ── macro knowledge ── */
+const MACRO_INFO=[
+ [/FOMC/i,{title:"US Fed — FOMC",
+   what:"The US Federal Reserve's rate-setting committee. Decision + statement, followed by the Powell press conference.",
+   why:"<b>Sets the global risk tone overnight.</b> Decision lands ~11:30pm IST, well after NSE close — the reaction shows up as a gap at the next open, strongest in IT (USD revenue) and high-beta names. Hawkish surprise → risk-off gap-down; dovish → relief rally.",
+   links:[["Fed FOMC calendar","official schedule","https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"],
+          ["CME FedWatch","market-implied odds","https://www.cmegroup.com/markets/interest-rates/cme-fedwatch-tool.html"],
+          ["Econ calendar","investing.com","https://www.investing.com/economic-calendar/"]]}],
+ [/RBI MPC/i,{title:"RBI — Monetary Policy Committee",
+   what:"India's rate-setting body. Repo-rate decision + governor commentary on inflation and liquidity.",
+   why:"<b>Lands mid-session (~10:00 IST) — moves markets live, not as a gap.</b> Rate-sensitives react hardest: banks, NBFCs, autos, realty. A surprise cut/hike or stance change whipsaws BANKNIFTY within minutes. Avoid fresh entries in rate-sensitives just before the print.",
+   links:[["RBI press releases","official","https://www.rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx"],
+          ["Econ calendar","investing.com","https://www.investing.com/economic-calendar/"]]}],
+ [/CPI/i,{title:"India CPI (MOSPI)",
+   what:"Monthly consumer-price inflation print from the statistics ministry.",
+   why:"<b>Released ~17:30 IST, after close</b> — feeds straight into RBI rate expectations. A hot print pressures rate-sensitives at the next open; a soft print supports them. Rarely a large single-day mover unless it breaks the trend.",
+   links:[["MOSPI","official releases","https://www.mospi.gov.in/press-release"],
+          ["India CPI history","investing.com","https://www.investing.com/economic-calendar/indian-cpi-973"]]}]];
+
+/* ── rendering ── */
+function visible(){
+  const q=state.q.trim().toUpperCase();
+  return EVENTS.map((e,i)=>({...e,_i:i})).filter(e=>{
+    if(!state.kinds.has(bucketOf(e)))return false;
+    if(state.liquidOnly&&e.kind!=="macro"&&!e.liquid)return false;
+    if(q&&!((e.symbol||"").includes(q)||(e.company||"").toUpperCase().includes(q)||e.name.toUpperCase().includes(q)))return false;
+    return true;
+  });
+}
+
+function renderAgenda(){
+  const evs=visible(), ag=$("#agenda");
+  if(!evs.length){ag.innerHTML=`<div class="empty-agenda">no events match — clear filters or search</div>`;return;}
+  let html="",cur="",n=0;
+  for(const e of evs){
+    if(e.date!==cur){
+      cur=e.date;
+      const dayN=evs.filter(x=>x.date===cur).length;
+      const isToday=awayTxt(cur)==="TODAY";
+      html+=`<div class="dayh${isToday?" today":""}" id="d-${cur}">
+        <span class="dname">${dayTitle(cur)}</span>
+        <span class="away">${awayTxt(cur)}</span>
+        <span class="rule"></span>
+        <span class="dcount">${dayN} event${dayN>1?"s":""}</span></div>`;
+    }
+    const mac=e.kind==="macro";
+    const tags=tagsOf(e).map(([c,t])=>`<span class="tag ${c}">${esc(t)}</span>`).join("");
+    html+=`<div class="ev${SEL===e._i?" sel":""}${mac?" mac":""}" data-i="${e._i}" style="--i:${Math.min(n++,24)}">
+      <span class="sym ${mac?"mac":"res"}">${mac?"MACRO":esc(e.symbol)}</span>
+      <span class="co"><span class="nm">${esc(mac?e.name.replace(/\s*\[verify\]/,""):(e.company||e.symbol))}</span>
+        <span class="tags">${tags}</span></span>
+      ${e.liquid?`<span class="liq" title="top-50 liquid universe — tradeable at size">LIQ-50</span>`:""}
+      <span class="chev">›</span></div>`;
+  }
+  ag.innerHTML=html;
+  ag.querySelectorAll(".ev").forEach(el=>el.onclick=()=>select(+el.dataset.i));
+}
+
+function renderFilters(){
+  const counts={};EVENTS.forEach(e=>{const b=bucketOf(e);counts[b]=(counts[b]||0)+1});
+  let html=FILTER_DEFS.map(([k,label,color])=>`
+    <button class="fchip${state.kinds.has(k)?" on":""}" data-k="${k}">
+      <span class="dot" style="background:${color}"></span>${label}<span class="n">${counts[k]||0}</span></button>`).join("");
+  html+=`<button class="fchip${state.liquidOnly?" on":""}" data-k="__liq">
+      <span class="dot" style="background:var(--res)"></span>Liquid-50 only<span class="n">${EVENTS.filter(e=>e.liquid).length}</span></button>`;
+  $("#filters").innerHTML=html;
+  $("#filters").querySelectorAll(".fchip").forEach(el=>el.onclick=()=>{
+    const k=el.dataset.k;
+    if(k==="__liq")state.liquidOnly=!state.liquidOnly;
+    else state.kinds.has(k)?state.kinds.delete(k):state.kinds.add(k);
+    renderFilters();renderAgenda();
+  });
+}
+
+function renderMinis(){
+  const byDate={};EVENTS.forEach(e=>{(byDate[e.date]=byDate[e.date]||[]).push(e)});
+  const months=[...new Set(Object.keys(byDate).map(d=>d.slice(0,7)))].sort().slice(0,2);
+  $("#minis").innerHTML=months.map(m=>{
+    const [y,mo]=m.split("-").map(Number);
+    const first=new Date(y,mo-1,1),days=new Date(y,mo,0).getDate();
+    let g=WD.map(w=>`<span class="wd">${w[0]}</span>`).join("");
+    g+=`<span></span>`.repeat(first.getDay());
+    for(let d=1;d<=days;d++){
+      const ds=`${m}-${String(d).padStart(2,"0")}`,evs=byDate[ds]||[];
+      const heat=evs.length?evs.length>5?"h3":evs.length>2?"h2":"h1":"";
+      const hasMacro=evs.some(e=>e.kind==="macro");
+      g+=`<span class="md${evs.length?" has":""} ${heat}${hasMacro?" macro-day":""}${ds===iso(today)?" today":""}"
+        ${evs.length?`data-d="${ds}"`:""}>${d}<i></i></span>`;
+    }
+    return `<div class="mini"><h4>${MONTHS[mo-1]} ${y}</h4><div class="mg">${g}</div></div>`;
+  }).join("");
+  $("#minis").querySelectorAll(".md.has").forEach(el=>el.onclick=()=>{
+    const t=document.getElementById("d-"+el.dataset.d);
+    if(t)t.scrollIntoView({behavior:"smooth",block:"start"});
+  });
+  const nm=EVENTS.find(e=>e.kind==="macro");
+  $("#nextmacro").innerHTML=nm?`<b>${esc(nm.name.replace(/\s*\[verify\]/,""))}</b>${dayTitle(nm.date)} · ${awayTxt(nm.date)}`:"none in window";
+}
+
+/* ── dossier ── */
+const ICONS={
+  chart:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 17l5-6 4 4 6-8"/><path d="M3 21h18"/></svg>',
+  doc:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/></svg>',
+  data:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="10" width="4" height="10"/><rect x="10" y="4" width="4" height="16"/><rect x="17" y="8" width="4" height="12"/></svg>',
+  news:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4h16v16H4z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
+  ext:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 4h6v6"/><path d="M20 4L10 14"/><path d="M20 14v6H4V4h6"/></svg>'};
+
+function linkCard(icon,label,sub,href){
+  return `<a class="lnk" href="${href}" target="_blank" rel="noopener">${ICONS[icon]||ICONS.ext}
+    <span>${esc(label)}<small>${esc(sub)}</small></span></a>`;
+}
+
+function select(i){
+  SEL=i;
+  document.querySelectorAll(".ev").forEach(el=>el.classList.toggle("sel",+el.dataset.i===i));
+  const e=EVENTS[i]; if(!e)return;
+  $("#dos-empty").hidden=true;
+  const body=$("#dos-body"); body.hidden=false;
+  body.style.animation="none";body.offsetHeight;body.style.animation="";
+
+  const dateLine=`<div class="dos-date">${dayTitle(e.date)} <span class="away">${awayTxt(e.date)}</span></div>`;
+  if(e.kind==="macro"){
+    const info=(MACRO_INFO.find(([re])=>re.test(e.name))||[null,{}])[1];
+    const verify=/\[verify\]/.test(e.name);
+    body.innerHTML=`${dateLine}
+      <div class="dos-sym" style="font-size:19px;color:var(--macro)">${esc(e.name.replace(/\s*\[verify\]/,""))}</div>
+      <div class="dos-co">${esc(info.title||"Macro event")}</div>
+      <div class="dos-tags"><span class="tag mac">MACRO</span></div>
+      <div class="dos-sec">What it is</div>
+      <div class="dos-quote mac">${esc(info.what||"Scheduled macro release.")}</div>
+      <div class="dos-sec">Why it matters to the desk</div>
+      <div class="whym">${info.why||""}</div>
+      ${verify?`<div class="warn">Date taken from a published calendar but not re-confirmed — verify before positioning around it.</div>`:""}
+      <div class="dos-sec">Links</div>
+      <div class="links">${(info.links||[]).map(l=>linkCard("ext",l[0],l[1],l[2])).join("")}</div>`;
+  }else{
+    const coQ=encodeURIComponent((e.company||e.symbol).replace(/ (Limited|Ltd\.?)$/i,""));
+    const sym=encodeURIComponent(e.symbol);
+    const tags=tagsOf(e).map(([c,t])=>`<span class="tag ${c}">${esc(t)}</span>`).join("");
+    const hasRes=/result/i.test(e.name);
+    body.innerHTML=`${dateLine}
+      <div class="dos-sym">${esc(e.symbol)}</div>
+      <div class="dos-co">${esc(e.company||"")}</div>
+      <div class="dos-tags">${tags}</div>
+      <div class="dos-sec">Board meeting agenda <span style="letter-spacing:0;text-transform:none">(NSE filing)</span></div>
+      <div class="dos-quote">${esc(e.detail||e.name||"No agenda text filed.")}</div>
+      <div class="dos-sec">Why it matters to the desk</div>
+      <div class="whym">${hasRes
+        ?`<b>Known gap-risk day.</b> The stock will move on the print, IV is elevated into it, and any Supertrend/4-cond signal near this date is positioning noise, not trend. House view: don't carry a fresh overnight long into the print blind (RESEARCH-LOG §7).`
+        :`Scheduled corporate action — expect headline flow and possible repositioning around the announcement.`}</div>
+      <div class="liqline${e.liquid?"":" no"}">${e.liquid
+        ?"● LIQUID-50 — in the tradeable universe (futures depth, ≤3bp slip)"
+        :"○ outside liquid-50 — spreads/impact likely exceed any edge at size"}</div>
+      <div class="dos-sec">Research links</div>
+      <div class="links">
+        ${linkCard("chart","TradingView","live chart","https://www.tradingview.com/chart/?symbol=NSE%3A"+sym)}
+        ${linkCard("doc","NSE quote","filings + announcements","https://www.nseindia.com/get-quotes/equity?symbol="+sym)}
+        ${linkCard("data","Screener","fundamentals + past results","https://www.screener.in/company/"+sym+"/")}
+        ${linkCard("news","Google News","latest coverage","https://news.google.com/search?q="+coQ)}
+      </div>`;
+  }
+  if(window.innerWidth<=940)$("#dossier").classList.add("open");
+}
+
+function deselect(){
+  SEL=-1;$("#dos-body").hidden=true;$("#dos-empty").hidden=false;
+  document.querySelectorAll(".ev.sel").forEach(el=>el.classList.remove("sel"));
+  $("#dossier").classList.remove("open");
+}
+
+/* ── keyboard ── */
+document.addEventListener("keydown",ev=>{
+  if(ev.target.tagName==="INPUT"){if(ev.key==="Escape")ev.target.blur();return;}
+  if(ev.key==="Escape")return deselect();
+  if(ev.key!=="ArrowDown"&&ev.key!=="ArrowUp")return;
+  ev.preventDefault();
+  const vis=visible(); if(!vis.length)return;
+  const pos=vis.findIndex(e=>e._i===SEL);
+  const nxt=ev.key==="ArrowDown"?Math.min(pos+1,vis.length-1):Math.max(pos-1,0);
+  select(vis[nxt===-1?0:nxt]._i);
+  document.querySelector(`.ev[data-i="${vis[nxt===-1?0:nxt]._i}"]`)?.scrollIntoView({block:"nearest",behavior:"smooth"});
+});
+$("#q").addEventListener("input",e=>{state.q=e.target.value;renderAgenda();});
+
+/* ── boot ── */
+(async()=>{
+  try{
+    const r=await fetch("/api/calendar");const j=await r.json();
+    if(j.error)throw new Error(j.error);
+    EVENTS=j.events;
+    const t=new Date(j.fetched*1000).toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"});
+    $("#hdr-status").innerHTML=`<b>${EVENTS.length}</b> events · 60d window · fetched ${t}`;
+    renderFilters();renderMinis();renderAgenda();
+  }catch(err){
+    $("#hdr-status").textContent="error: "+err.message;
+    $("#agenda").innerHTML=`<div class="empty-agenda">failed to load /api/calendar — ${esc(err.message)}<br><br>
+      <button class="fchip on" onclick="location.reload()" style="display:inline-flex">retry</button></div>`;
+  }
+})();
+</script>
+</body>
+</html>
