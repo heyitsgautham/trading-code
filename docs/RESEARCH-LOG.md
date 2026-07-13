@@ -26,6 +26,7 @@ Conventions used everywhere:
 | 5b | Supertrend flip-to-flip long-only | Edge 2022–25, **flat/dead in 2026** | PF 1.12, +0.10%/trade (all-yrs) |
 | 5c | ST BUY flip → overnight, cleaned | Best discovery, **but flat on liquid names 2025–26** | full-210 +7.9bps OOS; liquid-50 2026 negative |
 | 6 | No-brain index overnight (nobrain.py) | Results not persisted — rerun if needed | — |
+| 7 | News/filings drift (NSE announcements) | **DEAD as trigger** — LLM pass: edge persists OOS but only in illiquid tail; liquid-50 flat; latency irrelevant | LLM labels, in-session pooled OOS: all-names +14.7 (t 3.4) but liquid-50 **−3.0 (t −0.5)** |
 
 **Bottom line (as of 2026-07-05): NO strategy in the repo currently justifies
 capital.** The durable finding is a long-side overnight-continuation edge that
@@ -120,6 +121,12 @@ t −2.4 — same long-bias as everything else). Spot continuation after trigger
   real premiums. FINAL: do not trade it.**
 - The spot-side edge is real; the option vehicle eats it via panic premium +
   IV crush. Would need live chain capture (entry IV observation) to ever revisit.
+- **Real-premium confirmation (2026-07-11, engine Phase 3)**: same triggers
+  re-run against ACTUAL dhan_options_1m prints (liquid-60, ATM CE, entry at the
+  real 1m open, premiums <₹0.5 refused): eod −₹71/trade all-years, OOS
+  −₹172/trade; sl40/tp100 PF 0.999, t −0.01. Median premium return −4%. The
+  constant-IV model's +2.6%/premium was entirely model artifact — verdict
+  unchanged, now on market data. Runs: `p3_ce_momentum_real_*` in the registry.
 
 Files: `backtest/opt_*.py`, `backtest/iv_calibration*.py`,
 `results/opt_*.csv.gz`, `results/oos_ce_triggers.csv`, `results/iv_calibration.csv`.
@@ -196,6 +203,81 @@ Files: `backtest/st_*.py`, `backtest/supertrend_*.py`,
 Buy NIFTY/BANKNIFTY at close, sell next open, every day, futures costs, ₹20L
 deployment model. Results print to console and were **not persisted** — rerun
 the script if the numbers are needed (index 1m cache in `backtest/data/idx/`).
+
+## 7. News/filings drift study (2026-07-10) — DEAD as a trade trigger
+
+Question: do NSE corporate filings move prices at retail-observable latency
+(seconds→minutes), and which event classes have residual drift? Motivated by
+news-alert vendors (NewStockAI etc.) selling <2s "news-to-signal" latency.
+
+Data: full NSE corporate-announcements archive 2022-01 → 2026-07 (~750k
+filings, second-precision dissemination timestamps, `an_dt`), universe-filtered
++ boilerplate-dropped → 59.5k events, classified by deterministic
+category+keyword rules (`news_classify.py --rules`; LLM mode written but
+blocked — GCP billing closed). Joined to 1m archive: entry = first 1m open ≥
+announcement+lag (after-hours → next session open), horizons +30m/EOD/t+1/t+3,
+flat 9.5bps RT, CA-windows and Muhurat glitch dropped, burst-deduped.
+Scripts: `scripts/backfill_announcements.py`, `news_classify.py`,
+`news_drift_bt.py`; outputs `results/news_drift_{report.json,trades.csv.gz}`.
+
+**Findings (signed = long good-news / short-perspective bad-news):**
+1. **Latency is irrelevant.** Decay curve (in-session events, exit next open):
+   net +20.4 at lag 1m → +25.6 at lag 30m → +25.3 at lag 60m (all-years).
+   Whatever survives the first minute is still there an hour later. The
+   sub-second race is for the untouchable co-location spike only — paying for
+   2s alert latency buys nothing a 90s poller doesn't.
+2. **Intraday news-chasing loses.** h30/EOD horizons net −10 to −30bps across
+   almost every class (order_win EOD −24.9, t −2.4). Same-day buying of good
+   news is systematically bad — matches lesson #5 (no intraday edge, ever).
+3. **The overnight news-drift edge existed and died.** In-session directional
+   events pooled, exit next open: **IS 2022-24 +29.8 net (t 5.9) → OOS
+   2025-26 +4.0 net (t 1.9)** — same decay pattern as ST/4-cond overnight
+   (§2, §5e). Per class OOS: order_win −6.0, regulatory_approval +1.1,
+   capex +8.0 (t 1.3) — all noise. Liquid-50 OOS: nothing positive.
+4. **After-hours filings (the majority) have NO next-open edge** (−12.3 net
+   all-years, t −0.5). The opening auction prices overnight news completely.
+5. **Scrap worth a future look:** in-session dividend/buyback/bonus
+   announcements FADE consistently — EOD gross −22.4 all-years (t −3.1),
+   OOS liquid-50 −71 gross (t −4.3, n=153). A short-side fade candidate,
+   but violates lesson #4 (shorts always lose) and n is small — study
+   properly before believing.
+6. mgmt_change|h30 OOS +54.8 (t 2.4) is a mirage: n=41, 2023 was −57 — fails
+   per-year robustness.
+
+**Caveats:** rules classifier can't sign earnings direction (6.9k earnings +
+31.8k "other" events measured only via classes that keyword-sign) — resolved
+by the LLM pass in 7b below, which partially overturns finding 3. Costs flat
+9.5bps.
+
+**VERDICT: news alerts are NOT a trade trigger in the current regime — same
+conclusion as every other family: the anomaly decayed by 2025.** Value of the
+news system is: (a) veto/context (don't enter ST longs against fresh adverse
+filings; results-calendar awareness), (b) the capture flywheel
+(`news-alerts/news_history.jsonl`) to detect if the edge returns, (c) event
+awareness with ~20s latency via the exchange fast lane. Vendors selling
+sub-second news signals are selling the race this study shows is already lost.
+
+**7b. LLM re-classification pass (2026-07-11)** — the caveat above resolved.
+All 59.5k filings re-labelled with Gemini 2.5 Flash via Vertex AI
+(`news_classify.py`, `VERTEX_PROJECT=gkthegod`, ~25 min, ~$8); 7.9k signed
+events (6.9k up / 1.0k down) vs rules' keyword-signed set. Outputs
+`results/news_classified.jsonl.gz`, `news_drift_{report,trades}_llm.*`.
+Findings vs the rules pass:
+- Decay curve still flat (lag 1m +18.7 → 60m +20.2 net) — latency verdict
+  unchanged.
+- Better labels STRENGTHEN the pooled in-session→next-open edge: IS +18.7
+  (t 5.6) and now **OOS +14.7 net (t 3.4), positive every year 2022–26**
+  (+9.7/+30.9/+13.6/+10.2/+23.3). The edge did NOT fully decay — it was
+  mislabelled noise diluting it.
+- **But it lives entirely in the illiquid tail.** OOS by liquidity rank:
+  top-50 **−3.0 net (t −0.5)**, 50–100 +10.1 (t 1.1), 100–150 +51.9 (t 4.0),
+  150–210 +18.3 (t 2.1). Monotone gradient into names where the flat 9.5bps
+  cost is a fantasy (cash-only, wide spreads, no futures depth) — the same
+  illiquidity mirage as §5d. Lesson #4 does its job; verdict unchanged.
+- Dividend/buyback fade scrap (finding 5) CONFIRMED with independent labels:
+  OOS liquid-50 EOD −74.8 net (t −3.4, n=138). Two classifiers, same fade.
+- rating_action|t3_close OOS +178 (t 2.4) is a mirage: n=41, driven by
+  9-trade 2023 (+673) and 19-trade 2026 — fails per-year robustness.
 
 ---
 
