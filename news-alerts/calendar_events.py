@@ -83,25 +83,44 @@ def fmt(events):
     return "\n".join(lines).strip()
 
 
+def send_telegram(text):
+    cfg_path = BASE / "config.json"
+    if not cfg_path.exists():
+        print("(config.json missing — not sent to Telegram)")
+        return
+    import requests
+    cfg = json.loads(cfg_path.read_text())
+    r = requests.post(
+        f"https://api.telegram.org/bot{cfg['telegram_bot_token']}/sendMessage",
+        json={"chat_id": cfg["telegram_chat_id"], "text": text},
+        timeout=20,
+    )
+    print("telegram:", r.status_code)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--digest", action="store_true", help="today+tomorrow, send to Telegram if configured")
+    ap.add_argument("--tomorrow", action="store_true", help="T-1 alert: tomorrow's events only; silent if none")
     ap.add_argument("--days", type=int, default=14)
     args = ap.parse_args()
+
+    if args.tomorrow:
+        tmrw = (date.today() + timedelta(days=1)).isoformat()
+        events = [e for e in upcoming(1) if e["date"] == tmrw]
+        if not events:
+            print(f"no events tomorrow ({tmrw}) — nothing sent")
+            return
+        text = fmt(events)
+        print(text)
+        send_telegram("📢 Tomorrow on the calendar\n\n" + text)
+        return
 
     events = upcoming(2 if args.digest else args.days)
     text = fmt(events) or "no universe events in window"
     print(text)
-
-    cfg_path = BASE / "config.json"
-    if args.digest and cfg_path.exists():
-        import requests
-        cfg = json.loads(cfg_path.read_text())
-        requests.post(
-            f"https://api.telegram.org/bot{cfg['telegram_bot_token']}/sendMessage",
-            json={"chat_id": cfg["telegram_chat_id"], "text": "🗓 Events digest\n\n" + text},
-            timeout=20,
-        )
+    if args.digest:
+        send_telegram("🗓 Events digest\n\n" + text)
 
 
 if __name__ == "__main__":
