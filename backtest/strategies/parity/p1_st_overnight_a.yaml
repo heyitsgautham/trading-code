@@ -1,0 +1,18 @@
+# Parity port of st_overnight_bt.py arm a — target results/st_overnight_summary.json
+name: p1_st_overnight_a
+notes: "PARITY PORT — RESEARCH-LOG #5e; edge decayed on liquid names, do not trade"
+universe: all210
+timeframe: 15
+session_filter: true
+signal: ../signals/st_flip.py::entries
+warmup: {bars: 30}
+min_bars: 60
+side: long
+entry: {require_same_day_entry: true}
+exit: {type: next_open}
+costs: {route: futures}
+slippage_bp: 2
+qty_from_slipped: true
+notional: 100000
+signal_params: {}
+data: {ca_adjust: false, muhurat_filter: false, cache: true}  # parity = raw archive, as the old scripts read it

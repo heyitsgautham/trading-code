@@ -1,0 +1,140 @@
+<!doctype html><html><head><meta charset="utf-8">
+<title>backtest engine</title>
+<style>
+:root {
+  --surface:#fcfcfb; --ink:#0b0b0b; --ink2:#52514e; --ink3:#8a887f;
+  --acc:#2a78d6; --oos:#eb6834; --neg:#e34948; --grid:#e7e6e1; --card:#ffffff;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --surface:#1a1a19; --ink:#ffffff; --ink2:#c3c2b7; --ink3:#8a887f;
+  --acc:#3987e5; --oos:#d95926; --neg:#e66767; --grid:#33322f; --card:#222220;
+} }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--surface); color:var(--ink);
+  font:13px/1.4 -apple-system,"Segoe UI",sans-serif; }
+header { padding:10px 16px; border-bottom:1px solid var(--grid);
+  display:flex; align-items:baseline; gap:14px; }
+h1 { font-size:16px; margin:0; } .muted { color:var(--ink3); }
+main { display:grid; grid-template-columns:minmax(340px,480px) 1fr; gap:0; height:calc(100vh - 41px); }
+section { padding:12px 16px; overflow:auto; }
+#left { border-right:1px solid var(--grid); display:flex; flex-direction:column; gap:8px; }
+select,button,textarea,input { font:inherit; color:var(--ink); background:var(--card);
+  border:1px solid var(--grid); border-radius:4px; padding:5px 8px; }
+button { cursor:pointer; } button.primary { background:var(--acc); color:#fff; border-color:var(--acc); }
+textarea { width:100%; flex:1; min-height:260px; resize:vertical;
+  font:12px/1.45 ui-monospace,Menlo,monospace; white-space:pre; }
+pre#log { background:var(--card); border:1px solid var(--grid); border-radius:4px;
+  padding:8px; min-height:90px; max-height:220px; overflow:auto;
+  font:11px/1.4 ui-monospace,Menlo,monospace; white-space:pre-wrap; }
+table { border-collapse:collapse; width:100%; background:var(--card); }
+th,td { text-align:right; padding:4px 8px; border-bottom:1px solid var(--grid); white-space:nowrap; }
+th:nth-child(-n+3), td:nth-child(-n+3) { text-align:left; }
+th { color:var(--ink2); position:sticky; top:0; background:var(--surface); }
+tr:hover td { background:color-mix(in srgb, var(--acc) 8%, var(--card)); cursor:pointer; }
+.val { color:#008300; font-weight:600; } .neg { color:var(--neg); }
+.badge { font-size:11px; border:1px solid var(--grid); border-radius:9px; padding:1px 7px; }
+#cmp { display:none; margin-top:10px; }
+#cmp table td:first-child { color:var(--ink2); }
+iframe { width:100%; height:70vh; border:1px solid var(--grid); border-radius:4px;
+  background:#fff; margin-top:10px; display:none; }
+.row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+</style></head><body>
+<header><h1>backtest engine</h1>
+<span class="muted">:9100 · configs in <code>backtest/strategies/</code> · registry dedup on — identical configs refuse to re-run</span>
+</header>
+<main>
+<section id="left">
+  <div class="row">
+    <select id="cfgsel" style="flex:1"></select>
+    <label><input type="checkbox" id="force"> force</label>
+    <button class="primary" id="runbtn">Run</button>
+  </div>
+  <textarea id="editor" spellcheck="false" placeholder="pick a config…"></textarea>
+  <div class="muted" id="jobstate">idle</div>
+  <pre id="log"></pre>
+</section>
+<section id="right">
+  <div class="row">
+    <b>Runs</b> <span class="muted">click a row for its report · tick two boxes to compare</span>
+    <button id="refresh">refresh</button>
+  </div>
+  <div style="max-height:38vh; overflow:auto; margin-top:6px;">
+  <table id="runs"><thead><tr>
+    <th></th><th>id</th><th>name</th><th>trades</th><th>net bps</th><th>PF</th>
+    <th>t</th><th class="oos">OOS bps</th><th>valid</th></tr></thead><tbody></tbody></table>
+  </div>
+  <div id="cmp"></div>
+  <iframe id="rep"></iframe>
+</section>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const api = (u, o) => fetch(u, o).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+
+async function loadConfigs() {
+  const list = await api('/api/configs');
+  $('#cfgsel').innerHTML = '<option value="">— config —</option>' +
+    list.map(f => `<option>${f}</option>`).join('');
+}
+$('#cfgsel').onchange = async e => {
+  if (!e.target.value) return;
+  $('#editor').value = await fetch('/api/config?f=' + encodeURIComponent(e.target.value)).then(r => r.text());
+};
+
+let job = null, pos = 0;
+$('#runbtn').onclick = async () => {
+  const f = $('#cfgsel').value;
+  if (!f) return alert('pick a config');
+  const r = await api('/api/launch', { method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ file:f, content:$('#editor').value, force:$('#force').checked }) });
+  job = r.job; pos = 0; $('#log').textContent = ''; $('#jobstate').textContent = 'running ' + f + ' …';
+  poll();
+};
+async function poll() {
+  if (!job) return;
+  const r = await api(`/api/joblog?id=${job}&pos=${pos}`);
+  $('#log').textContent += r.text; pos = r.pos;
+  $('#log').scrollTop = $('#log').scrollHeight;
+  if (r.running) setTimeout(poll, 1200);
+  else { $('#jobstate').textContent = 'done (rc=' + r.rc + ')'; job = null; loadRuns(); }
+}
+
+const picked = new Set();
+async function loadRuns() {
+  const rows = await api('/api/runs');
+  $('#runs tbody').innerHTML = rows.map(r => `
+    <tr data-id="${r.id}">
+      <td><input type="checkbox" class="cmp" data-id="${r.id}" ${picked.has(r.id)?'checked':''}></td>
+      <td>${r.id}</td><td>${r.name}</td><td>${(r.trades??0).toLocaleString()}</td>
+      <td class="${r.net_bps<0?'neg':''}">${r.net_bps??'—'}</td><td>${r.pf??'—'}</td>
+      <td>${r.tstat??'—'}</td><td style="color:var(--oos)">${r.oos_net_bps??'—'}</td>
+      <td>${r.validated ? '<span class="badge val">VALIDATED</span>' : '<span class="badge">—</span>'}</td>
+    </tr>`).join('');
+  document.querySelectorAll('#runs tbody tr').forEach(tr => tr.onclick = e => {
+    if (e.target.classList.contains('cmp')) return;
+    $('#rep').style.display = 'block';
+    $('#rep').src = '/report/' + tr.dataset.id;
+  });
+  document.querySelectorAll('.cmp').forEach(cb => cb.onchange = () => {
+    const id = +cb.dataset.id;
+    cb.checked ? picked.add(id) : picked.delete(id);
+    if (picked.size > 2) { picked.delete(id); cb.checked = false; }
+    compare();
+  });
+}
+const FIELDS = ['name','universe','timeframe','exit_type','costs_route','slippage_bp',
+  'trades','net_bps','pf','tstat','total_net','max_dd','win_rate','oos_net_bps','validated'];
+async function compare() {
+  const el = $('#cmp');
+  if (picked.size !== 2) { el.style.display = 'none'; return; }
+  const [a, b] = [...picked];
+  const [ra, rb] = await Promise.all([api('/api/run/'+a), api('/api/run/'+b)]);
+  el.style.display = 'block';
+  el.innerHTML = '<b>compare</b><table><tr><th></th><th>#'+a+'</th><th>#'+b+'</th></tr>' +
+    FIELDS.map(f => `<tr><td>${f}</td><td>${ra[f]??'—'}</td><td>${rb[f]??'—'}</td></tr>`).join('') +
+    '</table>';
+}
+$('#refresh').onclick = loadRuns;
+loadConfigs(); loadRuns();
+</script>
+</body></html>

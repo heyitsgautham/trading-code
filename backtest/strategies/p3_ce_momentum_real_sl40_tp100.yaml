@@ -1,0 +1,16 @@
+# Phase-3 verify: CE momentum buy (RESEARCH-LOG #4, refuted) on REAL premiums
+# from dhan_options_1m. Expect NEGATIVE — iv_calibration2 direction.
+name: p3_ce_momentum_real_sl40_tp100
+notes: "REFUTED strategy re-run on real option prints — verify engine options P&L"
+universe: liquid60
+timeframe: 15
+session_filter: false
+signal: signals/ce_trigger.py::entries
+signal_params: {move_min: 2.5, rvol_min: 1.5, checkpoints: ["10:15", "11:15"], direction: long}
+warmup: {}
+side: long
+instrument: {type: option, flag: MONTH, side: CALL, min_premium: 0.5}
+costs: {route: options_premium}
+slippage_bp: 0
+notional: 100000
+exit: {type: prem_sl_tp, sl: 0.40, tp: 1.00}

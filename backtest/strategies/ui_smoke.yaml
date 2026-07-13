@@ -1,0 +1,15 @@
+# tiny config for the web-UI loop verify (fast: 2 symbols)
+name: ui_smoke
+universe: [RELIANCE, SBIN, NESTLEIND]
+timeframe: 15
+session_filter: true
+signal: signals/st_flip.py::entries
+signal_params: {}
+warmup: {bars: 30}
+min_bars: 60
+side: long
+entry: {require_same_day_entry: true}
+exit: {type: next_open}
+costs: {route: futures}
+slippage_bp: 3
+notional: 100000

@@ -1,0 +1,11 @@
+# Phase-3 verify: walk-forward over the st_clean_bt gate family must
+# reproduce the known IS/OOS decay (train metrics >> forward-test).
+name: wf_st_flip2flip
+base: p3_st_c2c_base.yaml
+grid:
+  signal_params.adx_thr: [null, 20, 25]
+  signal_params.confirm_bars: [0, 2]
+train_months: 12
+test_months: 3
+metric: avg_net_bps
+min_trades_per_window: 200

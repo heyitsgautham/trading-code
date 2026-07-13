@@ -1,0 +1,17 @@
+# Parity port of overnight_bt.py scenario futures — target results/overnight_summary.json
+name: p1_overnight_futures
+notes: "PARITY PORT — RESEARCH-LOG #2; decayed edge, paper-log only"
+universe: all210
+timeframe: 15
+session_filter: false
+signal: ../signals/fourcond.py::entries
+signal_params: {vol_mult: 1.5, fresh_only: true, direction: long}
+warmup: {days: 30}
+side: long
+entry: {window: ["10:00", "14:30"], require_same_day_entry: false}
+exit: {type: next_open}
+qty_from_slipped: false
+notional: 100000
+costs: {route: futures_flat15}
+slippage_bp: 2
+data: {ca_adjust: false, muhurat_filter: false, cache: true}  # parity = raw archive, as the old scripts read it

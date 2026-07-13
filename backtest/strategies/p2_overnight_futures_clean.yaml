@@ -1,0 +1,17 @@
+# Phase-2 verify config: overnight_bt futures scenario on the HARDENED loader
+# (CA-adjusted + Muhurat-filtered). Same strategy as p1_overnight_futures.
+name: p2_overnight_futures_clean
+notes: "RESEARCH-LOG #2 on clean data — decayed edge, paper-log only"
+universe: all210
+timeframe: 15
+session_filter: false
+signal: signals/fourcond.py::entries
+signal_params: {vol_mult: 1.5, fresh_only: true, direction: long}
+warmup: {days: 30}
+side: long
+entry: {window: ["10:00", "14:30"], require_same_day_entry: false}
+exit: {type: next_open}
+costs: {route: futures_flat15}
+slippage_bp: 2
+qty_from_slipped: false
+notional: 100000

@@ -1,0 +1,4 @@
+#!/bin/sh
+# bt — backtest engine CLI (see engine/cli.py)
+DIR="$(cd "$(dirname "$0")" && pwd)"
+PYTHONPATH="$DIR" exec /usr/local/bin/python3.11 -m engine.cli "$@"

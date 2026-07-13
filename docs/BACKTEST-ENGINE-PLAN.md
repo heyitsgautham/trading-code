@@ -1,7 +1,23 @@
 # Backtest Engine Application — Build Plan
 
-Status: **PLANNED — build starts after data collection completes** (see
-Prerequisites). Owner: Gautham. Drafted 2026-07-08.
+Status: **BUILD IN PROGRESS** (started 2026-07-11). Owner: Gautham. Drafted
+2026-07-08.
+
+- Phase 1 ✅ 2026-07-11 — engine package (`backtest/engine/`), `bt` CLI, HTML
+  report card, SQLite registry. **Parity gate PASSED**: 10 ported configs
+  reproduce `summary_baseline_15m.json`, `st_overnight_summary.json`,
+  `overnight_summary.json` exactly (evidence: `results/parity_gate_phase1.txt`).
+- Phase 2 ✅ 2026-07-11 — CA adjust + Muhurat filter + parquet cache + data
+  stamping (`tests/test_data_layer.py` green; NESTLEIND −90% fake trade gone:
+  −8,979bps → +241.6bps on the real move).
+- Phase 3 ✅ 2026-07-11 — options P&L on real dhan premiums (`engine/options.py`)
+  + walk-forward (`bt wf`). Verifies: refuted CE-momentum strategy on real
+  prints → PF 0.999/t≈0/OOS −₹172/trade (iv_calibration2 direction confirmed);
+  walk-forward on ST flip-to-flip reproduces the IS/OOS gap (train +16.5bps →
+  forward-test +10.3, stitched OOS 2025+ +5.9bps vs st_study's 15.6→7.1).
+- Phase 4 ✅ 2026-07-11 — web UI on :9100 (`bt web`): config editor → run →
+  live log → report browser → registry table + 2-run compare. Full loop
+  verified in the browser (incl. dedup refusal path).
 
 ## Goal
 
@@ -203,9 +219,18 @@ is still better than today.
    "VALIDATED" only on liquid-50 runs.
 6. Registry dedup — no re-running dead ends (RESEARCH-LOG rule, automated).
 
-## Open questions (decide at build time, not now)
+## Open questions — DECIDED at build time (2026-07-11)
 
-- Parquet-convert the 1m archive or keep gz + cache? (benchmark first)
-- Registry: also ingest historical `results/*.json` retroactively?
-- Per-symbol dynamic slippage (from bhav_full volumes) vs flat 3bp?
-- Report card: add per-regime table keyed on NIFTY 200EMA state?
+- Parquet-convert the 1m archive or keep gz + cache? **Benchmarked: parquet
+  22× faster (1.10s → 0.05s/symbol read). Adopted loader-level cache
+  `data/cache_1m/` [not in git], gz stays source of truth, cache invalidated
+  on gz mtime.**
+- Registry: ingest historical `results/*.json` retroactively? **No — one-off
+  heterogeneous formats already indexed by RESEARCH-LOG. Registry starts
+  fresh; the 10 Phase-1 parity runs re-encode the three key studies anyway.**
+- Per-symbol dynamic slippage vs flat 3bp? **Flat, per-config `slippage_bp`
+  (sweepable). A volume-derived model has nothing to validate against until
+  the paper phase produces real fills — revisit then.**
+- Report card per-regime table (NIFTY 200EMA)? **Skipped — per-year table
+  already carries the regime-robustness argument; a NIFTY-state join adds an
+  idx-data dependency to every report. Add later if paper phase wants it.**

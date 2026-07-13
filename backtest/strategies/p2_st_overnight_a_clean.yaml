@@ -1,0 +1,18 @@
+# Phase-2 verify config: ST BUY flip -> overnight, arm A, HARDENED loader
+# (CA-adjusted + Muhurat-filtered). Same strategy as p1_st_overnight_a.
+name: p2_st_overnight_a_clean
+notes: "RESEARCH-LOG #5e arm A on clean data — decayed edge, monitor only"
+universe: all210
+timeframe: 15
+session_filter: true
+signal: signals/st_flip.py::entries
+signal_params: {}
+warmup: {bars: 30}
+min_bars: 60
+side: long
+entry: {require_same_day_entry: true}
+exit: {type: next_open}
+costs: {route: futures}
+slippage_bp: 2
+qty_from_slipped: true
+notional: 100000

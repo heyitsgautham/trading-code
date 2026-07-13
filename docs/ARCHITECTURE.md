@@ -30,6 +30,7 @@ indicator code for backtest–live parity) decides what is worth trading.
 | `backtest/` | Own backtest engine + every research script + 1m data archive + results |
 | `buildup-scanner/` | Stock-level F&O OI buildup table (port **8001**), NSE data |
 | `option-chain-dashboard/` | Live option chain viewer (port **8000**), NSE data |
+| `news-alerts/` | News/filings capture + Telegram alerts + events calendar (no port; NSE fast lane + RSS). Verdict: context/veto only — RESEARCH-LOG §7 |
 | `indicators/` | TradingView Pine v6 indicators (charting mirrors of the same logic) |
 | `docs/` | This knowledge base |
 | `CLAUDE.md` | Session entrypoint — points here |
@@ -70,8 +71,34 @@ Everything runs off a local archive of Alice Blue 1-minute candles.
 - `bhav/` — cached NSE bhavcopy zips (option premium calibration).
 - `fut_oi.csv` — daily stock-futures OI 2024+ (`download_fo_oi.py`).
 
-### Core engine
-- `backtest.py` — the engine: imports alert-system `indicators.py`
+### Engine application (`backtest/engine/` + `bt` CLI) — built 2026-07-11
+The `backtest.py`-era logic refactored into a package per
+`docs/BACKTEST-ENGINE-PLAN.md` (all 4 phases shipped, parity-gated against the
+old scripts' committed numbers — see `results/parity_gate_phase1.txt`):
+- `engine/data.py` — 1m loader (CA-adjust from `ca_factors.csv`, 2024-11-01
+  Muhurat filter, parquet cache in `data/cache_1m/` [not in git], gz = source
+  of truth), resample, universe resolution, OOS lockout for `purpose: tune`.
+- `engine/sim.py` — trade loops: intraday (eod/flip/sl_tp/trail),
+  `next_open` (overnight), `flip_close` (st_clean flip-to-flip). Exact ports.
+- `engine/costs.py` — cost routes: intraday_equity / futures / futures_flat15
+  / delivery_btst / options_premium. No gross-only mode exists.
+- `engine/options.py` — options P&L on real `dhan_options_1m` premiums
+  (rolling-series contract tracking; refuses to synthesize).
+- `engine/walkforward.py` — `bt wf`: grid × rolling train/test windows →
+  stitched OOS-only curve, min-trades floor, grid-size overfit warning.
+- `engine/runner.py` + `registry.py` + `report.py` — YAML config → run →
+  HTML+JSON report card (per-year table, IS/OOS in distinct color, bootstrap
+  PF CI, VALIDATED stamp only for liquid-50 ≥3bp) → SQLite registry
+  (`results/registry.db`) with config-hash dedup ("already tested").
+- `engine/webui.py` (+`web.html`) — `bt web` on :9100: edit config → run →
+  live log → report browser → 2-run compare.
+- Strategy = YAML in `strategies/` + signal fn in `strategies/signals/`
+  (fourcond / st_flip / ce_trigger). Parity ports live in `strategies/parity/`
+  with `check_parity.py` (the Phase-1 gate). `bt run|wf|web|runs list|search|
+  compare`. Loader tests: `tests/test_data_layer.py`.
+
+### Legacy core (kept; engine parity-tested against these)
+- `backtest.py` — the original engine: imports alert-system `indicators.py`
   (vectorized), builds 4-cond signals, entry = signal-on-close → next bar open,
   4 exit variants (eod / flip / sl_tp / trail), 15:15 square-off, full Indian
   intraday cost model. Other scripts import its helpers (`load_1m`, `resample`,
