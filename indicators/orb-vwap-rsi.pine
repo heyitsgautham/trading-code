@@ -1,0 +1,329 @@
+//@version=6
+indicator("ORB + VWAP + RSI + TP Levels + Order Flow (ES/NAS100)", overlay=true, max_labels_count=500, max_lines_count=500)
+
+//=====================================================
+// INPUTS
+//=====================================================
+groupSession = "ORB Settings"
+orbSession = input.session("0930-0945", "ORB Window (exchange time)", group=groupSession)
+showOrbLines = input.bool(true, "Show ORB High/Low", group=groupSession)
+oneSignalPerDirection = input.bool(true, "One Signal Per Direction Per Day", group=groupSession)
+
+groupFilters = "Filters"
+useVWAPFilter = input.bool(true, "Use VWAP Filter", group=groupFilters)
+useRetestFilter = input.bool(true, "Require Retest", group=groupFilters)
+entryTF = input.string("1", "Entry RSI Timeframe", options=["1", "5"], group=groupFilters)
+
+groupRSI = "RSI Settings"
+biasRsiLen = input.int(14, "5m Bias RSI Length", minval=1, group=groupRSI)
+entryRsiLen = input.int(9, "Entry RSI Length", minval=1, group=groupRSI)
+biasBullLevel = input.float(50.0, "Bias Bull Level", step=0.1, group=groupRSI)
+biasBearLevel = input.float(50.0, "Bias Bear Level", step=0.1, group=groupRSI)
+entryBullLevel = input.float(50.0, "Entry Bull Level", step=0.1, group=groupRSI)
+entryBearLevel = input.float(50.0, "Entry Bear Level", step=0.1, group=groupRSI)
+
+groupOrderFlow = "Order Flow Filter"
+useOrderFlowESNAS = input.bool(true, "Use Order-Flow Filter for ES/NAS100", group=groupOrderFlow)
+deltaLookback = input.int(8, "Delta Smoothing Length", minval=1, group=groupOrderFlow)
+minDeltaStrength = input.float(0.0, "Min Smoothed Delta", step=0.1, group=groupOrderFlow)
+
+groupRisk = "Risk / TP"
+stopMode = input.string("Opposite ORB", "Stop Mode", options=["Opposite ORB", "Signal Candle Low/High"], group=groupRisk)
+showSL = input.bool(true, "Show Stop Loss", group=groupRisk)
+showTP1 = input.bool(true, "Show TP1", group=groupRisk)
+showTP2 = input.bool(true, "Show TP2", group=groupRisk)
+showTP3 = input.bool(true, "Show TP3", group=groupRisk)
+tp1R = input.float(1.0, "TP1 (R)", minval=0.1, step=0.1, group=groupRisk)
+tp2R = input.float(2.0, "TP2 (R)", minval=0.1, step=0.1, group=groupRisk)
+tp3R = input.float(3.0, "TP3 (R)", minval=0.1, step=0.1, group=groupRisk)
+lineBarsForward = input.int(40, "TP/SL Line Length (bars)", minval=5, maxval=500, group=groupRisk)
+
+groupVisual = "Visual Settings"
+showVWAP = input.bool(true, "Show VWAP", group=groupVisual)
+showSignals = input.bool(true, "Show Buy/Sell Labels", group=groupVisual)
+showBackground = input.bool(false, "Show Bias Background", group=groupVisual)
+showTable = input.bool(true, "Show Status Table", group=groupVisual)
+
+//=====================================================
+// HELPERS
+//=====================================================
+newDay = ta.change(time("D")) != 0
+
+isES = str.contains(str.upper(syminfo.ticker), "ES")
+isNQ = str.contains(str.upper(syminfo.ticker), "NQ") or str.contains(str.upper(syminfo.ticker), "NAS") or str.contains(str.upper(syminfo.description), "NASDAQ")
+isESorNAS = isES or isNQ
+
+sign(x) =>
+    x > 0 ? 1.0 : x < 0 ? -1.0 : 0.0
+
+//=====================================================
+// ORB LOGIC
+//=====================================================
+inOrbWindow = not na(time(timeframe.period, orbSession))
+
+var float orbHigh = na
+var float orbLow = na
+var bool orbLocked = false
+
+if newDay
+    orbHigh := na
+    orbLow := na
+    orbLocked := false
+
+if inOrbWindow
+    orbHigh := na(orbHigh) ? high : math.max(orbHigh, high)
+    orbLow := na(orbLow) ? low : math.min(orbLow, low)
+
+if not inOrbWindow and not na(orbHigh) and not na(orbLow)
+    orbLocked := true
+
+//=====================================================
+// VWAP
+//=====================================================
+vwapValue = ta.vwap(hlc3)
+
+//=====================================================
+// MULTI-TIMEFRAME RSI
+//=====================================================
+biasRsi = request.security(syminfo.tickerid, "5", ta.rsi(close, biasRsiLen), barmerge.gaps_off, barmerge.lookahead_off)
+entryRsi = request.security(syminfo.tickerid, entryTF, ta.rsi(close, entryRsiLen), barmerge.gaps_off, barmerge.lookahead_off)
+
+//=====================================================
+// ORDER-FLOW PROXY (robust compile-safe version)
+// This is a delta-style proxy from price/volume behavior.
+// Applied only to ES / NAS100 when enabled.
+//=====================================================
+deltaBarRaw = volume * sign(close - open)
+deltaBarSmooth = ta.ema(deltaBarRaw, deltaLookback)
+
+var float cvd = 0.0
+if newDay
+    cvd := deltaBarRaw
+else
+    cvd += deltaBarRaw
+
+cvdRising = cvd > cvd[1]
+cvdFalling = cvd < cvd[1]
+
+longOrderFlowOK = (not useOrderFlowESNAS) or (not isESorNAS) or (deltaBarSmooth > minDeltaStrength and cvdRising)
+shortOrderFlowOK = (not useOrderFlowESNAS) or (not isESorNAS) or (deltaBarSmooth < -minDeltaStrength and cvdFalling)
+
+//=====================================================
+// FILTERS
+//=====================================================
+bullBias = biasRsi > biasBullLevel
+bearBias = biasRsi < biasBearLevel
+
+aboveVWAP = close > vwapValue
+belowVWAP = close < vwapValue
+
+longFilter = bullBias and (not useVWAPFilter or aboveVWAP) and longOrderFlowOK
+shortFilter = bearBias and (not useVWAPFilter or belowVWAP) and shortOrderFlowOK
+
+//=====================================================
+// BREAKOUT DETECTION
+//=====================================================
+longBreak = orbLocked and not na(orbHigh) and ta.crossover(close, orbHigh)
+shortBreak = orbLocked and not na(orbLow) and ta.crossunder(close, orbLow)
+
+//=====================================================
+// ARM STATE FOR RETEST
+//=====================================================
+var bool longArmed = false
+var bool shortArmed = false
+
+if newDay
+    longArmed := false
+    shortArmed := false
+
+if longBreak and longFilter
+    longArmed := true
+    shortArmed := false
+
+if shortBreak and shortFilter
+    shortArmed := true
+    longArmed := false
+
+//=====================================================
+// RETEST LOGIC
+//=====================================================
+longRetest = orbLocked and longArmed and not na(orbHigh) and low <= orbHigh and close > orbHigh
+shortRetest = orbLocked and shortArmed and not na(orbLow) and high >= orbLow and close < orbLow
+
+//=====================================================
+// ENTRY RSI CONFIRMATION
+//=====================================================
+entryRsiLong = entryRsi > entryBullLevel
+entryRsiShort = entryRsi < entryBearLevel
+
+//=====================================================
+// SIGNAL CONDITIONS
+//=====================================================
+longSignalNoRetest = longBreak and longFilter and entryRsiLong
+shortSignalNoRetest = shortBreak and shortFilter and entryRsiShort
+
+longSignalRetest = longRetest and longFilter and entryRsiLong
+shortSignalRetest = shortRetest and shortFilter and entryRsiShort
+
+longSignal = useRetestFilter ? longSignalRetest : longSignalNoRetest
+
+shortSignal = useRetestFilter ? shortSignalRetest : shortSignalNoRetest
+
+//=====================================================
+// LIMIT SIGNALS PER DAY
+//=====================================================
+var bool longTriggeredToday = false
+var bool shortTriggeredToday = false
+
+if newDay
+    longTriggeredToday := false
+    shortTriggeredToday := false
+
+finalLong = longSignal and (not oneSignalPerDirection or not longTriggeredToday)
+finalShort = shortSignal and (not oneSignalPerDirection or not shortTriggeredToday)
+
+if finalLong
+    longTriggeredToday := true
+    longArmed := false
+
+if finalShort
+    shortTriggeredToday := true
+    shortArmed := false
+
+//=====================================================
+// TRADE LEVEL CALCS
+//=====================================================
+longEntry = close
+shortEntry = close
+
+longStop = stopMode == "Opposite ORB" ? orbLow : low
+shortStop = stopMode == "Opposite ORB" ? orbHigh : high
+
+longRisk = finalLong and not na(longStop) ? longEntry - longStop : na
+shortRisk = finalShort and not na(shortStop) ? shortStop - shortEntry : na
+
+validLongRisk = finalLong and not na(longRisk) and longRisk > 0
+validShortRisk = finalShort and not na(shortRisk) and shortRisk > 0
+
+longTP1 = validLongRisk ? longEntry + longRisk * tp1R : na
+longTP2 = validLongRisk ? longEntry + longRisk * tp2R : na
+longTP3 = validLongRisk ? longEntry + longRisk * tp3R : na
+
+shortTP1 = validShortRisk ? shortEntry - shortRisk * tp1R : na
+shortTP2 = validShortRisk ? shortEntry - shortRisk * tp2R : na
+shortTP3 = validShortRisk ? shortEntry - shortRisk * tp3R : na
+
+//=====================================================
+// DRAW TP/SL LINES
+//=====================================================
+var line slLine = na
+var line tp1Line = na
+var line tp2Line = na
+var line tp3Line = na
+
+var label slLabel = na
+var label tp1Label = na
+var label tp2Label = na
+var label tp3Label = na
+
+clearTradeLines() =>
+    if not na(slLine)
+        line.delete(slLine)
+    if not na(tp1Line)
+        line.delete(tp1Line)
+    if not na(tp2Line)
+        line.delete(tp2Line)
+    if not na(tp3Line)
+        line.delete(tp3Line)
+    if not na(slLabel)
+        label.delete(slLabel)
+    if not na(tp1Label)
+        label.delete(tp1Label)
+    if not na(tp2Label)
+        label.delete(tp2Label)
+    if not na(tp3Label)
+        label.delete(tp3Label)
+
+if validLongRisk
+    clearTradeLines()
+    if showSL
+        slLine := line.new(bar_index, longStop, bar_index + lineBarsForward, longStop, extend=extend.none, color=color.red, width=2)
+        slLabel := label.new(bar_index + lineBarsForward, longStop, "SL", style=label.style_label_left, color=color.red, textcolor=color.white)
+    if showTP1
+        tp1Line := line.new(bar_index, longTP1, bar_index + lineBarsForward, longTP1, extend=extend.none, color=color.new(color.green, 0), width=2)
+        tp1Label := label.new(bar_index + lineBarsForward, longTP1, "TP1", style=label.style_label_left, color=color.new(color.green, 0), textcolor=color.black)
+    if showTP2
+        tp2Line := line.new(bar_index, longTP2, bar_index + lineBarsForward, longTP2, extend=extend.none, color=color.new(color.green, 20), width=2)
+        tp2Label := label.new(bar_index + lineBarsForward, longTP2, "TP2", style=label.style_label_left, color=color.new(color.green, 20), textcolor=color.black)
+    if showTP3
+        tp3Line := line.new(bar_index, longTP3, bar_index + lineBarsForward, longTP3, extend=extend.none, color=color.new(color.green, 40), width=2)
+        tp3Label := label.new(bar_index + lineBarsForward, longTP3, "TP3", style=label.style_label_left, color=color.new(color.green, 40), textcolor=color.black)
+
+if validShortRisk
+    clearTradeLines()
+    if showSL
+        slLine := line.new(bar_index, shortStop, bar_index + lineBarsForward, shortStop, extend=extend.none, color=color.red, width=2)
+        slLabel := label.new(bar_index + lineBarsForward, shortStop, "SL", style=label.style_label_left, color=color.red, textcolor=color.white)
+    if showTP1
+        tp1Line := line.new(bar_index, shortTP1, bar_index + lineBarsForward, shortTP1, extend=extend.none, color=color.new(color.green, 0), width=2)
+        tp1Label := label.new(bar_index + lineBarsForward, shortTP1, "TP1", style=label.style_label_left, color=color.new(color.green, 0), textcolor=color.black)
+    if showTP2
+        tp2Line := line.new(bar_index, shortTP2, bar_index + lineBarsForward, shortTP2, extend=extend.none, color=color.new(color.green, 20), width=2)
+        tp2Label := label.new(bar_index + lineBarsForward, shortTP2, "TP2", style=label.style_label_left, color=color.new(color.green, 20), textcolor=color.black)
+    if showTP3
+        tp3Line := line.new(bar_index, shortTP3, bar_index + lineBarsForward, shortTP3, extend=extend.none, color=color.new(color.green, 40), width=2)
+        tp3Label := label.new(bar_index + lineBarsForward, shortTP3, "TP3", style=label.style_label_left, color=color.new(color.green, 40), textcolor=color.black)
+
+//=====================================================
+// PLOTS
+//=====================================================
+plot(showVWAP ? vwapValue : na, "VWAP", color=color.orange, linewidth=2)
+plot(showOrbLines and orbLocked ? orbHigh : na, "ORB High", color=color.lime, linewidth=2, style=plot.style_linebr)
+plot(showOrbLines and orbLocked ? orbLow : na, "ORB Low", color=color.red, linewidth=2, style=plot.style_linebr)
+
+bgcolor(showBackground ? bullBias ? color.new(color.green, 90) : bearBias ? color.new(color.red, 90) : na : na)
+
+plotshape(showSignals and finalLong, title="BUY", style=shape.labelup, location=location.belowbar, color=color.lime, text="BUY", textcolor=color.black, size=size.small)
+plotshape(showSignals and finalShort, title="SELL", style=shape.labeldown, location=location.abovebar, color=color.red, text="SELL", textcolor=color.white, size=size.small)
+
+//=====================================================
+// ALERTS
+//=====================================================
+alertcondition(finalLong, title="ORB Long Signal", message="BUY signal: ORB + VWAP + RSI + Order Flow aligned")
+alertcondition(finalShort, title="ORB Short Signal", message="SELL signal: ORB + VWAP + RSI + Order Flow aligned")
+
+//=====================================================
+// STATUS TABLE
+//=====================================================
+var table statusTbl = table.new(position.top_right, 2, 10, border_width=1)
+
+if barstate.islast and showTable
+    table.cell(statusTbl, 0, 0, "Symbol", text_color=color.white, bgcolor=color.black)
+    table.cell(statusTbl, 1, 0, syminfo.ticker, text_color=color.yellow)
+
+    table.cell(statusTbl, 0, 1, "ORB High", text_color=color.white, bgcolor=color.black)
+    table.cell(statusTbl, 1, 1, na(orbHigh) ? "n/a" : str.tostring(orbHigh, format.mintick))
+
+    table.cell(statusTbl, 0, 2, "ORB Low", text_color=color.white, bgcolor=color.black)
+    table.cell(statusTbl, 1, 2, na(orbLow) ? "n/a" : str.tostring(orbLow, format.mintick))
+
+    table.cell(statusTbl, 0, 3, "VWAP Bias", text_color=color.white, bgcolor=color.black)
+    table.cell(statusTbl, 1, 3, aboveVWAP ? "Above" : belowVWAP ? "Below" : "At VWAP", text_color=aboveVWAP ? color.lime : belowVWAP ? color.red : color.yellow)
+
+    table.cell(statusTbl, 0, 4, "5m RSI", text_color=color.white, bgcolor=color.black)
+    table.cell(statusTbl, 1, 4, str.tostring(biasRsi, "#.0"), text_color=bullBias ? color.lime : bearBias ? color.red : color.yellow)
+
+    table.cell(statusTbl, 0, 5, "Entry RSI", text_color=color.white, bgcolor=color.black)
+    table.cell(statusTbl, 1, 5, str.tostring(entryRsi, "#.0"), text_color=entryRsiLong ? color.lime : entryRsiShort ? color.red : color.yellow)
+
+    table.cell(statusTbl, 0, 6, "ORB Locked", text_color=color.white, bgcolor=color.black)
+    table.cell(statusTbl, 1, 6, orbLocked ? "Yes" : "No", text_color=orbLocked ? color.lime : color.orange)
+
+    table.cell(statusTbl, 0, 7, "Order Flow", text_color=color.white, bgcolor=color.black)
+    table.cell(statusTbl, 1, 7, isESorNAS ? (deltaBarSmooth > 0 ? "Bullish" : deltaBarSmooth < 0 ? "Bearish" : "Flat") : "Off", text_color=deltaBarSmooth > 0 ? color.lime : deltaBarSmooth < 0 ? color.red : color.yellow)
+
+    table.cell(statusTbl, 0, 8, "CVD", text_color=color.white, bgcolor=color.black)
+    table.cell(statusTbl, 1, 8, str.tostring(cvd, "#"), text_color=cvdRising ? color.lime : cvdFalling ? color.red : color.yellow)
+
+    table.cell(statusTbl, 0, 9, "Mode", text_color=color.white, bgcolor=color.black)
+    table.cell(statusTbl, 1, 9, useRetestFilter ? "Retest" : "Breakout", text_color=color.aqua)

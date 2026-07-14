@@ -42,7 +42,10 @@ phase; no strategy has earned capital yet).
 4. **Validate winners on the liquid-50 universe with ≥3bp slip**
    (`backtest/results/liquid_universe.json`) — full-210 results inflate edges
    via untradeable illiquid names.
-5. **Long-only.** Every short-side variant tested loses. Never short the ST flip.
+5. **Both sides in scope.** Test long AND short. (Historically every short-side
+   variant lost OOS — 4-cond SELL, PE options, short ST flips — so treat short
+   edges skeptically and hold them to the same OOS + liquid-50 bar; but shorts
+   are no longer excluded a priori.)
 6. **Nothing repaints**: signals on closed candles only, live and backtest.
 7. **Don't delete/rewrite the flywheel files** (`signals_history.jsonl`,
    `buildup-scanner/history/`) — irreplaceable captured data; commit them

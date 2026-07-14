@@ -28,3 +28,4 @@ backtest/data/fut_oi.csv.bak
 dhan_token.txt
 backtest/data/cache_1m/
 backtest/results/runs/
+out/

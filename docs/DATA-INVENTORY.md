@@ -158,6 +158,55 @@ backtests — but to compare vs raw NSE (`bhav_full`) multiply by the
 
 ---
 
+## 10. Market regime over the archive (bull / bear / flat)
+
+**The archive is a MIX — majority flat/range-bound, net mildly bullish, bearish
+almost entirely confined to 2026.** Characterized on NIFTY daily close (broad-
+market benchmark) via position vs 50-day SMA + the SMA's ~1-month slope, ±2%
+flat deadzone. Reproducible: `scripts/regime_analysis.py`
+(reads `idx_1m/NIFTY.parquet`; regenerate if the range extends).
+
+Range classified: **2022-03-10 → 2026-07-08, 1,075 trading days** (first ~2
+months of 2022 are SMA warmup, unclassified).
+
+| Regime | Days | Share |
+|---|---|---|
+| FLAT (chop/consolidation) | 734 | **68.3%** |
+| BULL | 264 | **24.6%** |
+| BEAR | 77 | **7.2%** |
+
+Full-range NIFTY: **+35.5% total (~7.5%/yr), max drawdown −17.8%.**
+
+Per-year (share of that year's days + net return):
+
+| Year | BULL% | BEAR% | FLAT% | NIFTY return |
+|---|---|---|---|---|
+| 2022 | 17.6 | 9.3 | 73.2 | +2.8% |
+| 2023 | 25.6 | 0.4 | 74.0 | +19.3% |
+| 2024 | 47.0 | 1.6 | 51.4 | +9.1% |
+| 2025 | 19.3 | 6.0 | 74.7 | +10.0% |
+| 2026 | 0.0 | 30.2 | 69.8 | −8.6% |
+
+Longest continuous episode of each regime:
+
+| Regime | Window | Length |
+|---|---|---|
+| FLAT | 2025-07-24 → 2026-03-16 | 160 trading days |
+| BULL | 2024-07-01 → 2024-10-04 | 67 trading days |
+| BEAR | 2026-03-17 → 2026-04-20 | 21 trading days |
+
+**Implications for strategy work:**
+- A strategy is really only stress-tested against 2026's bear + the 160-day
+  2025-26 flat. Most of the archive is a grind-up — beware curves that are just
+  long beta (the swing trap, RESEARCH-LOG §3).
+- **NIFTY understates the tradeable universe's bull.** The 210-stock F&O set is
+  mid-cap-heavy; 2022-24 was a stronger *midcap* bull than large-cap NIFTY shows
+  here (why IS-only midcap results are worthless — RESEARCH-LOG holdout rule).
+- OOS 2025-26 = one long flat + one sharp bear = the honest regime test; the
+  IS/OOS split isn't arbitrary, it separates the grind-up from the chop/decline.
+
+---
+
 ## Refresh playbook (go-forward)
 
 | What | Cadence | How |
