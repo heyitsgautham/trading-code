@@ -336,9 +336,32 @@ signals alongside arm-C/4-cond (extend the flywheel), revisit at n≥150 OOS
 trades.**
 
 Files: `backtest/mr_{rsi2,pullback}_bt.py`, `backtest/mr_rsi2_{v2,final}_bt.py`,
-`backtest/mr_rsi2_verify.py`, `backtest/{gap_fade,idx_overnight}_bt.py`,
+`backtest/mr_rsi2_verify.py`, `backtest/mr_rsi2_pathdiag.py`,
+`backtest/mr_rsi2_rr_bt.py`,
+`backtest/mr_rsi2_f4_portfolio.py`, `backtest/{gap_fade,idx_overnight}_bt.py`,
 `results/mr_*_report.json`, `results/{gap_fade,idx_overnight}_report.json`,
-`backtest/data/fut_oi.csv`.
+`backtest/data/fut_oi.csv`. Pine mirror: `indicators/mr-rsi3-f4.pine` (daily
+charts; keep in sync with `mr_rsi2_final_bt.py` F4 arm if params change).
+
+**8b. RR-flip exit study (2026-07-14)** — can F4's inverted RR (stop 5% vs
+target ~1.9%) be re-engineered to RR≥1.5–2, entries frozen? Path diagnostics
+(`mr_rsi2_pathdiag.py`): 1×ATR stops fire on 34–48% of trades and half of
+those recover — too tight; 2×ATR brackets p90 MAE of eventual winners;
+post-target run-up only ~0.4–0.7×ATR median. Exit grid (`mr_rsi2_rr_bt.py`,
+360 arms, IS-only selection):
+- **Chandelier trails + breakeven ladders REFUTED** (realized RR stuck
+  0.86–1.3 — winners trail out before wide stops pay; do not re-test).
+- Best RR arm: **stop 0.75×ATR / tgt 1.5×ATR / maxhold 15d / cut day-3
+  losers** → realized RR 1.96 OOS, WR 38.8%, net>0 every year
+  (2026 +10bps thin), OOS +26bps t 0.85, PF 1.25.
+- Alt: stop 2×ATR / tgt 3×ATR / ts8 → OOS +45bps t 0.94, WR 53.5%, but
+  2026 +1.7bps ≈ zero.
+- Cost of the flip: OOS net/trade halves vs F4 (+50.5→+26), t 1.59→0.85;
+  worst single trade IDENTICAL across all stop widths (−1467bps IS) — gap
+  events blow through any stop, tail risk is not stop-width-dependent.
+**Verdict: RR≥1.5 + all-years-positive achievable but strictly weaker than
+F4 on expectancy and confidence — a psychological preference, not an edge
+improvement. Same paper-log standing.**
 
 ---
 
