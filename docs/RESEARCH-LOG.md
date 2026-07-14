@@ -27,6 +27,7 @@ Conventions used everywhere:
 | 5c | ST BUY flip → overnight, cleaned | Best discovery, **but flat on liquid names 2025–26** | full-210 +7.9bps OOS; liquid-50 2026 negative |
 | 6 | No-brain index overnight (nobrain.py) | Results not persisted — rerun if needed | — |
 | 7 | News/filings drift (NSE announcements) | **DEAD as trigger** — LLM pass: edge persists OOS but only in illiquid tail; liquid-50 flat; latency irrelevant | LLM labels, in-session pooled OOS: all-names +14.7 (t 3.4) but liquid-50 **−3.0 (t −0.5)** |
+| 8 | Daily mean-reversion dip-buy (RSI2/RSI3 family) | **NEAR-PASS** — best arm survives audit+gates, WR>60% every year, but n small, t 1.6; paper-log candidate | F4: OOS +50.5bps (t 1.59, PF 1.59, n=71), WR≥60% every year every slice |
 
 **Bottom line (as of 2026-07-05): NO strategy in the repo currently justifies
 capital.** The durable finding is a long-side overnight-continuation edge that
@@ -278,6 +279,66 @@ Findings vs the rules pass:
   OOS liquid-50 EOD −74.8 net (t −3.4, n=138). Two classifiers, same fade.
 - rating_action|t3_close OOS +178 (t 2.4) is a mirage: n=41, driven by
   9-trade 2023 (+673) and 19-trade 2026 — fails per-year robustness.
+
+## 8. Daily mean-reversion dip-buy — RSI2/RSI3 family (2026-07-14) — NEAR-PASS, paper-log candidate
+
+Origin: "can any strategy hold WR>60% over the 4y archive AND stay net-positive?"
+First mean-reversion family tested in the repo (everything above is
+momentum/continuation). 3 waves, sonnet subagents, ~1,400 arms total.
+
+**Refuted along the way (do not re-test):**
+- Pullback/N-day-low bounce (`mr_pullback_bt.py`, 504 arms): every IS WR≥60%
+  arm goes net-negative OOS. IS edge was 2022-only. DEAD.
+- Opening gap-fade intraday (`gap_fade_bt.py`, 384 arms): all WR≥60% arms are
+  PF<1 payoff artifacts; costs eat everything (lesson #5 again). DEAD.
+- Index overnight dip-conditioned (`idx_overnight_bt.py`): gross drift +6–8bps
+  < ~11bps futures RT. Zero net-positive arms, any config. DEAD.
+  (Side find: `data/idx/INDIAVIX_daily.csv.gz` has date-shifted rows — derive
+  index dailies from `idx_1m/*.parquet` instead.)
+
+**WINNER — F4 "refined-alt" (`mr_rsi2_final_bt.py`), long-only, stock futures:**
+entry: daily RSI(3)<10 + close>SMA200(stock) + INDIAVIX>SMA10(VIX), limit
+next-day at signal-close −0.5% (no fill = no trade); exit: target +0.75×ATR(14)
+touch / stop −2×ATR…−5% touch / time-stop 8d; stop-first, gap-through-at-open
+fills, F&O-listing-gated, liquid-50, 3bp/side slip.
+- Liquid-50 gated: IS +95.5bps (t 4.25, WR 79.5%); **OOS +50.5bps, t 1.59,
+  PF 1.59, WR 73.2% (n=71)**. Net>0 AND WR≥60% **every year 2022–26**
+  (WR 70.4–92.3; net +46.3/+47.1 in 2025/2026).
+- Survives: audit (independent recompute matched exactly), futures-listing
+  gate, drop-top-3 OOS symbols (+32.1, t 0.98), 5bp slip (+47.7), 09:30 entry
+  (improves to +74.4). Capital load light (p95 concurrent positions = 4).
+- Fails: strict liquid-30 per-year sweep — 2026 n=15 −15.9bps (pooled
+  liquid-30 OOS still positive, WR≥60% every year incl. 60.0% 2026).
+- Audit findings that reshaped wave 1 (`mr_rsi2_verify.py`): (a) ungated runs
+  counted pre-listing futures trades — 36% of base-arm IS profit was
+  unexecutable (MAZDOCK/BSE/PAYTM/JIOFIN/ETERNAL); ALWAYS gate future futures
+  backtests by `fut_oi.csv` first-listing; (b) 09:15-auction entry sensitivity
+  ~2x on market-at-open arms — limit-entry arms immune.
+
+**Honesty caveats:** 648-arm wave-2 grid + family chosen after seeing wave-1
+OOS = residual selection bias despite IS-only maximin protocol; OOS n=71 and
+t 1.59 < 2 ⇒ not statistically conclusive; VIX+limit-entry combo concentrates
+in ranks 31–50 of liquid-50 (F3 died on this; F4 survived drop-top-3 but
+watch it). Base arms (market-at-open, fixed target) FAIL per-year net
+(2023/2026 negative) — the VIX regime + limit entry + ATR exits are
+load-bearing, not decoration.
+
+**Answer to the origin question: YES —** WR>60%-every-year with positive net
+expectancy is achievable (F4), because WR is a payoff-geometry knob (tight
+ATR target vs wide stop) and the *edge* comes from the entry (panic dip in an
+uptrend + elevated VIX + limit fill demanding further intraday capitulation).
+But per lesson #7 the WR itself is cosmetic; what matters is F4's net/trade
+robustness — and at n=71 OOS that is promising, not proven.
+
+**VERDICT: strongest OOS candidate in the repo, but below the capital bar
+(small n, t<2, regime-decay history everywhere else). Action: paper-log F4
+signals alongside arm-C/4-cond (extend the flywheel), revisit at n≥150 OOS
+trades.**
+
+Files: `backtest/mr_{rsi2,pullback}_bt.py`, `backtest/mr_rsi2_{v2,final}_bt.py`,
+`backtest/mr_rsi2_verify.py`, `backtest/{gap_fade,idx_overnight}_bt.py`,
+`results/mr_*_report.json`, `results/{gap_fade,idx_overnight}_report.json`,
+`backtest/data/fut_oi.csv`.
 
 ---
 
