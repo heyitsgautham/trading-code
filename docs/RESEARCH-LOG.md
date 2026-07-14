@@ -28,6 +28,7 @@ Conventions used everywhere:
 | 6 | No-brain index overnight (nobrain.py) | Results not persisted — rerun if needed | — |
 | 7 | News/filings drift (NSE announcements) | **DEAD as trigger** — LLM pass: edge persists OOS but only in illiquid tail; liquid-50 flat; latency irrelevant | LLM labels, in-session pooled OOS: all-names +14.7 (t 3.4) but liquid-50 **−3.0 (t −0.5)** |
 | 8 | Daily mean-reversion dip-buy (RSI2/RSI3 family) | **NEAR-PASS** — best arm survives audit+gates, WR>60% every year, but n small, t 1.6; paper-log candidate | F4: OOS +50.5bps (t 1.59, PF 1.59, n=71), WR≥60% every year every slice |
+| 10 | SMC BOS/CHoCH (LuxAlgo port), 15m → overnight | Core family best-OOS-t in repo; WR60/RR1.5 goal arm hit **with heavy caveats**; paper-log | s25 CHoCH conf.: OOS +27bps t 3.1 (n=299); goal arm OOS 64.1%/RR 1.85 (n=39, 3-symbol concentration) |
 
 **Bottom line (as of 2026-07-05): NO strategy in the repo currently justifies
 capital.** The durable finding is a long-side overnight-continuation edge that
@@ -388,6 +389,64 @@ swing breakout. 6 short arms (mirrored).
 Files: `backtest/{pivot,pivot_1m}_bt.py`,
 `backtest/results/pivot_{cross,1m_combos}_{liquid50,nifty_banknifty}.json`,
 `indicators/smart-money-concepts.pine`.
+
+## 10. Smart-Money-Concepts BOS/CHoCH study (2026-07-14) — best OOS t-stat family found; goal arm hit with caveats
+
+Origin: goal "any SMC variant with WR≥60% AND realized RR≥1.5, net" (implies
+PF≥2.25 — above anything previously found). Port of LuxAlgo
+`indicators/smart-money-concepts.pine`: `backtest/smc_core.py` (leg/pivot
+structure, swing+internal BOS/CHoCH, order blocks, FVGs, EQH/EQL, trailing
+premium/discount; pivot confirmed `size` bars late — no repaint; self-check in
+`__main__`). Sweep harness `backtest/smc_bt.py`: 10 phases, ~24k arms,
+15m/30m/60m/daily, liquid-50, futures costs, 3bp/side slip, IS-select →
+OOS-once per phase (but see selection-bias caveat below).
+
+**Structure findings (mean OOS net across arms):**
+- **CHoCH ≫ BOS** (+12.6bps): reversal-confirmation breaks carry the edge,
+  continuation breaks don't. Long ≫ short (shorts −12bps — lesson #4 again).
+- **Market entry > retest/OB-edge/FVG/dip-limit entries** — every retracement
+  entry style tested WORSE than taking next open. The break that doesn't pull
+  back is the good one (same physics as §5d: filters selecting "comfortable"
+  entries discard the winners).
+- Horizon: exit-next-day-open (o1) best; intraday EOD arms dead (lesson #5,
+  4th confirmation); flip-to-flip and o3/o5 bleed.
+- TF: 15m > 30m/60m > daily. 60m OOS-dead, daily worst (−14.6bps mean).
+- vol≥1.5×SMA20 at the break helps (+9bps OOS mean); ADX≥20 mildly helps.
+
+**Core robust family — the real discovery:** 15m, pivot-25 bullish CHoCH,
+close>broken level, vol≥1.5×, ADX≥20 (± swing-bias alignment) → buy next 15m
+open → exit next-day open, stop at last swing low: OOS 2025–26 **+24–33bps/trade,
+t 2.9–3.3, n 234–300, WR 55–56, positive both OOS years**, IS positive every
+year. Strongest liquid-50 OOS t-stat of any family in the repo. Same
+overnight-continuation physics as §2/§5e but structure-triggered — and those
+edges decayed after discovery, so treat identically: paper-log, no capital.
+
+**Displacement is a monotone WR dial:** requiring break strength ≥k×ATR14
+beyond the broken level raises WR 56→61 as k goes 0.25→0.85 (n falls ~3x).
+
+**Goal arm (formal hit, heavy caveats):** s25 CHoCH-long, swing-aligned,
+vr≥1.5, ADX≥22, brk≥0.85×ATR, mkt entry, swing-low stop, no TP, exit next
+open: IS n=95 **WR 61.1 / RR 1.55 / +55bps t 2.5**; OOS n=39 **WR 64.1 /
+RR 1.85 / +72bps t 2.4**. Survives 5bp slip (60.0/1.52 IS, 61.5/1.92 OOS);
+sits on a parameter plateau (adx25/brk0.8 neighbors also clear or nearly).
+**Caveats that keep it off capital:** pooled n=134 only; 2024 ≈ flat
+(+1bps, WR 55.3); OOS net concentrated in IDEA/WAAREEENER/POWERGRID —
+drop-top-3 → +24bps t 1.0, WR 59.4, RR 1.14 (below bar); IDEA at ₹7–15 makes
+3bp slip optimistic (tick ≈ 35–70bps); 10 iterative phases with repeated OOS
+reads = material residual selection bias. **Verdict: goal metric achieved on
+paper; treat as paper-log candidate beside F4/arm-C, revisit at n≥100 OOS.**
+
+**Refuted along the way (do not re-test):** retest/OB/FVG/dip entries (all ≤
+mkt); EQL-sweep-before-CHoCH filter (5–8x n collapse, no OOS lift);
+conditional holds c3/c5 (RR×2 but WR→20–37%, weaker t — same conclusion as
+§8b: geometry knob, not edge); EQH liquidity-pool targets (no lift); VIX>SMA10
+gate (harmful OOS — unlike F4's daily-MR context); NIFTY>SMA20 gate
+(inconsistent); pm-window stacks (IS/OOS contradictory); daily-TF SMC;
+short side (every variant).
+
+Files: `backtest/smc_core.py`, `backtest/smc_bt.py`,
+`results/smc_phase{1..10}_*.json` (+ `_trades.json.gz` dumps for phases
+5/6/8/9/10).
 
 ---
 
