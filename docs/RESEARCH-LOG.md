@@ -363,6 +363,32 @@ post-target run-up only ~0.4–0.7×ATR median. Exit grid (`mr_rsi2_rr_bt.py`,
 F4 on expectancy and confidence — a psychological preference, not an edge
 improvement. Same paper-log standing.**
 
+## 9. Floor-pivot intraday signals — DEAD
+
+**9a. Classic 5m pivot cross** (`pivot_bt.py`, 2026-07-14): prev-day floor
+pivot P, cross above/below → target R1/S1, 1 trade/direction/day, 15:15
+squareoff.
+- **Liquid-50 long:** 24,161 trades, PF 0.61, −16.6bps/trade net, loses every
+  year 2022–26, t-stat −29.5.
+- **Nifty/BankNifty long:** 1,062 trades, PF 0.366, −13.1bps, t −12.3.
+- **Verdict: DEAD.** No option vehicle needed; the spot-proxy signal itself
+  is unfixable.
+
+**9b. 1m entries + 5m S&R combo arms** (`pivot_1m_bt.py`): same P/R1/S1, plus
+intraday 5m swing high/low fractal (K=2 bars) confirmed at fractal bar close.
+6 long arms tested: P→R1, P→R2, P→1m-swing-high target, R1→R2, S1 bounce to P,
+swing breakout. 6 short arms (mirrored).
+- **Liquid-50 best arm (S_p_s2, short P down to S2):** 29,555 trades, PF 0.833,
+  −7.6bps/trade, all years negative, t −12.
+- **Nifty/BankNifty best arm (L_s1_bnc, bounce S1 to P):** 878 trades, PF 0.567,
+  −8.3bps, t −6.8.
+- **Verdict: DEAD.** Tighter stops (1m entry vs 5m) and S/R layers do not fix
+  pivot-cross anti-predictability. Do NOT re-grid.
+
+Files: `backtest/{pivot,pivot_1m}_bt.py`,
+`backtest/results/pivot_{cross,1m_combos}_{liquid50,nifty_banknifty}.json`,
+`indicators/smart-money-concepts.pine`.
+
 ---
 
 ## Cross-cutting lessons (apply to every future idea)
