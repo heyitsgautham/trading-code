@@ -1,0 +1,159 @@
+//@version=6
+// MR-RSI3 "F4" dip-buy — Pine mirror of backtest/mr_rsi2_final_bt.py ARMS["F4_refined_alt"]
+// (see docs/RESEARCH-LOG.md §8). DAILY charts, NSE stocks (validated on liquid-50 futures).
+//
+// Rules mirrored 1:1 with the backtest:
+//   Setup (at day-t close):  RSI(3) < 10  AND  close > SMA200  AND  INDIAVIX > SMA10(VIX)
+//   Trigger (day t+1 only):  limit buy at close_t * (1 - 0.5%); fill = min(open, level) if low touches
+//   Exits (from entry day+1, stop checked FIRST on same-bar collision):
+//     stop  = entry * (1 - 5%)            (gap-through fills at open)
+//     target= entry + 0.75 * ATR14        (ATR frozen from the SIGNAL day, gap-through fills at open)
+//     time  = close of 8th trading day    (entry day counts as day 1)
+// Non-repaint: every decision is taken on closed daily bars. Use alerts "Once Per Bar Close".
+// Costs/slippage are NOT shown here — indicator is for signal parity + paper-logging, not P&L.
+
+indicator("MR RSI3 F4 — dip-buy (NSE)", overlay = true, max_labels_count = 500, max_lines_count = 500)
+
+//=====================================================
+// INPUTS
+//=====================================================
+gEntry = "Entry"
+rsiLen      = input.int(3,    "RSI length",                group = gEntry)
+rsiTh       = input.float(10, "RSI threshold (<)",         group = gEntry)
+smaLen      = input.int(200,  "Trend SMA length",          group = gEntry)
+limitOffPct = input.float(0.5, "Limit offset below close (%)", step = 0.1, group = gEntry)
+
+gVix = "VIX regime"
+useVix    = input.bool(true, "Require VIX > SMA(VIX)",     group = gVix)
+vixSym    = input.symbol("NSE:INDIAVIX", "VIX symbol",     group = gVix)
+vixSmaLen = input.int(10, "VIX SMA length",                group = gVix)
+
+gExit = "Exits"
+atrLen       = input.int(14,    "ATR length",              group = gExit)
+tgtAtrMult   = input.float(0.75, "Target (x ATR, frozen at signal day)", step = 0.05, group = gExit)
+stopPct      = input.float(5.0,  "Hard stop (%)",          step = 0.5,  group = gExit)
+timeStopDays = input.int(8,     "Time-stop (trading days, entry = day 1)", group = gExit)
+
+gShow = "Display"
+showSma   = input.bool(true, "Show SMA200",                group = gShow)
+showLevels= input.bool(true, "Show trade levels",          group = gShow)
+showTable = input.bool(true, "Show status table",          group = gShow)
+
+//=====================================================
+// SERIES
+//=====================================================
+rsiV = ta.rsi(close, rsiLen)          // Wilder — matches backtest ewm(alpha=1/n)
+smaV = ta.sma(close, smaLen)
+atrV = ta.atr(atrLen)                 // Wilder RMA of TR — matches backtest
+
+vixC   = request.security(vixSym, "D", close, lookahead = barmerge.lookahead_off)
+vixSma = ta.sma(vixC, vixSmaLen)
+vixOk  = not useVix or (vixC > vixSma)
+
+setup = rsiV < rsiTh and close > smaV and vixOk and not na(smaV)
+
+//=====================================================
+// STATE MACHINE (all on confirmed daily bars)
+//=====================================================
+var bool  inPos    = false
+var bool  armed    = false      // limit order live for THIS bar (set on prior bar's close)
+var float lvl      = na         // limit level
+var float atrFroze = na         // ATR from signal day
+var float entryPx  = na
+var float stopLvl  = na
+var float tgtLvl   = na
+var int   entryBar = na
+
+bool  fillNow  = false
+bool  exitNow  = false
+string exitWhy = na
+float exitPx   = na
+
+// 1) exits — only if position was opened on an EARLIER bar
+if inPos and bar_index > entryBar
+    if low <= stopLvl                            // stop first (same-bar collision → stop wins)
+        exitNow := true
+        exitWhy := "STOP"
+        exitPx  := math.min(open, stopLvl)       // gap-through fills at open
+    else if high >= tgtLvl
+        exitNow := true
+        exitWhy := "TARGET"
+        exitPx  := math.max(open, tgtLvl)
+    else if (bar_index - entryBar + 1) >= timeStopDays
+        exitNow := true
+        exitWhy := "TIME"
+        exitPx  := close
+if exitNow
+    inPos := false
+
+// 2) limit fill — order armed on prior bar, valid for this bar only
+if not inPos and armed
+    if low <= lvl
+        fillNow := true
+        inPos   := true
+        entryPx := math.min(open, lvl)           // gap-through fills at open
+        stopLvl := entryPx * (1 - stopPct / 100)
+        tgtLvl  := entryPx + tgtAtrMult * atrFroze
+        entryBar := bar_index
+armed := false
+
+// 3) arm on setup close (order for next bar); blocked while in position
+if setup and not inPos
+    armed    := true
+    lvl      := close * (1 - limitOffPct / 100)
+    atrFroze := atrV
+
+//=====================================================
+// PLOTS
+//=====================================================
+plot(showSma ? smaV : na, "SMA200", color = color.new(color.orange, 30))
+
+plotshape(setup and not inPos, "Setup", shape.triangleup, location.belowbar,
+     color = color.new(color.aqua, 0), size = size.tiny, text = "arm")
+
+plot(showLevels and armed ? lvl : na, "Limit (next day)", color = color.new(color.aqua, 0),
+     style = plot.style_circles, linewidth = 2, offset = 1)
+
+plot(showLevels and inPos ? entryPx : na, "Entry",  color = color.new(color.gray, 20),  style = plot.style_linebr)
+plot(showLevels and inPos ? stopLvl : na, "Stop",   color = color.new(color.red, 0),    style = plot.style_linebr)
+plot(showLevels and inPos ? tgtLvl  : na, "Target", color = color.new(color.green, 0),  style = plot.style_linebr)
+
+plotshape(fillNow, "Fill", shape.labelup, location.belowbar,
+     color = color.new(color.green, 0), text = "BUY", textcolor = color.white, size = size.small)
+
+if exitNow
+    lbl = exitWhy + " " + str.tostring((exitPx / entryPx - 1) * 100, "#.##") + "%"
+    label.new(bar_index, high, lbl, style = label.style_label_down,
+         color = exitWhy == "TARGET" ? color.new(color.green, 10) :
+                 exitWhy == "STOP"   ? color.new(color.red, 10)   : color.new(color.gray, 10),
+         textcolor = color.white, size = size.small)
+
+bgcolor(inPos ? color.new(color.green, 92) : armed ? color.new(color.aqua, 92) : na)
+
+//=====================================================
+// STATUS TABLE
+//=====================================================
+var table tb = table.new(position.top_right, 2, 6, border_width = 1)
+if showTable and barstate.islast
+    state = inPos ? "LONG (day " + str.tostring(bar_index - entryBar + 1) + "/" + str.tostring(timeStopDays) + ")" :
+             armed ? "ARMED @ " + str.tostring(lvl, format.mintick) : "FLAT"
+    table.cell(tb, 0, 0, "F4 state", text_color = color.white, bgcolor = color.new(color.blue, 30))
+    table.cell(tb, 1, 0, state,      text_color = color.white, bgcolor = color.new(color.blue, 30))
+    table.cell(tb, 0, 1, "RSI(3)")
+    table.cell(tb, 1, 1, str.tostring(rsiV, "#.#") + (rsiV < rsiTh ? " ✓" : " ✗"))
+    table.cell(tb, 0, 2, "close>SMA200")
+    table.cell(tb, 1, 2, close > smaV ? "✓" : "✗")
+    table.cell(tb, 0, 3, "VIX>SMA10")
+    table.cell(tb, 1, 3, not useVix ? "off" : vixOk ? "✓" : "✗")
+    table.cell(tb, 0, 4, "Stop / Target")
+    table.cell(tb, 1, 4, inPos ? str.tostring(stopLvl, format.mintick) + " / " + str.tostring(tgtLvl, format.mintick) : "—")
+    table.cell(tb, 0, 5, "TF check")
+    table.cell(tb, 1, 5, timeframe.isdaily ? "daily ✓" : "NOT DAILY ✗",
+         text_color = timeframe.isdaily ? color.green : color.red)
+
+//=====================================================
+// ALERTS (set to "Once Per Bar Close")
+//=====================================================
+alertcondition(setup and not inPos, "F4: setup armed",  "F4 setup — place limit buy at close-0.5% for tomorrow")
+alertcondition(fillNow,             "F4: limit filled", "F4 long filled")
+alertcondition(exitNow,             "F4: exit",         "F4 exit (stop/target/time)")
