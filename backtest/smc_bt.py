@@ -374,7 +374,8 @@ def simulate(d, evs, biases, opp_next, arm, slip):
                            entry_time=d["ts"][j], exit_time=d["ts"][x],
                            entry=entry, exit=exit_px, reason=reason,
                            gross=gross, costs=costs, net=net,
-                           net_bps=net / NOTIONAL * 1e4))
+                           net_bps=net / NOTIONAL * 1e4,
+                           risk_pct=risk / raw_entry))
         busy_until = x
         last_entry_day = eday
     return trades
