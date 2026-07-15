@@ -448,6 +448,61 @@ Files: `backtest/smc_core.py`, `backtest/smc_bt.py`,
 `results/smc_phase{1..10}_*.json` (+ `_trades.json.gz` dumps for phases
 5/6/8/9/10).
 
+## 11. NIFTY ITM option divergence (2026-07-15) — DEAD
+
+Idea (user-specced): buy ITM NIFTY CE/PE (LTP ₹200–300) when the option's
+%-move (vs day-open) beats the index %-move by ≥1.5pp AND the option's own
+move ≥10%; windows 09:20–11:30 & 13:00–14:30; step-trailing SL (init −20
+ticks, each +20-tick milestone locks SL at milestone−5); 15:15 squareoff; one
+position at a time, CE precedence, re-entry allowed. Real 1m premiums
+(`dhan_options_1m/NIFTY/WEEK`, 2021-07→2026-07; rolling series regrouped by
+per-row strike — labels re-anchor INTRA-day, a new data gotcha), costs
+options_premium_rt + ₹0.05/side slip, lot 75.
+
+- **Variant A (literal ticks, ₹0.05 → SL ₹1):** 95,097 trades, win 21.1%,
+  **PF 0.609, −₹48.2/lot/trade, t −53.6**, avg hold 1.3min, 100% SL exits.
+  IS PF 0.621 / OOS PF 0.584. Negative every year.
+- **Variant B (ticks-as-points, ₹1 → SL ₹20):** 13,699 trades, win 49.3%,
+  **PF 0.926, −₹58.8/lot/trade, t −4.1**, avg hold 19min, 99% SL exits.
+  IS PF 0.938 / OOS 0.903. Negative every year.
+- **Kill reason:** gross +₹28.5/lot (A) / +₹18/lot (B) vs ~₹77/lot round-trip
+  friction — statutory floor alone (~₹40/lot) exceeds gross. Same conclusion
+  as §4 (options momentum-chase) and lesson #5 (no intraday edge).
+
+**VERDICT: DEAD, both tick-size readings.**
+
+Files: `backtest/itm_divergence.py` (logic), `backtest/itm_divergence_bt.py`
+(harness), `results/itm_divergence_results.md`.
+
+**11b. Re-engineered: expiry-day pm momentum (2026-07-15) — WATCHLIST (weak)**
+Re-engineering search after the DEAD verdict above: ~340 configs
+(`itm_divergence_sweep.py`, validated vs `itm_divergence_bt.py`; walk_fixed
+reviewed clean), all selection IS 2021–24, OOS 2025–26 touched only to
+confirm.
+- **Findings along the way:** div-threshold ≤ own-move floor is non-binding
+  (gearing ~77x — 1% spot move ≈ 77% on a ₹250 ITM premium, so the divergence
+  trigger never binds before the move-floor does); all trailing-stop exits
+  churn to death (echoes §8b); profit lives ONLY in EOD-hold exits, not TP
+  hits; the edge is ENTIRELY expiry-day (verified from ATM premium decay
+  around the Sep-2025 Thu→Tue expiry-day switch — non-expiry days ≈
+  0/negative); VIX filters are noise.
+- **Final config:** expiry day only, 13:00–14:30 entries, ITM CE/PE LTP
+  ₹200–300, option %-move (vs day open) beats index %-move by ≥8pp (no own-
+  move floor), SL −25%, TP +75%, square-off 15:15.
+- **Numbers @ ₹0.25/side slip:** 320 trades — IS +₹276/lot (PF 1.152), OOS
+  +₹550/lot (PF 1.321), ALL +₹356/lot (PF 1.199, t 1.30); survives ₹1/side
+  slip (ALL +₹243/lot, PF 1.13). Per-year: 2021 +26.8k, 2022 −9.8k, 2023
+  −2.4k, 2024 +48.2k, 2025 +10.8k, 2026 +40.4k. Both legs positive (CE +84k,
+  PE +30k).
+- **VERDICT: backtest-profitable but below the capital bar** — t≈1.3 < house
+  t>2 threshold, 2/6 years negative, and the ~340-config search carries real
+  multiple-testing risk despite the whole neighborhood (not one cell) being
+  OOS-positive. **WATCHLIST / paper-trade candidate, not capital-worthy.**
+
+Files: `backtest/itm_divergence_sweep.py`,
+`backtest/itm_div_{deep,round3,decompose}.py`,
+`results/itm_div_expiry_results.md`.
+
 ---
 
 ## Cross-cutting lessons (apply to every future idea)
