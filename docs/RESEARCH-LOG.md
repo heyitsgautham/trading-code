@@ -30,6 +30,8 @@ Conventions used everywhere:
 | 8 | Daily mean-reversion dip-buy (RSI2/RSI3 family) | **NEAR-PASS** — best arm survives audit+gates, WR>60% every year, but n small, t 1.6; paper-log candidate | F4: OOS +50.5bps (t 1.59, PF 1.59, n=71), WR≥60% every year every slice |
 | 10 | SMC BOS/CHoCH (LuxAlgo port), 15m → overnight | Core family best-OOS-t in repo; WR60/RR1.5 goal arm hit **with heavy caveats**; paper-log | s25 CHoCH conf.: OOS +27bps t 3.1 (n=299); goal arm OOS 64.1%/RR 1.85 (n=39, 3-symbol concentration) |
 
+Surviving candidates → `docs/STRATEGY-REGISTRY.md` (I1–I3).
+
 **Bottom line (as of 2026-07-05): NO strategy in the repo currently justifies
 capital.** The durable finding is a long-side overnight-continuation edge that
 was real 2022–24 but has decayed to ~flat on tradeable (liquid) names in
@@ -334,7 +336,18 @@ robustness — and at n=71 OOS that is promising, not proven.
 **VERDICT: strongest OOS candidate in the repo, but below the capital bar
 (small n, t<2, regime-decay history everywhere else). Action: paper-log F4
 signals alongside arm-C/4-cond (extend the flywheel), revisit at n≥150 OOS
-trades.**
+trades.** Registered as **I1** in `docs/STRATEGY-REGISTRY.md`.
+
+**8c. All-210 breadth + 2%-risk sizing (2026-07-15)** — F4 does NOT
+generalize beyond liquid-50 (opposite of SMC §10): other-160 OOS +3.8bps
+t 0.15 (n=229, and 3bp slip is optimistic there); pooled all-210 OOS
++14.9bps t 0.76. The entire OOS edge is liquid-50. ₹50L @ 2% risk/trade
+(₹20L notional/trade, 5% stop): non-comp +₹39.8L (CAGR 18.1%, DD −8.8%);
+comp +₹57.6L (CAGR 24.3%, DD −12.3%); 4×-gross cap skips only 2 trades but
+peak margin still 110–192% of capital — funding, not signal, is the binding
+constraint at 2%. Files: `results/mr_rsi2_f4_all210.md`,
+`results/mr_rsi2_f4_portfolio_50L_risk2.md` (+`.json`, scripts
+`mr_rsi2_f4_all210.py`, `mr_rsi2_f4_portfolio_risk2.py`).
 
 Files: `backtest/mr_{rsi2,pullback}_bt.py`, `backtest/mr_rsi2_{v2,final}_bt.py`,
 `backtest/mr_rsi2_verify.py`, `backtest/mr_rsi2_pathdiag.py`,
@@ -420,6 +433,7 @@ t 2.9–3.3, n 234–300, WR 55–56, positive both OOS years**, IS positive eve
 year. Strongest liquid-50 OOS t-stat of any family in the repo. Same
 overnight-continuation physics as §2/§5e but structure-triggered — and those
 edges decayed after discovery, so treat identically: paper-log, no capital.
+Registered as **I2** in `docs/STRATEGY-REGISTRY.md`.
 
 **Displacement is a monotone WR dial:** requiring break strength ≥k×ATR14
 beyond the broken level raises WR 56→61 as k goes 0.25→0.85 (n falls ~3x).
@@ -498,10 +512,18 @@ confirm.
   t>2 threshold, 2/6 years negative, and the ~340-config search carries real
   multiple-testing risk despite the whole neighborhood (not one cell) being
   OOS-positive. **WATCHLIST / paper-trade candidate, not capital-worthy.**
+  Registered as **I3** in `docs/STRATEGY-REGISTRY.md`.
+- **Capital-scaling test (2026-07-15):** ₹50L capital, 2% risk/trade sized vs
+  the −25% SL (~22 lots/trade): non-compounding +₹21.6L (+43.2%, CAGR 7.4%,
+  maxDD −29.1%); compounding +₹21.9L (+43.7%, CAGR 7.5%, maxDD −30.8%) —
+  compounding adds ~nothing (2022–23 DD shrinks size into the 2024+
+  recovery); 2022–24 ≈ 20-month −₹9.7L underwater stretch; slippage at 22
+  lots untested → upper bound.
 
 Files: `backtest/itm_divergence_sweep.py`,
 `backtest/itm_div_{deep,round3,decompose}.py`,
-`results/itm_div_expiry_results.md`.
+`results/itm_div_expiry_results.md`, `backtest/itm_div_capital.py`,
+`results/itm_div_capital_50L.csv` (+ `_trades.csv`).
 
 ---
 
