@@ -1,0 +1,294 @@
+//@version=6
+// ============================================================================
+// Crypto Multi-Timeframe Inside Candle (IC) Strategy
+// Apply on: 5-minute chart (pulls 30-minute Mother-Candle/Inside-Candle
+// structure via request.security). Universe per the source doc: BTCUSD,
+// ETHUSD, SOLUSD, DOGEUSD (24x7 crypto).
+// NOT backtested yet - see backtest/crypto_ic_bt.py (Python parity engine, TBD).
+// Source spec: indicators/crypto-ic-strat.md
+//
+// Non-repaint design: every request.security() call below reads only a
+// prior, fully-CLOSED higher-timeframe bar via a [1]/[2] history offset,
+// paired with lookahead=barmerge.lookahead_on. Per TradingView's own Pine
+// docs ("Concepts > Repainting"), the offset and lookahead_on are
+// INTERDEPENDENT - neither can be dropped without compromising the
+// no-repaint guarantee, and lookahead_on is safe here precisely because the
+// offset means we only ever "look ahead" into a bar that has already fully
+// closed. This is the same pattern already used in this repo's
+// cpr_pivots.pine and smart-money-concepts.pine. All resulting state
+// mutations are additionally gated by barstate.isconfirmed on the chart's
+// own 5m bar before they're allowed to latch state or fire a signal.
+// ============================================================================
+indicator("Crypto MTF Inside Candle", shorttitle = "Crypto IC MTF", overlay = true, max_labels_count = 500, max_lines_count = 500)
+
+// ============================================================================
+// INPUTS
+// ============================================================================
+grpIC = "Inside Candle (30m Mother/IC)"
+mcTimeframe      = input.timeframe("30",   "IC / MC timeframe",                          group = grpIC)
+useMCRangeFilter = input.bool(true,        "Require MC range >= N-bar avg range",        group = grpIC)
+mcRangeAvgLen    = input.int(20,           "  N-bar average range length", minval = 2,    group = grpIC)
+useICRangeFloor  = input.bool(false,       "Require IC range >= % of MC range",          group = grpIC)
+icRangeFloorPct  = input.float(25.0,       "  Min IC range (% of MC range)", minval = 0.0, maxval = 100.0, step = 1.0, group = grpIC)
+
+grpArm = "Arm / Cancellation (Step 11)"
+armBars = input.int(8, "Arm expiry (30m bars)", minval = 1, group = grpArm)
+
+grpBreak = "5m Breakout Trigger"
+// Doc Step 4 is ambiguous between "close above" (simple) and "full candle
+// formation above" (all-wicks-clear). We expose all three and default to
+// "body" as the documented middle ground: ignores wick-only breaks (per the
+// doc's explicit instruction) without being as strict as requiring the LOW
+// wick to also clear the level.
+breakoutMode = input.string("body", "Breakout mode", options = ["close", "body", "full"], group = grpBreak)
+
+grpHA = "Heikin Ashi Confirmation (5m)"
+// Doc Step 5 says "no wick (preferred)" - i.e. optional/soft by the doc's own
+// wording. We default this OFF (soft: color-only) and let the user opt into
+// the stricter no-counter-wick rule.
+haStrict = input.bool(false, "Strict HA (require no counter-side wick)", group = grpHA)
+
+grpST = "Supertrend Confirmation"
+stAtrLen    = input.int(10,   "ATR Length", minval = 1, group = grpST)
+stFactor    = input.float(3.0,"ATR Multiplier", minval = 0.1, step = 0.1, group = grpST)
+stTimeframe = input.timeframe("", "Supertrend timeframe (blank = chart TF, e.g. \"30\")", group = grpST)
+
+grpRisk = "Risk Management"
+slBufBps = input.float(5.0, "Stop buffer (basis points beyond MC level)", minval = 0.0, step = 0.5, group = grpRisk)
+rrRatio  = input.float(1.5, "Risk : Reward ratio", minval = 0.1, step = 0.1, group = grpRisk)
+
+grpDisp = "Display"
+showMCLevels    = input.bool(true, "Show MC High/Low while armed", group = grpDisp)
+showSignals     = input.bool(true, "Show BUY/SELL labels", group = grpDisp)
+showTradeLevels = input.bool(true, "Show Entry/SL/TP for latest signal", group = grpDisp)
+lineBarsForward = input.int(20, "Trade-level line length (bars)", minval = 5, maxval = 200, group = grpDisp)
+
+// ============================================================================
+// LATCHED STATE (var - persists across bars)
+// ============================================================================
+var bool  isArmed       = false
+var float mcHighArmed   = na
+var float mcLowArmed    = na
+var int   mcBarsElapsed = 0
+
+var float haOpen = na
+
+var line  entryLine  = na
+var line  stopLine   = na
+var line  targetLine = na
+var label entryLbl   = na
+var label stopLbl    = na
+var label targetLbl  = na
+
+// ============================================================================
+// FUNCTIONS
+// ============================================================================
+// Higher-timeframe Supertrend, non-repainting: [1] offset means we always
+// read the PREVIOUS, fully-closed bar of the target timeframe - its value
+// never changes once written, regardless of live vs. historical replay.
+// Closes over stFactor/stAtrLen (simple inputs) rather than taking them as
+// parameters, so their "simple" qualification is never in question.
+htfSupertrend() =>
+    [_st, _dir] = ta.supertrend(stFactor, stAtrLen)
+    [_st[1], _dir[1]]
+
+// Deletes the previous trade-level drawings (called right before a fresh
+// signal draws new ones). Only reads/deletes; reassignment happens at the
+// call site, matching the pattern used elsewhere in this repo's Pine files.
+clearTradeLevels() =>
+    if not na(entryLine)
+        line.delete(entryLine)
+    if not na(stopLine)
+        line.delete(stopLine)
+    if not na(targetLine)
+        line.delete(targetLine)
+    if not na(entryLbl)
+        label.delete(entryLbl)
+    if not na(stopLbl)
+        label.delete(stopLbl)
+    if not na(targetLbl)
+        label.delete(targetLbl)
+
+// ============================================================================
+// 30m MOTHER CANDLE / INSIDE CANDLE DATA
+// ----------------------------------------------------------------------------
+// [1] = the most recently CLOSED 30m bar (candidate IC).
+// [2] = the bar before that (candidate MC).
+// offset + lookahead_on together = non-repainting (see file header note).
+// ============================================================================
+[icHigh, icLow, icTime, mcHigh, mcLow, mcTime, mcAvgRange] = request.security(
+     syminfo.tickerid, mcTimeframe,
+     [high[1], low[1], time[1], high[2], low[2], time[2], ta.sma(high - low, mcRangeAvgLen)[2]],
+     lookahead = barmerge.lookahead_on)
+
+mcRange = mcHigh - mcLow
+icRange = icHigh - icLow
+
+mcRangeOK      = not useMCRangeFilter or (not na(mcAvgRange) and mcRange >= mcAvgRange)
+icRangeFloorOK = not useICRangeFloor  or (mcRange > 0 and (icRange / mcRange) * 100.0 >= icRangeFloorPct)
+
+isBasicIC = not na(icHigh) and not na(mcHigh) and icHigh <= mcHigh and icLow >= mcLow
+isNewIC   = isBasicIC and mcRangeOK and icRangeFloorOK
+
+// Fires exactly once, on the first 5m bar after a 30m bar closes (icTime
+// only changes at a 30m boundary).
+new30Close = not na(icTime) and ta.change(icTime) != 0
+
+// ============================================================================
+// ARM STATE MACHINE (Step 2 latch + Step 11 cancellation) - 5m-confirmed only
+// ============================================================================
+icDetected        = false
+cancelled         = false
+cancelReasonLocal = ""
+
+if barstate.isconfirmed
+    if new30Close
+        // ---- expiry check first ----
+        if isArmed
+            mcBarsElapsed += 1
+            if mcBarsElapsed >= armBars
+                isArmed           := false
+                cancelled         := true
+                cancelReasonLocal := "Arm expired after " + str.tostring(armBars) + " 30m bars with no breakout"
+
+        // ---- new IC formed on the bar that just closed ----
+        if isNewIC
+            icDetected := true
+            if isArmed
+                // Step 11: cancel only if the NEW IC's Mother Candle extends
+                // beyond the currently armed MC range. An IC forming WITHIN
+                // the same range is a no-op (doc: "continue if within the
+                // same range") - we deliberately keep the original armed
+                // levels/counter untouched in that case.
+                extendsBeyond = mcHigh > mcHighArmed or mcLow < mcLowArmed
+                if extendsBeyond
+                    cancelled         := true
+                    cancelReasonLocal := "New IC's Mother Candle extended beyond the armed MC range"
+                    isArmed       := true
+                    mcHighArmed   := mcHigh
+                    mcLowArmed    := mcLow
+                    mcBarsElapsed := 0
+            else
+                isArmed       := true
+                mcHighArmed   := mcHigh
+                mcLowArmed    := mcLow
+                mcBarsElapsed := 0
+
+// ============================================================================
+// HEIKIN ASHI (computed manually from the chart's own 5m OHLC - no
+// ticker.heikinashi()/security() involved, so nothing here can repaint from
+// an MTF fetch; it repaints only in the ordinary intrabar sense that any
+// live indicator does, which is why signal use is gated by isconfirmed below)
+// ============================================================================
+haClose = (open + high + low + close) / 4
+haOpen := na(haOpen[1]) ? (open + close) / 2 : (haOpen[1] + haClose[1]) / 2
+haHigh  = math.max(high, math.max(haOpen, haClose))
+haLow   = math.min(low, math.min(haOpen, haClose))
+
+haBullish = haClose > haOpen
+haBearish = haClose < haOpen
+
+haLongOK  = haBullish and (not haStrict or haLow >= haOpen)   // "no lower wick" for a green candle
+haShortOK = haBearish and (not haStrict or haHigh <= haOpen)  // "no upper wick" for a red candle
+
+// ============================================================================
+// SUPERTREND CONFIRMATION
+// ----------------------------------------------------------------------------
+// Same-timeframe path: plain local ta.supertrend(), gated by isconfirmed
+// below like any ordinary same-chart indicator - no MTF repaint surface.
+// Higher-timeframe path: [1]-offset inside htfSupertrend() + lookahead_on,
+// same non-repaint guarantee as the IC/MC fetch above.
+// ============================================================================
+sameTF = stTimeframe == "" or stTimeframe == timeframe.period
+
+[stLineLocal, stDirLocal] = ta.supertrend(stFactor, stAtrLen)
+[stLineHTF, stDirHTF]     = request.security(syminfo.tickerid, sameTF ? timeframe.period : stTimeframe, htfSupertrend(), lookahead = barmerge.lookahead_on)
+
+stLine = sameTF ? stLineLocal : stLineHTF
+stDir  = sameTF ? stDirLocal  : stDirHTF
+
+stBullOK = stDir < 0 and close > stLine   // ta.supertrend: direction < 0 == uptrend
+stBearOK = stDir > 0 and close < stLine   // direction > 0 == downtrend
+
+// ============================================================================
+// 5m BREAKOUT TRIGGER (Step 3/4)
+// ============================================================================
+// "full" (the ternary's else branch) = entire candle incl. wicks clears the level
+longBreakout  = breakoutMode == "close" ? close > mcHighArmed : breakoutMode == "body" ? math.min(open, close) > mcHighArmed : low > mcHighArmed
+shortBreakout = breakoutMode == "close" ? close < mcLowArmed  : breakoutMode == "body" ? math.max(open, close) < mcLowArmed  : high < mcLowArmed
+
+// ============================================================================
+// TRIPLE CONFIRMATION -> SIGNAL (Steps 6-8), closed 5m bars only
+// ============================================================================
+tripleLong  = isArmed and longBreakout  and haLongOK  and stBullOK
+tripleShort = isArmed and shortBreakout and haShortOK and stBearOK
+
+buySignal  = barstate.isconfirmed and tripleLong
+sellSignal = barstate.isconfirmed and tripleShort
+
+if buySignal or sellSignal
+    isArmed := false   // setup consumed; wait for the next IC to re-arm
+
+// ============================================================================
+// RISK LEVELS (Steps 9-10) - fixed 1 : rrRatio, buffer in basis points
+// ============================================================================
+bufMult = slBufBps / 10000.0
+
+longStop_   = mcLowArmed * (1 - bufMult)
+longRisk_   = close - longStop_
+longTarget_ = close + longRisk_ * rrRatio
+
+shortStop_   = mcHighArmed * (1 + bufMult)
+shortRisk_   = shortStop_ - close
+shortTarget_ = close - shortRisk_ * rrRatio
+
+// ============================================================================
+// PLOTS
+// ============================================================================
+plot(showMCLevels and isArmed ? mcHighArmed : na, "MC High (armed)", color = color.orange, style = plot.style_linebr, linewidth = 2)
+plot(showMCLevels and isArmed ? mcLowArmed  : na, "MC Low (armed)",  color = color.teal,   style = plot.style_linebr, linewidth = 2)
+
+if showSignals and buySignal
+    label.new(bar_index, low, "BUY", style = label.style_label_up, color = color.new(color.lime, 0), textcolor = color.black, size = size.small)
+if showSignals and sellSignal
+    label.new(bar_index, high, "SELL", style = label.style_label_down, color = color.new(color.red, 0), textcolor = color.white, size = size.small)
+
+if showTradeLevels and (buySignal or sellSignal)
+    clearTradeLevels()
+    _entry  = close
+    _stop   = buySignal ? longStop_   : shortStop_
+    _target = buySignal ? longTarget_ : shortTarget_
+    _col    = buySignal ? color.lime : color.red
+    entryLine  := line.new(bar_index, _entry,  bar_index + lineBarsForward, _entry,  color = _col, width = 2)
+    stopLine   := line.new(bar_index, _stop,   bar_index + lineBarsForward, _stop,   color = color.red,   width = 1, style = line.style_dashed)
+    targetLine := line.new(bar_index, _target, bar_index + lineBarsForward, _target, color = color.green, width = 1, style = line.style_dashed)
+    entryLbl   := label.new(bar_index + lineBarsForward, _entry,  "Entry " + str.tostring(_entry, format.mintick),  style = label.style_label_left, color = color.new(_col, 100),        textcolor = _col,          size = size.small)
+    stopLbl    := label.new(bar_index + lineBarsForward, _stop,   "SL "    + str.tostring(_stop, format.mintick),   style = label.style_label_left, color = color.new(color.red, 100),   textcolor = color.red,     size = size.small)
+    targetLbl  := label.new(bar_index + lineBarsForward, _target, "TP "    + str.tostring(_target, format.mintick), style = label.style_label_left, color = color.new(color.green, 100), textcolor = color.green,  size = size.small)
+
+// ============================================================================
+// ALERTS (Step 12)
+// ----------------------------------------------------------------------------
+// alertcondition() messages are STATIC strings in Pine - they cannot embed
+// our computed price levels (only TradingView's own {{ticker}}/{{close}}/etc.
+// placeholders work there). We keep alertcondition()s below for the simple
+// "did X happen" case some users prefer in the Create Alert dialog, and use
+// alert() calls (which support fully dynamic, per-call text) to reproduce
+// the doc's Step 12 message templates with real str.tostring()'d levels.
+// ============================================================================
+if icDetected
+    alert("INSIDE CANDLE DETECTED\nSymbol: " + syminfo.ticker + "\nTimeframe: 30 Min\nIC High: " + str.tostring(icHigh, format.mintick) + "\nIC Low: " + str.tostring(icLow, format.mintick) + "\nWaiting for breakout...", alert.freq_once_per_bar_close)
+
+if buySignal
+    alert("BUY SIGNAL\n" + syminfo.ticker + "\nEntry: " + str.tostring(close, format.mintick) + "\nStop Loss: " + str.tostring(longStop_, format.mintick) + "\nTarget: " + str.tostring(longTarget_, format.mintick) + "\nRisk Reward: 1 : " + str.tostring(rrRatio, "#.##") + "\nConfirmation: Breakout + Heikin Ashi + Supertrend", alert.freq_once_per_bar_close)
+
+if sellSignal
+    alert("SELL SIGNAL\n" + syminfo.ticker + "\nEntry: " + str.tostring(close, format.mintick) + "\nStop Loss: " + str.tostring(shortStop_, format.mintick) + "\nTarget: " + str.tostring(shortTarget_, format.mintick) + "\nRisk Reward: 1 : " + str.tostring(rrRatio, "#.##") + "\nConfirmation: Breakdown + Heikin Ashi + Supertrend", alert.freq_once_per_bar_close)
+
+if cancelled
+    alert("TRADE CANCELLED\nReason: " + cancelReasonLocal + "\nDo Not Enter.", alert.freq_once_per_bar_close)
+
+alertcondition(icDetected, title = "IC Detected",      message = "Inside Candle detected on 30m - MC/IC levels latched, waiting for 5m breakout")
+alertcondition(buySignal,  title = "BUY Signal",       message = "Triple-confirmed bullish breakout: 5m breakout + Heikin Ashi + Supertrend")
+alertcondition(sellSignal, title = "SELL Signal",      message = "Triple-confirmed bearish breakdown: 5m breakout + Heikin Ashi + Supertrend")
+alertcondition(cancelled,  title = "Trade Cancelled",  message = "Armed IC setup cancelled - arm expired or a new IC's Mother Candle extended beyond the prior range")
