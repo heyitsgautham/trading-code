@@ -4,6 +4,19 @@
 **Question:** would the Ix strategies do better on cash equity than on futures, should we stick with futures, and what else is tradeable in India?
 **Script:** `backtest/vehicle_bt.py` (`cmp` / `lots` / `basis`, plus `--check`, which reproduces I6's registered figures to 0.06 bps).
 
+> **⚠ 2026-08-23 - Budget 2026 STT hike, re-priced.**
+> This is a re-pricing of I6, a fixed and already-selected strategy, not a re-selection.
+> Same PIT-160 universe, same `vehicle_bt.py` logic, same sizing conventions used throughout this document.
+> Effective 2026-04-01, futures STT (sell side) rose 0.02% → 0.05%, and options sell-premium STT rose 0.10% → 0.15%.
+> Constants changed: `engine/costs.py:37` (`futures_rt`), `engine/costs.py:47` (`futures_flat15_rt`), `engine/costs.py:64` (`options_premium_rt`), `overnight_bt.py:46` (`fut_costs`), `opt_engine.py:87` (`opt_charges`).
+> New result files: `results/i6_events_all210_slip3_stt2026.json.gz`, `results/i6_pit160_trades_stt2026.json.gz`, `results/i6_stt2026_summary.json`.
+> Section 1's cost table, section 2's ₹50L k=6 row, and section 3's basis-corrected numbers are updated below with the new figures.
+> The pre-hike figures stay in place, labelled, for history.
+> **The headline conclusion - stick with stock futures - still holds under the new schedule.**
+> Futures round-trip is now 10.35 bps @ ₹1L against cash delivery's unchanged 27.36 bps, a narrower but still decisive ~17 bp/trade gap (was ~20 bp) against a ~24 bp gross edge - see the updated §1 table.
+> **GK's decision on I6's status (2026-08-23): I6 stays at paper trading**, not demoted to watchlist, despite its OOS t-stat falling to 2.75 (below the t≥3 house gate) under the new schedule.
+> Full re-priced numbers and rationale in `docs/STRATEGY-REGISTRY.md`.
+
 ---
 
 ## Conclusion first
@@ -43,6 +56,20 @@ Each vehicle carries its own slippage tier table, because cash books are thinner
 | slippage (measured tiers, rank-weighted) | 4–14 bp/side | 5–20 bp/side | **−6.4 bps** |
 | brokerage / txn / stamp / DP | ~1.4 bps | ~1.8 bps | −0.4 bps |
 | **total round trip @ ₹1L** | **7.35 bps** | **27.36 bps** | **−20.0 bps** |
+
+**⚠ 2026-08-23 - superseded by the Budget 2026 STT hike** (futures STT 0.02% → 0.05% sell-side, effective 2026-04-01; cash delivery STT unchanged at 0.1% both sides).
+The table above is the pre-2026-04-01 schedule, kept for history.
+Current:
+
+| component | futures | cash delivery | penalty |
+|---|---|---|---|
+| STT | 0.05% sell side only | 0.10% **both** sides | **−15.0 bps** |
+| slippage (measured tiers, rank-weighted) | 4–14 bp/side | 5–20 bp/side | **−6.4 bps** |
+| brokerage / txn / stamp / DP | ~1.4 bps | ~1.8 bps | −0.4 bps |
+| **total round trip @ ₹1L** | **10.35 bps** | **27.36 bps** | **−17.0 bps** |
+
+The gap narrows from ~20.0 bps to **~17.0 bps**, but the conclusion is unchanged.
+Futures still charge far less than cash, and the gross edge (~24 bps/trade) still clears the futures toll with room, not the cash one.
 
 The STT line is the whole story.
 I6's gross edge is +23.7 bps/trade.
@@ -85,6 +112,11 @@ The fix is not more capital, it is to size 1 lot per name and cap concurrency:
 | **6** | **779 / 846** | **67** | **+17.9%** | **−3.3%** | **0.94×** |
 | 10 | 826 / 846 | 20 | +20.9% | −3.3% | 1.38× |
 | 22 (uncapped) | 842 / 846 | 4 | +22.7% | −3.2% | 2.84× |
+
+**⚠ 2026-08-23 - k=6 re-priced under the Budget 2026 STT hike.**
+Other concurrency caps were not rerun; this is a straight re-pricing, not a re-selection, so k=6 stays the sweet spot by construction.
+Signals taken/skipped are unchanged at 779/846 (67 skipped) and peak notional is unchanged at 0.94×, because sizing and admission depend on lot size and concurrency, not on the cost formula.
+OOS return **+14.8%** (was +17.9%), OOS maxDD **−3.6%** (was −3.3%).
 
 **k=6 is the sweet spot at ₹50L**: it captures 92% of signals at 0.94× peak notional, which is roughly 19% of capital as SPAN+exposure margin.
 Going to k=10 buys 3 points of return for 1.4× notional; k=22 needs 2.84× notional, which is real leverage and a margin-call surface, for another 1.8 points.
@@ -140,6 +172,26 @@ Coverage is also partial (72% IS, 89% OOS) because `sec_bhavdata` thins out in t
 **This does not change the vehicle decision.** Cash equity has no basis — it *is* the spot — so the basis drag is a futures-only cost, and it narrows the futures-vs-cash gap from 26.2 to ~21 bps. Futures still wins by a wide margin.
 What it changes is confidence in I6's absolute numbers.
 
+### 2026-08-23 update - re-priced under the Budget 2026 STT hike
+
+⚠ The table above (spot proxy vs. real basis) is the pre-2026-04-01 STT schedule, kept for history.
+Re-run on the same trades, same `vehicle_bt.py basis` command, under the new 0.05% STT:
+
+| | n | net bps | t | per-year |
+|---|---|---|---|---|
+| **IS 2022-24** spot proxy | 1886 | +16.3 | 4.16 | - |
+| **IS 2022-24** + real basis | 1361 | **+2.8** | **0.67** | 2022 −10.0 · 2023 +12.5 · 2024 +3.4 |
+| **OOS 2025-26** spot proxy | 846 | +18.6 | 3.50 | - |
+| **OOS 2025-26** + real basis | 752 | **+12.8** | **2.36** | 2025 +6.1 · 2026 +27.2 |
+
+The STT hike and the basis correction compound in the same direction.
+IS collapses further, from t 1.41 to **t 0.67** - no longer distinguishable from noise.
+2022 basis-adjusted goes from −7.0 to **−10.0 bps**.
+OOS holds up better: t 2.91 → **2.36**, still below the t≥3 gate but not collapsed, and both 2025 and 2026 stay positive.
+This does not change the vehicle decision - cash has no basis exposure and its STT is unchanged, so the cash-vs-futures gap narrows only from the STT hike (≈26.2 to ≈21 bps, per §1), not from the basis finding.
+It sharpens the caveat instead: I6's IS numbers now rest on a combination of two corrections that together erase the IS edge, while the OOS edge survives both, smaller than published.
+GK's decision (2026-08-23, recorded in `docs/STRATEGY-REGISTRY.md`): I6 stays at paper trading on the strength of the surviving OOS edge, not the IS one.
+
 ---
 
 ## 4. What can actually be traded in India
@@ -150,7 +202,7 @@ Ranked by whether a ~20 bps/trade overnight edge survives the toll.
 
 | vehicle | round-trip cost | granularity | verdict |
 |---|---|---|---|
-| **Stock futures** (~220 names) | **7.4 bps @ ₹1L, 4.1 bps @ ₹6.4L** | 1 lot ≈ ₹6.4L | **THE route.** Only vehicle where a 20 bps edge clears. STT 0.02% sell-side only; ~15–20% margin; monthly expiry. |
+| **Stock futures** (~220 names) | **7.4 bps @ ₹1L, 4.1 bps @ ₹6.4L** (pre-2026-04-01; now **10.35 bps @ ₹1L**, §1) | 1 lot ≈ ₹6.4L | **THE route.** Only vehicle where a 20 bps edge clears. STT 0.05% sell-side only (was 0.02%, eff. 2026-04-01); ~15–20% margin; monthly expiry. |
 | Index futures (NIFTY, BANKNIFTY, FINNIFTY, MIDCPNIFTY) | same schedule, deeper books | 1 lot, larger | Cost structure works, but the repo has **no index edge**: §6 and §8 found index overnight drift 6–8 bps gross against an 11 bps hurdle. Ix signals are cross-sectional and stock-specific. |
 
 ### Tested and refuted
@@ -159,7 +211,7 @@ Ranked by whether a ~20 bps/trade overnight edge survives the toll.
 |---|---|---|
 | Cash delivery / BTST | 27.4 bps @ ₹1L, ~20.6 bps @ ₹6.4L | STT 0.1% **both** sides. Kills every overnight edge in the repo. §2, §3, and §1 of this document. |
 | Cash intraday | **7.06 bps** — cheapest in India | Cost is fine; there is no intraday edge to spend it on (§1, §5a, §8, §9). And Ix strategies are overnight by construction. |
-| Index options (NIFTY weekly) | STT 0.1% on **sell premium** + 0.035% txn | Only I3 survives here, weakly (t 1.30, 2/6 years negative). §4 and §11 both died: statutory floor ~₹40/lot exceeded gross edge. |
+| Index options (NIFTY weekly) | STT 0.15% on **sell premium** (was 0.1%, eff. 2026-04-01) + 0.035% txn | Only I3 survives here, weakly (t 1.30, 2/6 years negative). §4 and §11 both died: statutory floor ~₹40/lot exceeded gross edge. I3's own figures are not re-run here (out of scope of the I6 re-pricing). |
 
 ### Available but untested in this repo
 
@@ -184,6 +236,13 @@ Ranked by whether a ~20 bps/trade overnight edge survives the toll.
 2. **Sizing at ₹50L: 1 lot per name, concurrency cap k=6.** The published 0.26×-notional I6 sizing is unreachable below ~₹5cr and should be relabelled as such in the registry.
 3. **I6's registered numbers need two corrections:** +3.3 bps up for the ₹1L convention overstating brokerage, and 3–7 bps down for the basis proxy. Net, I6's honest OOS is **+15.8 to +18.5 bps at t 2.9–3.4**, and the "positive in all five years" claim does not survive the pessimistic end of that range.
 4. **The house ₹1L costing convention should be retired** for anything sized in futures. It charges a cost the strategy would not pay and it is not comparable across vehicles with different lot sizes.
+
+**2026-08-23 re-verification (Budget 2026 STT hike):** decision 1 (stock futures as the route) still holds.
+Futures round-trip is now 10.35 bps @ ₹1L vs cash's unchanged 27.36 bps, a narrower but still decisive ~17 bp/trade gap against a ~24 bp gross edge (§1).
+Decision 3's range needs a third correction layered on.
+Net of the STT hike as well, I6's honest OOS is **+12.8 to +14.6 bps at t 2.36–2.75**, and IS is now **+2.8 to +12.8 bps at t 0.67–3.27**, depending how much of the basis correction is applied.
+Full numbers in `docs/STRATEGY-REGISTRY.md`'s 2026-08-23 note.
+GK's decision: I6 stays at paper trading on the strength of the surviving OOS edge.
 
 ## 6. What is still unmeasured
 

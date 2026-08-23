@@ -38,7 +38,7 @@ None has earned capital yet.
 | I3 | ITM expiry-day pm momentum | NIFTY ITM weekly options | intraday (expiry pm) | +₹550/lot | 1.06 | n/a — not comparable | no (2022, 2023 −ve) | WATCHLIST (weak) |
 | I4 | SMC s25 CHoCH + IFVG confluence | stock futures | overnight | +53.1 bps | 3.61 | **+32.7 / 2.11** | **NO** (2024 −0.3) | paper-log; every-year claim does not survive |
 | I5 | SMC s25 CHoCH + 3-condition | stock futures | overnight | +53.5 bps | 2.90 | **+24.8 / 1.38** | **NO** (2024 −13.3) | paper-log; t < 2 honest |
-| **I6** | **SMC s25 CHoCH long, PIT top-160 universe, equal-notional** | stock futures | overnight | — | — | **+17.6 / 3.32** | **yes** (min +3.6) | **clears every house gate** — capital candidate pending a measured fill |
+| **I6** | **SMC s25 CHoCH long, PIT top-160 universe, equal-notional** | stock futures | overnight | - | - | **+17.6 / 3.32** (pre-2026-04-01 STT; now **+14.6 / 2.75**, see note below) | **yes** (min +3.6; now min +0.5) | **clears every house gate** as-published; ⚠ 2026-08-23 STT hike drops OOS t below 3 - GK decision: **stays at paper**, not demoted |
 | I7 | SMC CHoCH signal (I2's), Binance USDⓈ-M perps, 60m/size-96, dollar-neutral | crypto perpetual futures | 48h clock | -25.3 bps | -1.35 | same (measured honest throughout, no correction applies) | **NO** (both OOS yrs -ve) | **DEAD** - IS edge t 6.48 survived 5 categories of adversarial attack, failed the single OOS read; never earned capital |
 | I8 | cross-sectional funding-rate positioning, dollar-neutral perp ranking | crypto perpetual futures | 72h rebalance | +42.0% CAGR (Sharpe 2.14, full-51) | 2.73 | liquid-35 OOS +19.0% CAGR / t 1.68, but liquid-35 IS **-0.6% CAGR / t 0.09** (sign flip) | **NO** (IS liquid-25 2022 -6.8%, 2024 -9.36%) | **DEAD** - full-51 headline is an illiquid-tail artifact; liquid-universe result flips sign IS vs OOS (RESEARCH-LOG §17e) |
 | I9 | cash-and-carry basis, long spot / short perp | crypto spot + perpetual futures | carry (funding-flip or 720h cap) | -6.19 bps | -8.41 | same (measured honest throughout; positive only at maker fees, breakeven ~4.9bps/leg) | **NO** (both OOS yrs -ve at taker cost) | **DEAD for capital** - signal real (beats both nulls, funding leg +8.93bps) but unlevered ceiling 2.52% CAGR at zero cost, below cash; never earned capital |
@@ -54,6 +54,30 @@ None has earned capital yet.
 > an UPPER bound on the drag; honest OOS is **+15.8 to +18.5 at t 2.9–3.4**. Also: the 0.26×-notional
 > sizing needs ~₹5cr — at ₹50L run 1 lot/name capped at 6 concurrent (OOS +17.9%, DD −3.3%).
 > Script `backtest/vehicle_bt.py`.
+
+> **⚠ 2026-08-23 - Budget 2026 STT hike, I6 re-priced.**
+> This is a straight re-pricing of a fixed, already-selected strategy, not a re-selection.
+> Same PIT-160 universe, same tiered-slippage schedule, same 3bp embedded base slip, same equal-notional / dd-match convention as everywhere above.
+> Effective 2026-04-01, futures STT (sell side) rose 0.02% → 0.05%, and options sell-premium STT rose 0.10% → 0.15%.
+> Constants changed: `engine/costs.py:37` (`futures_rt`), `engine/costs.py:47` (`futures_flat15_rt`), `engine/costs.py:64` (`options_premium_rt`), `overnight_bt.py:46` (`fut_costs`), `opt_engine.py:87` (`opt_charges`).
+> New result files: `results/i6_events_all210_slip3_stt2026.json.gz`, `results/i6_pit160_trades_stt2026.json.gz`, `results/i6_stt2026_summary.json`.
+> **Trade stream, PIT-160, ₹1L convention - supersedes the +17.6/3.32 figure quoted throughout this file:** IS n=1886 +12.8 bps t **3.27** PF 1.25 (was +15.8 t 4.04 PF 1.32) · OOS n=846 +14.6 bps t **2.75** PF 1.30 (was +17.6 t 3.32 PF 1.38).
+> **The OOS t-stat now falls below the house t≥3 gate.**
+> Per-year: 2022 +0.5 (t 0.08, was +3.6/0.50 - now statistically indistinguishable from zero, not just weak) · 2023 +23.3 (t 3.82, was +26.3/4.31) · 2024 +12.5 (t 1.75, was +15.5/2.17) · 2025 +9.3 (t 1.57, was +12.3/2.08) · 2026 +26.9 (t 2.45, was +29.9/2.73).
+> All five years stay nominally positive, so the every-year gate is met on sign only, by a narrower margin than before.
+> Break-even slippage, PIT-160, recomputed both periods for consistency: IS 15.09 bp/side (was 16.63) · OOS 15.91 bp/side (was 17.43) - still above the 4–14 bp schedule used, with less headroom.
+> ₹50L, I6's own registered convention (risk% dd-matched on IS to 7.5%, held fixed OOS): IS +74.5% CAGR 21.1% DD −7.5% (was +101.8%/27.3%/−7.5%) · OOS +31.8% **CAGR 20.3%** DD −4.0% (was +40.9%/25.7%/−3.9%) · **return/|maxDD| 7.95** (was ~10.5) · risk_used 0.60% (was 0.64%).
+> ₹50L realistic config, 1 lot/name, k=6 concurrency (VEHICLE-DECISION §2): OOS **+14.8% / DD −3.6%** (was +17.9% / −3.3%), same 779/846 signals taken, same 0.94× peak notional - cost, not admission, drives the gap.
+> Cash-tier stress schedule, OOS: net **+8.2 bps t 1.54** (was +11.2 t 2.11); 2022 now **−6.0 bps (t −0.85)**, already negative pre-hike, worse now.
+> **GK's decision (2026-08-23): I6 STAYS AT PAPER TRADING, not demoted to watchlist, despite OOS t falling to 2.75.**
+> Rationale: the edge is real and positive in every OOS year even under the new schedule.
+> It is weaker than previously registered but not gone.
+> The paper phase - measuring real fills against the participation-rate slippage model that was already this strategy's single biggest open risk - is exactly where a weakened-but-still-positive edge like this gets resolved, not another backtest re-cut.
+> Three legacy scripts are NOT on I6's cost route and still carry the OLD 0.02% STT hardcoded: `st_overnight_bt.py:48`, `st_overnight_liquid.py:40`, `st_clean_bt.py:46` - each defines its own `charges_futures()` with `stt = 0.0002 * sell_val`, and none of them import `engine.costs`.
+> They were not touched by this re-pricing and are stale for anything costed today.
+> `docs/PREREG-I14.md` (short-premium options, not yet backtested) prices its `options_premium_rt` route at the STT that applied when it was written, 0.10% on sell premium.
+> That route is now 0.15%, and the sell-premium leg is the OPENING leg of every structure PREREG-I14 proposes, so its cost assumptions are stale and should be re-checked before I14 is ever run.
+> `docs/PREREG-I14.md` itself is unedited by this pass.
 
 Honest = point-in-time universe + liquidity-tiered futures slippage, at each
 strategy's own native width (liquid-50 for I1–I5, top-160 for I6). ₹50L capital
@@ -452,6 +476,24 @@ fitted parameter, and both apply just as well to I1–I5.
   `backtest/i6_alloc.py` (portfolio sim; `--check` reproduces `ict_capital.py`'s
   published I2 figure to 0.02%). Results `backtest/results/i6_*`,
   `liquidity_by_year.json`, `fut_lot_sizes.json`, `fut_turnover_oos_cr.json`.
+- **2026-08-23 - re-priced under the Budget 2026 STT hike** (futures sell-side
+  STT 0.02% → 0.05%, effective 2026-04-01; full detail in the ⚠ 2026-08-23 note
+  above the summary table).
+  This is a re-pricing of the strategy above, not a re-selection - same PIT-160
+  universe, same tiers, same sizing convention, only the cost constant changed.
+  IS n=1886 +12.8bps t **3.27** PF 1.25 (was +15.8 t4.04 PF1.32) · OOS n=846
+  +14.6bps **t 2.75** PF 1.30 (was +17.6 t3.32 PF1.38).
+  **OOS t 2.75 is now below the house t≥3 gate.**
+  Per-year: 2022 +0.5 (**t 0.08 - statistically zero**, was +3.6/0.50) · 2023
+  +23.3 (3.82) · 2024 +12.5 (1.75) · 2025 +9.3 (1.57) · 2026 +26.9 (2.45); all
+  five stay nominally positive.
+  Break-even slippage: IS 15.09bp/side (was 16.63) · OOS 15.91 (was 17.43).
+  ₹50L registered convention: OOS +31.8%, **CAGR 20.3%** (was 25.7%), DD −4.0%,
+  **return/|maxDD| 7.95** (was ~10.5).
+  ₹50L realistic k=6 config (VEHICLE-DECISION §2): OOS **+14.8%**, DD **−3.6%**
+  (was +17.9%/−3.3%), same 779/67 taken/skipped - cost, not admission, moved.
+  **GK's decision (2026-08-23): I6 stays at paper trading, not demoted,
+  despite the gate miss** - rationale in the note above the table.
 
 ## I7 - SMC CHoCH signal, Binance USDⓈ-M perps, 60m/size-96, dollar-neutral 48h clock (RESEARCH-LOG §16) - DEAD
 
