@@ -22,6 +22,7 @@ configs, parity configs pin them off):
 import json
 import os
 import sys
+from collections import OrderedDict
 from datetime import date as ddate
 from pathlib import Path
 
@@ -34,6 +35,10 @@ CA_PATH = HERE / "data" / "ca_factors.csv"
 RESULTS_DIR = HERE / "results"
 RUNS_DIR = RESULTS_DIR / "runs"
 LIQUID_UNIVERSE = RESULTS_DIR / "liquid_universe.json"
+
+SEC_BHAVDATA_DIR = HERE / "data" / "sec_bhavdata"      # [not in git] re-derivable
+FO_SECBAN_DIR = HERE / "data" / "fo_secban"            # [not in git] re-derivable
+IND_CLOSE_DIR = HERE / "data" / "ind_close"            # [not in git] re-derivable
 
 MUHURAT_GLITCH_DATE = ddate(2024, 11, 1)
 
@@ -129,3 +134,43 @@ def oos_lockout(cfg):
         raise ValueError(f"purpose=tune but date_to={date_to} reaches into OOS "
                          f"(starts {oos_start}) — tuning on the holdout is forbidden")
     return date_from, (date_to or oos_start)
+
+
+# ---------------- day-partitioned cash-market data (DATA-INVENTORY §11-13) --
+# Same access pattern as engine/options.py::bhav_day -- one file per date,
+# small LRU-ish cache. None on holiday/missing (see each dataset's known
+# holes in docs/DATA-INVENTORY.md).
+_day_caches = {}
+
+
+def _day_frame(dir_, ext, date, read_kw=None):
+    key = (str(dir_), str(date))
+    cache = _day_caches.setdefault(str(dir_), OrderedDict())
+    if key in cache:
+        cache.move_to_end(key)
+        return cache[key]
+    f = dir_ / (str(date).replace("-", "") + ext)
+    df = pd.read_csv(f, **(read_kw or {})) if f.exists() else None
+    cache[key] = df
+    if len(cache) > 40:
+        cache.popitem(last=False)
+    return df
+
+
+def sec_bhavdata_day(date):
+    """Cash-market bhavcopy + delivery% for all symbols on `date`, or None."""
+    return _day_frame(SEC_BHAVDATA_DIR, ".csv.gz", date)
+
+
+def fo_secban_day(date):
+    """Set of symbols in F&O ban on `date` (empty set if NIL/missing)."""
+    f = FO_SECBAN_DIR / (str(date).replace("-", "") + ".csv")
+    if not f.exists():
+        return set()
+    lines = f.read_text().strip().splitlines()[1:]  # drop "...Trade Date...:" line
+    return {ln.split(",")[-1].strip() for ln in lines if ln.strip()}
+
+
+def ind_close_day(date):
+    """All-indices daily close frame for `date`, or None."""
+    return _day_frame(IND_CLOSE_DIR, ".csv.gz", date)
