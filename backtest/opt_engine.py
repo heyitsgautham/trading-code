@@ -84,7 +84,7 @@ def realized_iv(daily_close):
 def opt_charges(premium_value, is_buy):
     txn = premium_value * 0.0003503
     sebi = premium_value * 0.000001
-    stt = 0.0 if is_buy else premium_value * 0.001
+    stt = 0.0 if is_buy else premium_value * 0.0015  # STT 0.15% on sell premium, eff. 2026-04-01
     stamp = premium_value * 0.00003 if is_buy else 0.0
     return BROKERAGE + txn + sebi + stt + stamp + GST * (BROKERAGE + txn)
 

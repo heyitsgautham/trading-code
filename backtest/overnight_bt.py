@@ -43,7 +43,7 @@ def cash_costs(buy_val, sell_val):          # delivery / BTST
 
 def fut_costs(buy_val, sell_val):           # stock futures (spot-proxied)
     txn = (buy_val + sell_val) * (0.0000173 + 0.000001)
-    stt = sell_val * 0.0002
+    stt = sell_val * 0.0005  # STT 0.05%, Budget 2026, eff. 2026-04-01 (was 0.0002)
     stamp = buy_val * 0.00002
     return 2 * BROKERAGE + txn + stt + stamp + GST * (2 * BROKERAGE + txn)
 

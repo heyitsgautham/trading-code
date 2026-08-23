@@ -32,9 +32,9 @@ def intraday_equity_fill(value, is_buy):
 
 # ---- roundtrip: stock futures (st_overnight_bt.py / st_clean_bt.py) ---------
 def futures_rt(buy_val, sell_val):
-    """STT 0.02% sell-side only, no DP; brokerage min(20, 0.03%) per order."""
+    """STT 0.05% sell-side only, no DP; brokerage min(20, 0.03%) per order."""
     brok = min(20.0, 0.0003 * buy_val) + min(20.0, 0.0003 * sell_val)
-    stt = 0.0002 * sell_val
+    stt = 0.0005 * sell_val  # STT 0.05%, Budget 2026, eff. 2026-04-01 (was 0.0002)
     txn = 0.0000173 * (buy_val + sell_val)
     sebi = 0.000001 * (buy_val + sell_val)
     stamp = 0.00002 * buy_val
@@ -44,7 +44,7 @@ def futures_rt(buy_val, sell_val):
 # ---- roundtrip: overnight_bt.py variants (flat 15 brokerage) ----------------
 def futures_flat15_rt(buy_val, sell_val):
     txn = (buy_val + sell_val) * (0.0000173 + 0.000001)
-    stt = sell_val * 0.0002
+    stt = sell_val * 0.0005  # STT 0.05%, Budget 2026, eff. 2026-04-01 (was 0.0002)
     stamp = buy_val * 0.00002
     return 2 * BROKERAGE_FLAT + txn + stt + stamp + GST_RATE * (2 * BROKERAGE_FLAT + txn)
 
@@ -58,10 +58,10 @@ def delivery_btst_rt(buy_val, sell_val):
 
 # ---- roundtrip: stock options, charged on premium value (opt_engine.py) ----
 def options_premium_rt(buy_val, sell_val):
-    """STT 0.1% on sell premium, NSE txn 0.03503%, flat 15 brokerage/order."""
+    """STT 0.15% on sell premium, NSE txn 0.03503%, flat 15 brokerage/order."""
     txn = (buy_val + sell_val) * 0.0003503
     sebi = (buy_val + sell_val) * 0.000001
-    stt = sell_val * 0.001
+    stt = sell_val * 0.0015  # STT 0.15% on sell premium, eff. 2026-04-01 (was 0.001)
     stamp = buy_val * 0.00003
     return 2 * BROKERAGE_FLAT + txn + sebi + stt + stamp \
         + GST_RATE * (2 * BROKERAGE_FLAT + txn)
