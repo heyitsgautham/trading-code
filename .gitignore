@@ -21,11 +21,31 @@ backtest/data/nifty_options_1m/
 backtest/data/idx_1m/
 backtest/data/1m_ext2021/
 backtest/data/bhav_full/
+backtest/data/sec_bhavdata/
+backtest/data/fo_secban/
+backtest/data/ind_close/
+backtest/data/corp_actions/
+backtest/data/fii_dii/
 backtest/data/dhan_scrip_master.csv
 backtest/data/fut_oi.csv.bak
+backtest/data/crypto_1m/
+backtest/data/fx_1m/
+backtest/data/cache_crypto_daily/
+backtest/data/cache_crypto_hourly/
+backtest/data/crypto_funding/
+backtest/data/crypto_funding_wide/
+backtest/data/crypto_perp_1h/
+backtest/data/crypto_quarterly_1h/
+backtest/data/crypto_spot_1h/
+backtest/data/crypto_spot_1h_wide/
 
 # Dhan token lives in ~/.dhan_token.txt — never in repo
 dhan_token.txt
 backtest/data/cache_1m/
 backtest/results/runs/
 out/
+
+# Local Claude Code tooling / indexes — not shared project state
+.claude/
+.codegraph/
+CLAUDE.local.md
