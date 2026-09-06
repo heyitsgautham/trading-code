@@ -1,0 +1,20 @@
+# I22-b prereg i22b_eod_thr02_call — PREREG-I22.md §4c–5, locked 2026-08-24.
+name: i22b_eod_thr02_call
+notes: "fresh-buy thr=0.02 EOD 15:15 primary; IS-only tune run, OOS lockout active"
+universe: liquid50
+timeframe: 15
+session_filter: false
+signal: signals/i22b_fresh_buy.py::entries
+signal_params: {direction: up, thr: 0.02, rv: 1.5}
+warmup: {}
+side: long
+instrument: {type: option, flag: MONTH, side: CALL}
+costs: {route: options_premium}
+slippage_bp: 0
+notional: 100000
+entry: {squareoff: "15:15"}
+exit: {type: eod}
+purpose: tune
+date_from: "2022-01-01"
+date_to: "2025-01-01"
+window: {is: ["2022-01-01", "2025-01-01"], oos: ["2025-01-01", "2026-12-31"]}

@@ -1,0 +1,20 @@
+# I22-c prereg NIFTY WEEK leg — PREREG-I22.md §4b–5, locked 2026-08-24.
+name: i22c_nf_week_thr70_call
+notes: "expiry-day momentum NIFTY WEEK thr=0.007 single-side; IS-only tune run, OOS lockout active"
+universe: [NIFTY]
+timeframe: 15
+session_filter: true
+signal: signals/i22c_expiry_momentum.py::entries
+signal_params: {direction: up, thr: 0.007, rv: 1.5, expiry_csv: results/i22_index_expiries.csv, sym: NIFTY, cycle: WEEK, invert_day_filter: False}
+warmup: {}
+side: long
+instrument: {type: option, flag: WEEK, side: CALL}
+costs: {route: options_premium}
+slippage_bp: 0
+notional: 100000
+entry: {squareoff: "15:15"}
+exit: {type: prem_sl_tp, sl: 0.25, tp: 0.75}
+purpose: tune
+date_from: "2022-01-01"
+date_to: "2025-01-01"
+window: {is: ["2022-01-01", "2025-01-01"], oos: ["2025-01-01", "2026-12-31"]}

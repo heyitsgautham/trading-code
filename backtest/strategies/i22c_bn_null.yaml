@@ -1,0 +1,20 @@
+# I22-c prereg BANKNIFTY null — PREREG-I22.md §4b–5, locked 2026-08-24.
+name: i22c_bn_null
+notes: "random-entry null seed=7 fire_frac=0.15 on BANKNIFTY WEEK expiries; IS-only tune run, OOS lockout active"
+universe: [BANKNIFTY]
+timeframe: 15
+session_filter: true
+signal: signals/i22c_null.py::entries
+signal_params: {expiry_csv: results/i22_index_expiries.csv, sym: BANKNIFTY, cycle: WEEK, seed: 7, fire_frac: 0.15}
+warmup: {}
+side: long
+instrument: {type: option, flag: WEEK, side: CALL}
+costs: {route: options_premium}
+slippage_bp: 0
+notional: 100000
+entry: {squareoff: "15:15"}
+exit: {type: prem_sl_tp, sl: 0.25, tp: 0.75}
+purpose: tune
+date_from: "2022-01-01"
+date_to: "2025-01-01"
+window: {is: ["2022-01-01", "2025-01-01"], oos: ["2025-01-01", "2026-12-31"]}
