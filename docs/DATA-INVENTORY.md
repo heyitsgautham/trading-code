@@ -508,6 +508,38 @@ short perp needs a spot price series alongside the existing `crypto_1m/`
 - Usage: `uv run --with dukascopy-python --with pandas python backtest/scripts/fetch_fx_1m.py --pairs EURUSD,GBPUSD,... --start 2022-01-01 --end 2026-08-20` (or install `dukascopy-python` + `pandas` into whatever interpreter runs the repo's scripts - `uv run --with` is just the no-install way to get an interpreter with both).
 - Resumable and idempotent: raw monthly caches live under `fx_1m/_raw/{PAIR}/{YYYY-MM}.csv.gz`, and a month already on disk is never re-fetched; the per-pair `fx_1m/{PAIR}.csv.gz` is always reassembled from the cache on every run.
 
+## 20. `crypto_daily_majors/{SYM}.csv.gz` - Binance USDⓈ-M perps, DIRECT daily klines **[not in git]**
+
+Built 2026-08-24 for the I23 crypto track (RESEARCH-LOG §34): the daily-bar
+families needed indicator warmup before the IS boundary, which the 2022-01
+start of `crypto_perp_1h/` cannot give.
+
+- 10 symbols: BTCUSDT, ETHUSDT (2019-12-31 start), SOLUSDT (2020-09-14),
+  BNB/XRP/ADA/DOGE/AVAX/DOT/LINK (2020-01→2020-09 starts). All end
+  2026-08-22. Zero missing bars on the canonical grid.
+- Schema `datetime,open,high,low,close,volume,quote_volume`, UTC naive,
+  bar OPEN time — same convention as `crypto_perp_1h/`.
+- **Fetched as native `1d` klines, not resampled from 1h** — identical UTC-day
+  boundaries, one file per symbol, no resample step to reproduce.
+- Source: data.binance.vision public dumps via
+  `backtest/scripts/fetch_binance_perp_1h.py --interval 1d --out-dir
+  backtest/data/crypto_daily_majors`. Raw monthly zip cache under `_raw/`.
+
+## 21. `nas100_1h.csv.gz` - NASDAQ-100 proxy (QQQ CFD) hourly **[not in git]**
+
+Single-file archive built 2026-08-24 for I23-g's cross-market lead-lag test.
+
+- Instrument: Dukascopy `INSTRUMENT_ETF_CFD_US_QQQ_US_USD` (QQQ ETF CFD),
+  bid side, hourly bars via `dukascopy-python`'s freeserv JSON API.
+  13,355 rows, 2018-12-31 → 2026-08-21, schema
+  `datetime,open,high,low,close`, UTC naive.
+- **Traps:** this is an ETF CFD price series, NOT the index — levels track
+  QQQ (≈700–740 in 2026), dividends are NOT adjusted (bid-side CFD carries
+  them implicitly); US-session gaps (≈21:00–13:30 UTC untraded) are expected
+  and must not be forward-filled for return computations; Dukascopy
+  instrument enums live at `dukascopy_python.instruments.*` (v4.0.1), and the
+  module has no top-level `instruments` attribute or `.consts`.
+
 ## Refresh playbook (go-forward)
 
 | What | Cadence | How |

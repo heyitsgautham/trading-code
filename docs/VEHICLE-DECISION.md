@@ -88,6 +88,15 @@ That advantage is worth **0.5% of the trade count** — against a 26 bps/trade c
 
 Cash intraday is the cheapest route in India at **7.06 bps** round trip — marginally cheaper than futures.
 It is unreachable here.
+
+> **⚠ 2026-08-23 - this is no longer an argument, it is a measurement.**
+> RESEARCH-LOG §26 forced all four winning signals (I2/I4/I5/I6) to square off at 15:15 instead of the next-day open, priced on the cash-intraday route, PIT-160, tiered cash slippage.
+> **Every one of them goes negative on GROSS bps**, both splits: I2/I6 −14.0 IS / −11.5 OOS, I4 −8.6 / −13.1, I5 −4.9 / −12.5.
+> Cash delivery loses money the signal first earned; cash intraday never earns enough of it to pay the fill.
+> **Decomposed at zero slippage**, I6's raw edge splits **+7.6 bps IS / +10.4 OOS** for the entry-to-15:15 leg and **+30.8 / +30.0** for the overnight gap.
+> The intraday leg is mildly positive, not negative; it fails because ~21 bps of round-trip cash slippage is charged against a ~10 bps drift.
+> Roughly **80% of the raw edge is the overnight gap**, which is why squaring off at 15:15 deletes the strategy.
+> Script `backtest/equity_route_cmp.py`, data `results/equity_route_cmp.json`.
 Every Ix strategy with an edge is an **overnight** strategy: I2/I4/I5/I6 hold from a 10:00–14:30 entry to the next day's open, and 94–96% of exits are that clock exit (RESEARCH-LOG §15).
 The edge *is* the overnight gap.
 Squaring off at 15:15 to get the intraday STT rate deletes the thing being harvested.

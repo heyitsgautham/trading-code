@@ -171,5 +171,41 @@ docs (historical artifacts; superseded by the Python server).
    gitignored. The repo is private, but credentials stay out regardless.
 4. **The data flywheel is append-only capture** — `signals_history.jsonl` and
    `buildup-scanner/history/` are irreplaceable; don't delete or rewrite them.
-5. Ports: alert-system 9000 (also the OAuth redirect target — fixed),
+5. **Crypto cost model is the flat house 8 bp/leg, not the real Binance
+   schedule.**
+   Every crypto script (`i7_core.py:164`, `i8_funding_bt.py:35`,
+   `i9_basis_bt.py:45`, `i11_tsmom_bt.py:64`, `i12_carry_bt.py:75`,
+   `i23_core/i23_lib.py:100`) charges a flat 8 bp per leg one-way, being
+   5 bp taker plus 3 bp slippage, for 16 bp per round trip.
+   That convention is deliberately instrument-blind so results stay
+   comparable across I7 through I23, which makes it optimistic on spot legs
+   and pessimistic on perp legs.
+   The real Binance VIP0 schedule, verified against the published rates
+   2026-08-24:
+
+   | Venue / role | Base | With BNB |
+   |---|---|---|
+   | USDⓈ-M perp maker | 2.0 bp | **1.8 bp** (10% off futures) |
+   | USDⓈ-M perp taker | 5.0 bp | 4.5 bp (10% off futures) |
+   | Spot maker/taker | 10.0 bp | 7.5 bp (25% off spot) |
+
+   Those rows are commission only and carry no slippage allowance, unlike the
+   house 8 bp which bundles 3 bp of slip, so never compare them to the house
+   number without saying which side of that difference you are on.
+   A cash-and-carry structure is four legs per round trip (spot in, perp in,
+   spot out, perp out) and the spot leg dominates its friction, which is what
+   killed I9 and I12 (RESEARCH-LOG §18, §23) and is the entire premise of the
+   unrun I15 (`docs/PREREG-I15.md`).
+   **Maker rows are an unvalidated upper bound**: this repo has no maker-fill
+   or adverse-selection model anywhere, so every maker figure assumes 100%
+   fill at quote with zero adverse selection.
+   Report maker numbers as a disclosed sensitivity row, never as the primary
+   basis for a registration decision.
+   All of the above is machine-readable in `backtest/crypto_costs.py`, whose
+   `fee_rows(kind)` returns the three mandatory rows (house / maker / taker)
+   for a directional perp, a spot-perp pair, or a perp-perp pair.
+   New crypto scripts should import it; the nine existing scripts keep their
+   own local `8.0` constants deliberately, because repointing them would move
+   numbers already published in `results/registry.db`.
+6. Ports: alert-system 9000 (also the OAuth redirect target — fixed),
    buildup-scanner 8001, option-chain 8000.

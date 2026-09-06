@@ -33,6 +33,10 @@ Conventions used everywhere:
 | 16 | I7 = I2's CHoCH signal ported to Binance USDⓈ-M perps (60m/size-96, dollar-neutral) | **DEAD** - IS edge (t 6.48) survived five categories of adversarial attack (HAC, bootstrap, clustering, jackknife, FDR) and still failed the single OOS read. Construction-independent: even a perfect zero-cost beta-neutral book nets at most +6.2bps at t 0.36 (§16h) | OOS net -25.3 bps (t -1.35), PF 0.908; both null controls beat real |
 | 17 | I8 = cross-sectional funding-rate ranking, dollar-neutral Binance perp book | **DEAD** - full-51 universe is positive in both splits, but the liquid-25/35 universe flips sign IS (negative) vs OOS (weak positive) - hard rule 4's failure mode exactly | full-51 OOS Sharpe 2.145, CAGR +42.02% (t 2.73); liquid-35 IS Sharpe 0.054, CAGR -0.62% |
 | 18 | I9 = cash-and-carry basis, long spot / short Binance perp, funding-flip or 720h exit | **DEAD for capital** - signal real and beats both nulls, but 4-leg taker friction (16bps) exceeds the gross edge (+9.81bps); positive only at maker fees, and even at zero cost the unlevered ceiling is below cash | OOS net -6.19 bps/trade (t -8.41) at taker; +5.81bps (t 7.88) at maker; CAGR ceiling 2.52% at 0bps |
+| 34 | I23 crypto track = daily-bar families on BTC/ETH majors (Donchian / SMA / RSI / weekly-TSMOM, two-sided mirrors, XS rotation, consensus gate, pair reversion, QQQ lead-lag) | **ALL DEAD** - 8 families, ~60 IS cells, 15 OOS reads, zero survivors under the house bar | OOS regime: BTC B&H -11.2%/yr, ETH -17.9%/yr; best cell (SMA-always-in ETH l100) +48.9%/yr but t 1.17 and inside null band |
+| 39 | **I25** = ICT liquidity-sweep fade, 1m-60m bars, all four markets (NSE stock / NSE index / crypto perps / G10 spot FX) | **DEAD, no row, OOS read SPENT** - the signal has large predictive power whose **sign flips with the regime** (\|z\| 7-13 both ways vs null), so no fixed-side rule survives. Also: the ICT displacement-FVG step is **edge-destroying**, not a neutral filter | Locked cell IS +25.88 bps t 5.46 (beat null z 10.68) -> **OOS -47.50 bps t -5.00, worse than random at z -4.46**; failed all 5 prereg criteria |
+| 40 | **I26** = regime-conditional sweep fade (side switched on trailing-return sign), crypto 15m | **DEAD, no row, OOS read SPENT** - the only cell in this line of work to pass ALL six house gates IS *and* beat its random-entry null in every individual year (z 3.2-7.2), and it still failed OOS. Proves passing every IS gate is not predictive of OOS survival | IS +30.26 bps t 5.01 -> **OOS -17.67 bps t -1.99**, inside the null band (z -0.51); failed 6 of 6 criteria |
+| 41 | **I27** = walk-forward config switching, then the cross-sectional (beta-neutral) test | **IDEA CLOSED, no OOS read taken.** The decisive result: measured net of the equal-weight universe move over each trade's own window, the edge is **-0.30 bps at t -0.08 (exactly zero)** where the directional book earns +12.36 at t 3.07. **100% beta, 0% alpha.** Explains the regime sign-flips and both OOS failures | Lesson: **a random-entry null does NOT establish alpha for a directional book** - it controls entry timing, not market exposure. Run the beta-neutral test FIRST |
 
 Surviving candidates → `docs/STRATEGY-REGISTRY.md` (I1–I6). I7, I8, and I9 are also registered there (all DEAD).
 
@@ -2764,10 +2768,820 @@ diversification, and it does not rescue the ratio.
 has never been checked against a real fill, and its 2022 year flips sign between the two cost
 schedules. A combined book built on I6 inherits that risk in full.
 
+
+## 26. The equity-market question closed for the whole winning family (2026-08-23) - cash delivery loses on tax, cash intraday loses on price
+
+**Question.** `docs/VEHICLE-DECISION.md` settled cash-versus-futures for I6 alone, and dismissed cash intraday on the grounds that no intraday edge exists to spend its cheap cost on.
+This section closes both halves for the entire winning family, empirically rather than by argument.
+
+**Method.** The same four already-fixed signals (I2, I4, I5, I6), the same PIT-160 universe (`i6_costs.pit_ranks`), the same liquidity-tiered slippage (`TIERS` for futures, `TIERS_CASH` for cash), the same post-2026-04-01 STT schedule, Rs1L house convention.
+Three routes: stock futures, cash delivery/BTST, and a new cash-intraday route that forces every next-day-open exit to square off at the entry day's 15:15 bar instead.
+No selection took place; these are pure re-pricings of registered signals.
+Scripts: `backtest/vehicle_bt.py` (new `intraday` subcommand) and `backtest/equity_route_cmp.py`.
+Data: `backtest/results/equity_route_cmp.json`.
+
+| signal | route | IS n | IS gross | IS net | IS t | OOS n | OOS gross | OOS net | OOS t |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| I2 / I6 | stock futures | 1886 | 23.2 | **+12.8** | 3.27 | 846 | 25.0 | **+14.6** | 2.76 |
+| I2 / I6 | cash delivery | 1886 | 16.7 | **-10.6** | -2.72 | 846 | 18.5 | **-8.8** | -1.67 |
+| I2 / I6 | cash intraday @15:15 | 1883 | **-14.0** | -21.1 | -6.83 | 841 | **-11.5** | -18.6 | -4.38 |
+| I4 | stock futures | 890 | 27.6 | +17.2 | 3.07 | 442 | 27.5 | +17.1 | 2.07 |
+| I4 | cash delivery | 890 | 21.1 | -6.3 | -1.12 | 442 | 21.1 | -6.3 | -0.76 |
+| I4 | cash intraday @15:15 | 889 | -8.6 | -15.7 | -3.33 | 439 | -13.1 | -20.1 | -3.22 |
+| I5 | stock futures | 549 | 30.5 | +20.1 | 2.85 | 299 | 28.7 | +18.3 | 1.85 |
+| I5 | cash delivery | 549 | 24.0 | -3.4 | -0.48 | 299 | 22.2 | -5.2 | -0.53 |
+| I5 | cash intraday @15:15 | 549 | -4.9 | -12.0 | -1.97 | 296 | -12.5 | -19.6 | -2.66 |
+
+Break-even gross bps per trade at Rs1L: futures **10.35**, cash delivery **27.36**, cash intraday **7.06**.
+
+**Three findings.**
+
+1. **Cash delivery fails on statutory cost, and the failure is signal-independent.**
+Every signal's gross edge stays positive on cash (18.5 to 22.2 bps OOS) and every signal's net goes negative, because the 27.36 bps toll is larger than any of them.
+The gap between routes is a fixed 17.0 bps that no signal can out-earn, which is why widening the universe, changing the confluence filter, or picking a different family does not help.
+
+2. **Cash intraday is not the escape hatch, and it fails worse.**
+Forcing the same trades to square off at 15:15 turns the gross figure **negative** on all four signals in both splits, before a single rupee of cost is charged.
+Cash delivery loses money it first earned; cash intraday never earns it.
+This is the strongest confirmation yet of §14i: the entire P&L of the SMC family is the overnight gap, and the intraday leg from entry to 15:15 is a **drag** of 11 to 14 bps gross.
+
+3. **Where the edge actually sits, decomposed at ZERO slippage.**
+The `gross` column above is net of slippage, because `i6_costs.reprice()` applies slippage to the entry and exit prices themselves.
+Stripping slippage entirely gives the clean split of I6's raw price edge:
+
+| leg | IS bps | IS t | OOS bps | OOS t |
+|---|---:|---:|---:|---:|
+| entry to 15:15 same day | **+7.6** | 2.45 | **+10.4** | 2.45 |
+| 15:15 to next-day open (implied) | **+30.8** | - | **+30.0** | - |
+| full hold, zero slippage | +38.3 | 9.77 | +40.5 | 7.61 |
+
+**The intraday leg is mildly POSITIVE, not a drag.**
+Roughly 80% of the raw edge is the overnight gap and 20% is the intraday leg, and both have the same sign.
+Cash intraday fails not because the price goes the wrong way but because about 21 bps of round-trip cash slippage is charged against a 10 bps drift.
+
+> **Correction, same day:** this bullet originally read that the intraday leg was "a drag of 11-14 bps gross" and called it intraday mean reversion.
+> That was wrong: it mistook the slippage-inclusive gross figure for raw price drift.
+> The raw drift is positive.
+> The error mattered because it was the stated motivation for Family A of `docs/PREREG-I16.md`, which hypothesised intraday REVERSAL.
+> Family A was run anyway, on the locked pre-registration, and independently found intraday CONTINUATION (§27b) - the same sign as the corrected figure here.
+> The two measurements now agree.
+
+**Verdict: the equity-market vehicle question is closed for the whole family.**
+No combination of {I2, I4, I5, I6} x {cash delivery, cash intraday} is worth paper-trading.
+Stock futures remains the house route, and it is the only route on which all four signals clear break-even OOS.
+`I6 = I2 restricted to PIT-160` was confirmed to the last decimal, so PIT-160 is a universe-width choice and not a route effect.
+
+**Housekeeping.** `vehicle_bt.py --check` was asserting the pre-hike I6 literals (IS 15.8/4.04, OOS 17.6/3.32) and now asserts the post-hike ones (IS 12.8/3.27, OOS 14.6/2.75); the delivery-versus-futures gap assertion moved from ~20 bps to ~17 bps for the same reason.
+
+
+## 27. I16 - NSE equity, two families, BOTH REJECTED AT THE IS GATE (2026-08-23), OOS never read
+
+**Pre-registration:** `docs/PREREG-I16.md`, locked before any code ran.
+Two independent families with separate IS gates, chosen to attack the two things §26 and §14i left open.
+**Neither family produced a single eligible cell. The OOS split was not touched.**
+Per the registry's ID convention, `I16` is therefore a CONSUMED label holding no row, alongside I10, I11 and I13.
+
+**Shared infrastructure.** `backtest/i16_panel.py` builds `data/eq_panel.parquet` (223,086 rows, 210 symbols, 2022-01-27 to 2026-07-03, one row per symbol-date) plus a NIFTY companion.
+CA-adjusted via `engine/data.py::load_1m(ca_adjust=True)`, PIT ranks from `i6_costs.pit_ranks()`, delivery percentage joined from `sec_bhavdata`, F&O ban flags from `fo_secban`.
+Four self-checks pass, including CA continuity across a 4:1 split.
+This panel is reusable and is the cheap entry point for any future NSE cross-sectional study.
+
+### 27a. Family B - overnight cross-sectional selection - REJECTED
+
+Long-only, entry at the 15:15 close, exit at next-day open, stock futures, PIT top-N, tiered slippage, Rs1L convention.
+Six selector arms x M in {10,20} x N in {100,160}, plus two controls.
+
+**P0 harness check PASSES.** Control B0 (blanket long, every eligible name, every night, N=160, n=93,373) reads **-9.52 bps/night at t -35.1**, inside the pre-registered [-12, 0] band and consistent with §14i's -5.6 on PIT-100.
+The harness agrees with a published repo result, so the rest of the grid is interpretable.
+
+| arm | selector | best cell | n | net bps | t | 2022 | drop-top-10 |
+|---|---|---|---:|---:|---:|---:|---:|
+| B1 | top M by residual return (momentum) | M=10 N=100 | 6160 | **+6.48** | **4.84** | **-7.97** | **-1.45** |
+| B4 | top M by relative volume | M=10 N=100 | 6160 | +5.02 | 3.52 | -2.18 | +0.18 |
+| B5 | equal-weight composite | M=10 N=100 | 6160 | +4.71 | 3.73 | -7.57 | -1.69 |
+| B2 | bottom M by residual return (reversal) | M=20 N=100 | 12320 | -7.11 | -8.20 | -8.49 | -8.92 |
+| B3 | top M by delivery percentage | M=10 N=100 | 6160 | -10.26 | -11.11 | -15.15 | -11.89 |
+| B6 | momentum restricted to low-vol | M=10 N=160 | 6160 | -7.52 | -8.16 | -13.58 | -9.57 |
+
+**Predictions: P4 PASS, P6 PASS, P5 PASS BUT INVERTED, P7 FAIL.**
+
+- **P4 (selectivity pays)** holds cleanly: B1 at M=10 earns +6.48 bps against **-0.11 at M=20**. Halving the selection count moves the arm from zero to positive, so the ranking does carry information.
+- **P6** holds: the best candidate beats B0 by **16.0 bps**, above the 15 bps bar.
+- **P7 FAILS and is the kill.** B1's +6.48 becomes **-1.45 (t -1.17)** once its ten largest contributors are dropped: ADANIGREEN, ADANIPOWER, ADANIENT, PAYTM, SUZLON, IRFC, ADANIPORTS, BHEL, AMBUJACEM, VBL. That is the 2022-24 Adani-and-PSU run, which is precisely the midcap-bull artifact the house holdout convention exists to catch. B1 also loses 2022 outright (-7.97, t -3.41), failing the every-year condition independently.
+**The near-miss is B4, not B1, and it is the cell worth remembering.**
+B1 has the highest t but fails two conditions.
+**B4 (top 10 by relative volume, N=100) fails exactly one**: net +5.02 at t 3.52, and it **passes drop-top-10 at +0.18**, the only arm in the grid that does.
+Its single failure is 2022 at **-2.18 bps**, a small negative against B1's -7.97.
+So the arm whose edge is genuinely diversified across names is a relative-volume selector, not a momentum selector, and it misses the gate by roughly two basis points in one calendar year.
+That is a narrow, honest miss and it is the strongest candidate this study produced.
+It is NOT to be re-run with a tweaked definition to get 2022 over the line; that is the selection-rule editing that pre-registration exists to prevent (lesson #17).
+If it is pursued, it needs its own pre-registration and its own OOS read.
+
+- **P5 is monotone, which the prediction demanded, but runs BACKWARDS.** Overnight net bps by same-day delivery-percentage quintile, N=160: Q1 (lowest delivery) **-5.22**, Q2 -8.46, Q3 -10.27, Q4 -11.06, Q5 (highest) **-12.41**, with t from -7.2 to -22.6 and n around 18,000 per bucket. The gradient is clean, large and highly significant, and its sign says **high delivery percentage predicts WORSE overnight returns**, not better. Arm B3 ranked on the wrong end of a real effect.
+
+**What the delivery finding actually is, and why it does not become a strategy.**
+This is the first time `DELIV_PER` has been used as a signal anywhere in this repo, and it is not noise: a monotone five-bucket gradient of 7.2 bps at t -22 is as clean a cross-sectional reading as this repo has produced.
+Read economically, high delivery means a larger share of the day's volume was genuine transfer of ownership, and those names give back more overnight.
+But **every quintile is negative**, including the best one, because the blanket overnight book loses 9.5 bps a night.
+Ranking on low delivery moves a losing book from -12.4 to -5.2; it does not make it positive.
+The gradient is a real conditioning variable with no standalone edge, and it is recorded here so a future study can use it as an overlay rather than rediscover it as a selector.
+
+**B7 mirrored short**, run to satisfy hard rule 5 and not eligible for selection: **-55.41 bps at t -41.2**.
+The ninth independent short-side failure in this repo, and by some distance the worst.
+
+**Diagnostics.** B1's selection skews slightly high-volatility (atr_pct 0.0291 versus universe 0.0265) and sits far closer to its 20-day high (dist_hi 0.99 versus universe 2.13). It buys names that have already run.
+
+### 27b. Family A - cash-intraday cross-sectional residual reversal - REJECTED, and the sign is inverted
+
+Formation at 11:15 or 12:15, beta-residualised against NIFTY, long the bottom decile, short the top decile in the LS cells, exit 15:15, cash-intraday costing, `TIERS_CASH` slippage, PIT top-100.
+
+**P3, the pre-registered arithmetic kill-switch, fails on sign rather than on magnitude.**
+The best LS cell's gross spread is **-41.8 bps**. The prediction required at least +40 bps of reversal; what the data shows is 41.8 bps of **continuation**.
+
+Every one of the eight cells is negative on net bps per leg, ranging -25.5 to -34.1, at t from -10.5 to -25.8.
+P1 (reversal monotone in extremity) is **False** at both formation times.
+P2 (later formation reverts less) is **False**.
+No cell satisfies any of the four §7 conditions. Eligible cells: none.
+
+**The zero-cost diagnostic settles what kind of failure this is, and it is the sharpest kind.**
+Stripped of all costs and all slippage, the LS book still reads **-3.84 bps/leg (t -3.03)** at 11:15 and -2.95 (t -2.71) at 12:15.
+The verdict is **opposite effect, not absent effect**: the mechanism claim is wrong in direction, not merely too small to pay for.
+
+**P1 returned False on its own terms while confirming the inverted effect is systematic.**
+The prediction asked whether *reversal* strengthens with extremity; it does not, because there is no reversal.
+But the *continuation* magnitude is cleanly monotone in extremity at both formation times: top 5% of `|e_i|` reads -28.89 bps gross, top 10% -26.19, top 20% -22.89 at 11:15, and -26.41 / -24.40 / -21.86 at 12:15.
+Names that have already moved hard against their beta by midday keep moving that way into the close, and they do so more the harder they have moved.
+This is a systematic intraday continuation effect, measured on 13,159 name-days, and it is the cleanest statement of the mechanism this study produced.
+
+**Do not misread the -41.8 as a tradeable momentum edge in disguise.**
+That figure carries slippage; the raw cross-sectional effect is the zero-cost -3.84 bps/leg, so the underlying momentum spread is only about **7.7 bps**, against roughly 18 bps/leg of measured cash slippage plus 7.06 bps statutory.
+Flipping the book's sign converts a 29 bps/leg loss into a still-hopeless one.
+The effect is real, signed toward continuation, and roughly a quarter the size of its own execution cost.
+
+### 27c. What the two families jointly establish
+
+1. **Intraday cross-sectional relative value is now refuted too, and it was the last untested intraday structure.** The repo's twelve-plus intraday failures were all directional single-name constructions; §12 killed cross-sectional alpha on the two-leg futures cost bar. Family A closes the remaining gap on the cheapest route in India. **Cash equity is finished as a vehicle for this repo, on all three routes, by measurement rather than by argument** (delivery in §26, intraday in §26 and here).
+2. **Momentum beats reversal in the Indian equity cross-section at both horizons tested**, consistently: B1 (+6.48) over B2 (-7.11) overnight, and continuation over reversal intraday. This is a signed, reproducible reading, and it is the opposite of the crypto finding (§18: neither trend nor reversal is harvestable on perps).
+3. **A high t-statistic bought with trade count does not survive concentration testing.** §7's design deliberately applied the registration bar at the selection stage, per lesson #17, and it worked exactly as intended: B1's t of 4.84 would have passed a naive t>=3 gate and was killed by drop-top-10 and by 2022. Had the gate been applied after selection instead of during it, this session would have spent an OOS read on an Adani-and-PSU artifact.
+4. **The trade-count hypothesis behind this study is disproven as stated.** I16 was motivated by the observation that I6 misses the t>=3 bar for lack of power, and that a daily cross-sectional book generating 3,000-6,000 IS trades would buy that power. It does buy it, but the per-trade edge that survives concentration testing is not there. **Power cannot manufacture an edge that concentration testing removes.**
+
+**Files:** `backtest/i16_panel.py`, `backtest/i16_famA_bt.py`, `backtest/i16_famB_bt.py`.
+Results `backtest/results/i16_fam{A,B}_is.json` and `.md`. Pre-registration `docs/PREREG-I16.md`.
+
+
+## 28. I17 - I6 plus a participation overlay - REJECTED AT THE IS GATE (2026-08-23), OOS never read
+
+**Pre-registration:** `docs/PREREG-I17.md`, locked before any code ran.
+Motivation: I6 passes four of five house gates and misses only OOS t >= 3, at 2.75.
+Closing a 0.25 t gap needs roughly +2 bps/trade, not a new strategy.
+§27a had just produced the repo's one clean unused conditioner (delivery percentage, monotone across five quintiles at t -7.2 to -22.6), so the question was whether it survives on top of I6's selection.
+
+**Construction.** I6's registered trade stream, fixed and not re-derived (`results/i6_pit160_trades_stt2026.json.gz`).
+Overlay weights only. Ten cells: veto arms A (drop top-q delivery), tilt arms B (delivery), tilt arms C (delivery + relative volume), and two null controls N (a seeded permutation of arm B's own weight vector).
+Weights floored at 0.1, capped at 2.0, renormalised within each day so daily gross notional is identical to I6's and no arm can win by levering up.
+Script `backtest/i17_overlay_bt.py`, data `results/i17_overlay_is.json`.
+
+**P0 PASSES.** Arm B at k=0 and arm A at q=0 both reproduce I6's registered IS +12.82 bps t 3.27 exactly.
+
+### 28a. The mechanism partly survives, but not in the form §27a found
+
+Delivery quintiles **inside I6's IS trades**:
+
+| quintile | n | net bps | t |
+|---|---:|---:|---:|
+| Q1 (low delivery) | 346 | +9.92 | 0.84 |
+| Q2 | 382 | +10.00 | 1.13 |
+| Q3 | 381 | **+17.53** | 2.11 |
+| Q4 | 334 | +15.03 | 1.83 |
+| Q5 (high delivery) | 325 | **+1.62** | 0.21 |
+
+`corr(D, pit_rank) = 0.064`, so delivery is **not** a covert liquidity-rank proxy (objection 3 cleared).
+
+**P1 passed on its literal criterion and the criterion was too weak.**
+P1 asked only whether Q1 out-earns Q5, and it does, 9.92 against 1.62.
+But the gradient is **hump-shaped, not monotone**: the middle of the distribution pays best and both tails pay worst.
+§27a's blanket-universe reading was cleanly monotone; inside I6's selection it is not.
+The honest statement is that high delivery still marks the worst overnight names, but low delivery is no longer the best - I6's selection has already absorbed whatever the low end was carrying.
+**Any future test of this conditioner must specify monotonicity across all buckets, not an endpoint comparison.**
+
+### 28b. The tilt arms are indistinguishable from randomly permuted weights
+
+| cell | n | weighted net bps | t | drop-top-10 |
+|---|---:|---:|---:|---:|
+| I6 reference | 1886 | 12.82 | 3.27 | - |
+| **N_0.3 (null)** | 1886 | **13.16** | 3.33 | 4.87 |
+| **N_0.6 (null)** | 1886 | **13.60** | 3.35 | 5.27 |
+| B_0.3 | 1886 | 13.11 | 3.27 | 4.25 |
+| B_0.6 | 1886 | 13.42 | 3.22 | 3.99 |
+| C_0.3 | 1886 | 13.29 | 3.36 | 4.68 |
+| C_0.6 | 1886 | 13.75 | 3.44 | 4.89 |
+| A_0.2 (veto) | 1561 | 15.05 | 3.32 | 5.79 |
+| A_0.4 (veto) | 1227 | **17.74** | 3.23 | 6.19 |
+
+**P4 FAILS and it is the decisive result.**
+The best tilt cell C_0.6 beats the null overlay N_0.6 by **0.155 bps**.
+Arm B_0.3 is actually WORSE than N_0.3.
+A random permutation of the same weight vector reproduces the tilt arms' entire apparent improvement over I6.
+**The tilt carries no information.** Its +0.3 to +0.9 bps over I6 is a mechanical property of weight dispersion, not conditioning.
+
+**Every tilt arm's improvement over I6 was inside null noise, and only a null control could have shown that.**
+Without N in the grid, C_0.6 at +13.75 and t 3.44 would have read as a modest genuine improvement and would have been carried to an OOS read.
+
+**P2 was scored PASS and the substantive reading is the reverse.**
+P2 predicted tilting beats vetoing, on the argument that filtering cuts n and costs t.
+On t alone that holds (C_0.6 at 3.44 over A_0.2 at 3.32).
+But on information content it is exactly backwards: the veto arms beat the null by **4.1 bps** while the tilt arms beat it by 0.16.
+**Vetoing carries the signal and pays for it in sample size; tilting keeps the sample size and carries nothing.**
+The prediction was right about the mechanics of n and wrong about where the information was.
+
+**Two caveats that weaken arm C's reading, both recorded rather than smoothed over.**
+
+1. **The relative-volume axis was inactive on 46% of trades.** `V` is only computable without look-ahead when the entry is at or before 12:15; **860 of 1,886 IS trades** entered later and fell back to weight 1.0 on that axis (828 after 12:15, 32 with NaN volume ratios). A further 118 fell back on the delivery axis for missing `deliv_per`. So arm C was effectively arm B on roughly half the sample, and "two-axis" overstates what was tested. Any future two-axis overlay on this signal needs a `V` definition that is computable at an arbitrary intraday entry time, not one pinned to fixed panel checkpoints.
+2. **`docs/PREREG-I17.md` §4 says "eight selectable cells" while its §3 arms table defines six.** The six literal combinations were run and the discrepancy was flagged rather than resolved by inventing two cells. This is an authoring error in the pre-registration, recorded here because a locked document's internal inconsistency is exactly the kind of thing that gets quietly reinterpreted after seeing results.
+
+**One genuinely encouraging number, which still does not clear the gate.**
+The delivery veto substantially repairs I6's weakest year.
+Per-year IS net bps: **A_0.4 reads 2022 +7.87 / 2023 +29.71 / 2024 +14.17** against I6's own 2022 +0.5.
+I6's 2022 fragility, flagged repeatedly in this repo and in `VEHICLE-DECISION.md`, is concentrated in high-delivery names.
+That is the most tradeable-looking fact this study produced, and it is not enough: t still stalls at 3.23 because the veto costs 35% of the sample.
+
+### 28c. Two cells missed on margins set in advance, and were not rescued
+
+| cell | fails | by |
+|---|---|---|
+| A_0.2 | condition 5 only (beat both nulls by >= 1.5 bps) | margin **1.453** against 1.500 - short by **0.047 bps** |
+| A_0.4 | condition 2 only (IS t >= 3.3) | **t 3.23** against 3.30 - short by **0.07** |
+
+Both pass the other four conditions, including all three IS years positive and drop-top-10 positive.
+**Neither threshold was moved.**
+The 3.3 bar was set deliberately above I6's own 3.27 so a cell could not qualify by reproducing I6, and the 1.5 bps null margin was fixed before any control was run.
+Loosening either after seeing these numbers is precisely the post-hoc rule editing that pre-registration exists to prevent (lesson 25).
+**Verdict: REJECTED AT THE IS GATE. The OOS split was not read.** `I17` is a consumed label holding no row.
+
+### 28d. What this establishes
+
+1. **The delivery conditioner is real at the universe level and largely spent inside I6's selection.** I6 already selects symbol-days in a way that captures most of what delivery percentage was marking. The exception is the top quintile, which is genuinely bad (+1.62 bps against a +12.82 book) and which arm A profitably removes.
+2. **A veto on high-delivery names is the one thing here that carries measurable information**: dropping the top 40% by delivery takes I6's IS trades from +12.82 to +17.74 bps, beats the null by 4.1 bps, and improves drop-top-10 from 4.25 to 6.19. It does not clear the gate because n falls from 1,886 to 1,227 and t stalls at 3.23. This reproduces the I4/I5 finding in §14 B on a new axis: **filters raise bps per trade and do not raise t, because they buy edge with sample size.** That is now three independent confirmations and should be treated as a structural property of this signal family, not a coincidence.
+3. **Null controls belong in every overlay and weighting study, not only in signal studies.** This is the second time in the repo a null control has overturned an apparently positive reading (I7 in §16 was the first). A weighting scheme is exactly the kind of change that produces a small improvement for mechanical reasons, and only a permuted-weight control separates that from information.
+4. **I6's t-gap was not closed.** After two pre-registered attempts in one session (I16's two families, I17's overlay), I6 remains at OOS t 2.75 and remains the repo's best candidate. Nothing found here changes its status or its standing decision to stay at paper.
+
+**Files:** `backtest/i17_overlay_bt.py`, `backtest/results/i17_overlay_is.{json,md}`, pre-registration `docs/PREREG-I17.md`.
+
+
+## 29. I18 - I6 with its ADX gate removed - IS GATE PASSED, OOS READ SPENT, FAILS THE REGISTRATION BAR (2026-08-23)
+
+**Pre-registration:** `docs/PREREG-I18.md`, locked before any code ran.
+**The first idea this session to pass an IS gate and reach an OOS read.**
+It fails the registration bar on the same gate I6 fails, and by a similar margin.
+
+**Hypothesis.** Cross-cutting lesson 29, confirmed three times (I4, I5, I17 arm A), says filters on this signal family raise net bps and never raise t, because they buy edge with sample size.
+The reverse had never been run.
+I6 hard-filters its own events at **ADX(14) >= 20 and break-bar volume ratio >= 1.5** - verified directly, minimum ADX in the stream is 20.01 and minimum `vr` is 1.50, so nothing below exists in any saved artifact.
+Those thresholds were selected in §10 on IS for their effect on net bps, and were never evaluated for their effect on t, which is the only gate I6 now fails.
+**This is the one attempt in this session that removes constraints rather than adding them**, so a winner is simpler than I6, not more fitted.
+
+**Where the gates live:** `smc_bt.py:229-230` (`vr`) and `smc_bt.py:231-232` (`adx`), inside `simulate()`'s admission loop, not `build_events()`.
+`build_events()` emits every candidate unconditionally.
+Because `simulate()` carries `busy_until` / `last_entry_day` state in arm-dependent order, a superset-then-filter shortcut is not sound by construction; all 12 cells were run as genuine separate `simulate()` calls sharing one `prep` + `build_events` per symbol.
+Full 210-symbol, 12-cell run: **21 seconds**.
+
+### 29a. P4 - the excluded signals are positive, and there are more of them than I6 keeps
+
+| subset (IS, PIT-160, fully costed) | n | net bps | t |
+|---|---:|---:|---:|
+| everything I6's gates EXCLUDE | **2,660** | **+5.48** | **2.14** |
+| ADX < 20 only (volume passes) | 560 | **+11.59** | 1.88 |
+| vr < 1.5 only (ADX passes) | 1,611 | +4.62 | 1.42 |
+| both fail | 489 | +1.30 | 0.24 |
+
+§9 predicted a negative P4 as the single most likely outcome. It is positive.
+I6 discards **2,660 positive-edge trades to keep 1,886**, and the ADX-only exclusions earn +11.59 bps, nearly I6's own +12.83.
+
+### 29b. The IS grid - I6's own configuration is the global minimum of t in its own grid
+
+t-surface, IS, PIT-160:
+
+| ADX \ vr | off | 1.25 | 1.5 |
+|---|---:|---:|---:|
+| **off** | 3.86 | 3.75 | **3.76** |
+| 10 | 3.82 | 3.73 | 3.75 |
+| 15 | 3.67 | 3.72 | 3.73 |
+| 20 | 3.49 | 3.45 | **3.27 (I6)** |
+
+**All 11 relaxed cells beat I6's IS t of 3.27.** The surface is smooth, monotone down every column as ADX tightens, with no lone spike.
+
+**The two gates do completely different jobs, and only one earns its place.**
+Every cell with `vr` relaxed below 1.5 fails the all-years condition on a negative 2022; ADX relaxation never flips 2022's sign.
+**The volume gate is load-bearing and the ADX gate is nearly vestigial**: at vr >= 1.5, removing ADX entirely versus setting it to 10 changes the book by 3 trades.
+
+Eligible cells: `adxoff_vr1.5` (t 3.76), `adx10_vr1.5` (3.75), `adx15_vr1.5` (3.73).
+**Selected by the pre-registered tie-break (highest IS t): ADX gate OFF, vr >= 1.5.** IS n=2,446, +12.54 bps, t 3.76.
+
+### 29c. The OOS read, spent once
+
+| condition | value | verdict |
+|---|---|---|
+| **OOS t >= 3** | **2.79** | **FAIL** |
+| all five years positive | 2022 +1.16 · 2023 +20.40 · 2024 +14.28 · 2025 +9.30 · 2026 +21.09 | PASS |
+| drop-top-10 positive | +4.39 (t 0.96) | PASS |
+| beats null_flip | +12.96 against **-68.68** | PASS |
+| beats null_random | +12.96 against **-16.71** | PASS |
+| PIT universe, measured slippage | PIT-160, tiered | PASS |
+| **OVERALL** | | **FAIL** |
+
+OOS headline: **n=1,073, +12.96 bps, t 2.79, PF 1.27**, against I6's n=846, +14.6, t 2.75.
+Exit mix: **96.6% time exits carrying 91.4% of net P&L**; TP and SL are 1.7% of trades each and nearly cancel (+45.9% and -37.3%). Unchanged from the family norm (§15).
+
+**Why the pooled t stays under 3, diagnosed:** per-regime OOS reads BULL +24.97 (t 2.41, n=147), BEAR +31.26 (t 1.96, n=134), FLAT **+7.63 (t 1.43, n=792)**.
+All three are positive, but **FLAT is 74% of the OOS sample and carries less than a third of the edge of either directional regime.**
+The trades the relaxed gate admits land disproportionately in the flat regime, which is exactly where this signal pays least. That is the mechanical reason the sample-size gain did not convert into significance, and it is a more useful statement than "t moved 0.04".
+
+**An adverse fact that must not be buried: I18 has LESS slippage headroom than I6.**
+Break-even slippage is **11.45 bp/side IS and 11.66 OOS**, against I6's registered **15.09 IS and 15.91 OOS**.
+Both clear the 4-14 bp schedule charged, but I18 gives up roughly 4 bp/side of margin against the single largest unmeasured risk in this whole family.
+The marginal trades the ADX relaxation admits are thinner-edged, so a book built on them is more fragile to a slippage model that has never been checked against a real fill.
+**On this axis I18 is worse than I6, and it partly offsets the realistic-config return advantage in §29d.**
+
+**Methodology note:** `i7_core.py`'s null-control pattern is crypto-only and had no NSE-futures equivalent in the repo, so `null_flip` was built directly on `smc_bt`'s `prep` / `build_events` / bracket-walk path with the direction inverted and the stop mirrored. `null_random`'s n differs slightly from the real arm (1,084 against 1,073) because drawing entry bars uniformly over each symbol's timeline changes which symbol-year pairs clear PIT-160. Expected, not a defect.
+
+**Relaxing bought exactly what it promised and it was not enough.**
+n rose 846 to 1,073 (+27%), mean fell 14.6 to 12.96 (-11%), and t moved **2.75 to 2.79**.
+The two effects very nearly cancelled.
+
+### 29d. The tradeable comparison, which is the one that matters
+
+| metric, OOS | I6 | I18 |
+|---|---:|---:|
+| net bps / trade | +14.6 | +12.96 |
+| t | 2.75 | **2.79** |
+| n | 846 | **1,073** |
+| Rs50L equal-notional, return / \|maxDD\| | **7.95** | 7.77 |
+| Rs50L realistic, 1 lot/name, k=6: return | +14.8% | **+17.0%** |
+| Rs50L realistic, k=6: maxDD | **-3.6%** | -3.8% |
+| 2022 (the known fragility) | +0.5 | **+1.16** |
+
+**The two conventions disagree, and that is the honest headline.**
+On I6's registered equal-notional convention, I18 raises t and **lowers** return per unit of drawdown, 7.95 to 7.77 - precisely the outcome PREREG §7 item 6 was written to catch, and it means the extra trades are not free.
+On the configuration actually reachable at Rs50L (1 lot per name, k=6 concurrency, `VEHICLE-DECISION.md` §2), I18 returns **+17.0% against I6's +14.8%** for 0.2 points more drawdown, a ratio of 4.47 against 4.11.
+Concurrency is unchanged in the middle of the distribution (median 2, p90 6, same as I6) but the tail is fatter: 57 of 354 OOS days exceed k=6, and 116 of 1,068 signals are skipped by the cap.
+
+**Verdict: I18 gets a `DEAD` row.** It spent an OOS read on the house convention, so it earns an ID and a row, unlike I16 and I17. It fails the registration bar on OOS t.
+
+### 29e. What this establishes
+
+1. **Lesson 29 reverses, and lesson 6 is now narrower than it was written.** Relaxing filters does raise t on this family - every one of 11 relaxed cells beat I6's IS t. But lesson 6 said trend-existence gates (ADX >= 20) help; the correct statement now is that **the volume gate helps and the ADX gate does not**. ADX >= 20 has been carried since §10 and costs 560 trades worth +11.59 bps each while contributing nothing 2022 could not get from the volume gate.
+2. **I6's registered configuration is t-suboptimal within its own parameter grid**, and has been since it was built. That is not a bug in I6; it is a consequence of §10 selecting on net bps per trade at a time when the t-stat was not the binding gate. It became binding only when the Budget 2026 STT hike pushed OOS t to 2.75.
+3. **Sample size and per-trade edge trade off almost exactly here.** +27% n against -11% mean moved t by 0.04. Any future attempt to reach t >= 3 on this signal by adjusting the admission threshold is fighting a flat exchange rate and should not be expected to work.
+4. **The gap is now closed from both directions and remains open.** Adding a filter (I17: +17.74 bps, t 3.23 IS) and removing one (I18: +12.54 bps, t 3.76 IS, 2.79 OOS) both fail the same OOS gate. **The t >= 3 bar is not reachable by admission tuning on this signal.** Reaching it needs a different signal or a longer OOS window, not a different threshold.
+5. **The nulls were beaten by an enormous margin** (+12.96 against -68.68 flipped and -16.71 randomised), so the signal is unambiguously real. I18 fails a significance bar, not a validity test.
+
+**Files:** `backtest/i18_relax_bt.py`, `backtest/i18_relax_run.py`, `backtest/results/i18_relax_is.json`, `backtest/results/i18_oos_read.json`, `backtest/results/i18_events_all210_slip3.json.gz`. Pre-registration `docs/PREREG-I18.md`.
+
+**Per PREREG-I18 §0, this line of attack stops here for the session.** That cap was written into the pre-registration before any result was seen, precisely so a fourth attempt could not be justified after the fact.
+
+
+> **Note on 2.75 vs 2.76 (verified 2026-08-23, both correct).**
+> I6's OOS t appears as **2.75** in `results/i6_stt2026_summary.json` (the registered figure, quoted throughout `STRATEGY-REGISTRY.md`) and as **2.76** in `results/equity_route_cmp.json` and in §30's re-derivation.
+> The two come from different pipelines rounding at different points, not from a disagreement about the data: n=846 and net +14.6 bps are identical in both.
+> Neither figure is a typo and neither was edited to match the other. Any conclusion in these sections is unaffected at the third significant figure.
+
+## 30. Is the t >= 3 gate measuring the strategy or the calendar? (2026-08-23) - a decision for the owner, not a result
+
+Written after §29 closed the last lever on I6's t-stat. Nothing new was backtested; this re-reads figures already computed, and its purpose is to put one methodological choice in front of the owner rather than to argue a strategy past a gate.
+
+**Both surviving candidates are strongly significant on the full sample and fail only on the holdout alone:**
+
+| | IS n | IS t | OOS n | OOS t | **FULL n** | **FULL t** |
+|---|---:|---:|---:|---:|---:|---:|
+| I6 | 1,886 | 3.27 | 846 | 2.76 | 2,732 | **4.23** |
+| I18 | 2,446 | 3.76 | 1,073 | 2.79 | 3,519 | **4.66** |
+
+**The edge did not decay out of sample. It improved.**
+I6's mean per-trade net is **+12.83 bps IS and +14.62 OOS**; I18's is +12.54 IS and +12.96 OOS.
+Per-trade dispersion also fell slightly (I6 sd 170.3 IS to 154.3 OOS).
+The OOS t-statistic is lower than the IS one **purely because the OOS window holds fewer trades**, not because the strategy weakened.
+
+**How much more holdout would clear the gate, at the edge already observed:**
+
+| | OOS n now | OOS n for t = 3 | multiple | implied OOS length |
+|---|---:|---:|---:|---:|
+| I6 | 846 | 1,002 | 1.18x | ~1.8 years |
+| I18 | 1,073 | 1,243 | 1.16x | ~1.7 years |
+
+The OOS window is currently **1.5 years** (2025-01-01 to 2026-07-03, the end of the 1m archive).
+Both candidates need roughly **three to four additional months** of holdout at their measured edge.
+
+**What this means, stated carefully.**
+A `t >= 3` bar applied to the holdout alone is partly a statement about how much holdout happens to exist.
+The same strategy, unchanged, would have passed this gate had the archive run to late 2026.
+That is a property of the calendar, not of the edge.
+
+**The counter-argument, which is strong and is why the bar exists.**
+This repo adopted a strict holdout convention because it was burned precisely here: §3's daily 4-condition swing strategy showed IS PF 1.61 and died at OOS PF 0.86, and §16's I7 survived five categories of adversarial IS attack before failing its single OOS read.
+A bar that can be argued down after the fact is not a bar.
+Loosening it because a favoured candidate lands just under is exactly the failure mode the convention prevents, and **nothing in this section should be read as a recommendation to loosen it.**
+
+**The trap in simply waiting.**
+Re-reading the holdout each time it grows is itself repeated testing, and a strategy re-examined every quarter will eventually clear any fixed bar by chance.
+The principled version is to **fix one future date now, in advance, and read once at that date.**
+
+**Recommended decision, for the owner:**
+- Keep I6 at paper, unchanged. Its status does not move on the strength of this section.
+- **Pre-commit to a single re-read** when the 1m archive extends to **2026-12-31**, giving a 2.0-year OOS window with an expected n near 1,130 for I6. Write the date and the read protocol down before the data arrives.
+- Treat that as the deciding read. If I6 clears t >= 3 there, it clears honestly on a pre-committed test. If it does not, the gate has been failed twice on a growing sample and the candidate should be demoted rather than re-examined a third time.
+- The paper phase runs regardless, and it resolves the participation-rate slippage model, which remains this family's largest unmeasured risk and matters more than the t-statistic.
+
+### 30a. How much information is the t >= 3 gate actually carrying? (bootstrap of the spent read)
+
+Added after §30, and it changes how §30's recommendation should be read.
+This is a **bootstrap of an already-spent OOS read**, 10,000 resamples with replacement, seed 0. It is not a new read and it selects nothing; it quantifies the sampling uncertainty in a number already recorded.
+
+| | OOS t (point) | 95% CI | P(t >= 3.0) | P(t <= 0) |
+|---|---:|---|---:|---:|
+| I6 | 2.76 | **[0.86, 4.66]** | **40.7%** | 0.20% |
+| I18 | 2.79 | **[0.90, 4.71]** | **41.5%** | 0.19% |
+
+**Two things follow, and they point in opposite directions.**
+
+1. **The edge is very well supported.** P(t <= 0) is **0.2%** for both. Whatever else is true, the probability that these strategies have no edge at all is negligible. That is consistent with the null controls being beaten by 80+ bps.
+2. **The t >= 3 gate carries far less information at this sample size than its use implies.** The 95% interval on I6's OOS t runs from **0.86 to 4.66**. Resampling the same trades, the same strategy passes the gate **41% of the time and fails it 59%**. A test whose outcome is close to a coin flip on resampled data is not cleanly separating strategies that clear a bar from strategies that do not.
+
+**This is NOT an argument to lower the bar, and it must not be used as one.**
+A noisy test is not a wrong test. The bar exists because §3 and §16 showed that IS performance predicts nothing, and a wide CI on the holdout is precisely why the holdout must be respected rather than argued with.
+
+**What it does change is the diagnosis.** §29 concluded "the t >= 3 gate is not reachable by admission tuning on this signal". The bootstrap sharpens that: at n=846, **no amount of admission tuning could reliably move a statistic whose own 95% interval is nearly 4 t-units wide.** I18 moved the point estimate by 0.03 against a CI width of 3.8. The three failed attempts (I16, I17, I18) were not defeated by a subtle property of the signal; they were attempting to move a number dominated by sampling noise.
+
+**Consequence for the plan.** It strengthens §30's recommendation rather than weakening it. The binding constraint is **sample size**, and the only thing that fixes sample size is time. Engineering effort spent moving a point estimate inside a 3.8-wide interval is wasted effort, which is the honest retrospective verdict on this session's second half.
+
+**Consequence for future work.** Any strategy in this repo judged on a per-trade t-stat at n under roughly 1,000 should have its bootstrap CI reported alongside the point estimate. Quoting `t = 2.79` without `[0.90, 4.71]` overstates how much has been measured.
+
+**What must not happen:** reading the holdout again before that date, or reading it repeatedly as the archive grows. Both convert a genuine test into a foregone conclusion.
+
+
+## 31. The gate outcome is COSTING-CONVENTION dependent, and the deciding input does not exist (2026-08-23)
+
+The single most consequential finding of this session, and it arrived last, by checking an assumption every earlier section had inherited without question.
+
+**Everything in §26-§30 used the Rs1L house convention.** `docs/VEHICLE-DECISION.md` §1, written 2026-08-20 and therefore BEFORE this session, had already established that this convention **mis-costs the strategy**: at Rs1L the flat Rs20/order brokerage is a large fixed toll, while at a real futures lot (median Rs6.40L on I6's trades) it amortises away. That document states plainly that I6 is "+21.1 bps OOS at t 3.97, not +17.6 at t 3.32."
+That correction was never propagated into the registry's headline figures, and this session ran three pre-registered attempts against the mis-costed number without re-checking it.
+
+### 31a. Re-priced at the size actually traded, post-STT-hike
+
+Identical trades, identical PIT-160 universe, identical tiered slippage, identical current STT. The only change is notional per position: one real futures lot instead of Rs1L.
+
+| | sizing | IS n | IS net | IS t | OOS n | OOS net | **OOS t** |
+|---|---|---:|---:|---:|---:|---:|---:|
+| I6 | Rs1L (house conv.) | 1886 | +12.8 | 3.27 | 846 | +14.6 | 2.76 |
+| **I6** | **1 futures lot (real)** | 1869 | +16.5 | 4.18 | 842 | **+18.1** | **3.41** |
+| I18 | Rs1L (house conv.) | 2446 | +12.5 | 3.76 | 1073 | +13.0 | 2.79 |
+| **I18** | **1 futures lot (real)** | 2426 | +16.4 | 4.89 | 1068 | **+16.5** | **3.55** |
+
+**At the size actually traded, both clear the t >= 3 gate. The full battery, spot proxy, real lot:**
+
+| gate | I6 | I18 |
+|---|---|---|
+| net > 0 | +18.1 PASS | +16.5 PASS |
+| **OOS t >= 3** | **3.41 PASS** | **3.55 PASS** |
+| all five years positive | 2022 +4.6 · 2023 +26.6 · 2024 +16.2 · 2025 +12.9 · 2026 +30.0 **PASS** | 2022 +5.3 · 2023 +23.7 · 2024 +18.3 · 2025 +13.0 · 2026 +24.3 **PASS** |
+| drop-top-10 positive | +9.00 PASS | +7.87 PASS |
+| beats both nulls | n/a (not re-run) | +16.5 vs -68.7 / -16.7 **PASS** |
+
+Note that the Rs1L convention was also suppressing 2022, the year flagged as I6's fragility throughout this repo: at real lot size 2022 reads **+4.6** rather than +0.5.
+
+### 31b. And the correction that goes the other way, which cancels it
+
+`VEHICLE-DECISION.md` §3 documents a second correction of comparable size and opposite sign, and it must be applied in the same breath or the above is cherry-picking.
+
+**Every futures backtest in this repo runs on CASH 1-minute bars.** There is no expired-futures 1m data in India for retail. Stock futures trade rich (median basis +22.8 bps of spot) and that premium decays; on I6 entry days it decays at -7.18 bps/day against a -1.74 baseline. A long futures position eats that decay.
+
+Re-run today at real lot size under the current STT (`vehicle_bt.py basis`):
+
+| | n | net bps | t |
+|---|---:|---:|---:|
+| IS 2022-24, spot proxy | 1886 | +16.3 | 4.16 |
+| IS 2022-24, **+ real basis** | 1361 | **+2.8** | **0.67** |
+| OOS 2025-26, spot proxy | 846 | +18.6 | 3.50 |
+| OOS 2025-26, **+ real basis** | 752 | **+12.8** | **2.36** |
+
+With the basis drag applied, OOS t falls to **2.36** and IS 2022 goes to **-10.0**. Both gates fail.
+
+### 31b-bis. The basis correction's dropout is NOT random, and it invalidates the IS reading
+
+The basis figure can only be computed for trades where the near-month contract is measurable on BOTH the entry and exit date and does not roll in between. Coverage is **72% IS** (1,361 of 1,886) and **89% OOS** (752 of 846). Nobody had asked whether the dropped trades resemble the kept ones. They do not.
+
+Spot-proxy net bps at real lot size, split by whether the basis was measurable:
+
+| split | covered n | covered spot-proxy | dropped n | dropped spot-proxy | gap |
+|---|---:|---:|---:|---:|---:|
+| **IS** | 1,361 | **+7.32** (t 1.79) | 525 | **+39.57** (t 4.28) | **+32.25** |
+| OOS | 752 | +19.98 (t 3.65) | 94 | +7.32 (t 0.39) | -12.66 |
+
+**In-sample, the trades the basis correction silently discards are more than five times better than the ones it keeps.**
+
+**This decomposes the apparent IS collapse into two different things, only one of which is a basis drag.**
+
+| step | IS net bps | what it is |
+|---|---:|---|
+| full sample, spot proxy | +16.3 | the measurement |
+| restricted to basis-covered trades, still spot proxy | **+7.32** | **pure selection effect, -9.0 bps** |
+| covered trades, basis applied | +2.8 | actual basis drag, **-4.5 bps** |
+
+So of the -13.5 bps that §31b's IS row attributes to the basis, roughly **two thirds is a selection artifact of the coverage filter and only about one third is basis**. The headline "IS falls to +2.8 at t 0.67, 2022 goes to -10.0" is therefore **not** a fair statement of what the basis does to I6. It is mostly a statement about which trades happen to be measurable in the early sample, where `bhav_full` coverage is thinnest and rolls are most often unresolvable.
+
+**The OOS reading is far more trustworthy** at 89% coverage and a smaller, opposite-signed gap. Measured apples-to-apples on the same 752 covered trades: spot proxy **+19.98 (t 3.65)** against basis-corrected **+12.8 (t 2.36)**, a genuine drag of about **7.2 bps** that does take t below 3 on that subsample.
+
+**Net effect on §31c's band.** The lower endpoint (2.36) survives as a real OOS reading, so the band stands. But the claim that the basis destroys I6's in-sample edge does not survive: that number is dominated by a coverage artifact. **Anyone re-reading §31b must not quote the IS basis row as evidence of anything about the basis.**
+
+### 31b-ter. I18 with the basis applied - the gap I left open, now closed
+
+§31b measured the basis correction on I6 only. I18 carries 27% more trades, so it was an open question whether the extra sample rescues it. It does not, and the reason is structural.
+
+**OOS, real futures lot, basis-corrected, restricted to basis-covered trades so the comparison is apples-to-apples:**
+
+| | covered n | spot proxy | + real basis | drag | verdict |
+|---|---:|---:|---:|---:|---|
+| I6 | 748 (89%) | +19.41, t **3.55** | **+12.29, t 2.26** | -7.12 | FAIL |
+| I18 | 955 (89%) | +18.28, t **3.80** | **+11.35, t 2.37** | -6.92 | FAIL |
+
+Per-year basis-corrected: I6 2025 +5.8 / 2026 +26.3; I18 2025 +7.4 / 2026 +19.6. Both positive, both years, both strategies.
+
+**The drag is essentially identical on the two strategies (-7.12 against -6.92 bps), and that is the structural point.** The basis drag is a **per-trade cost**, so adding trades cannot dilute it - it scales the mean down by a near-constant amount regardless of n. I18's larger sample raises the spot-proxy t from 3.55 to 3.80, and after the basis both land within 0.11 of each other at 2.26 and 2.37.
+
+**This closes the question that this session's five attempts were all circling.** Every route to t >= 3 on this signal family runs through the basis, and the basis is:
+
+- **the same size for every variant tested** (about 7 bps OOS),
+- **not reducible by admission tuning** (I18 removed a gate: drag unchanged),
+- **not reducible by filtering on the basis itself** (I20: the filter works but is contaminated by alpha selection, §33),
+- **and not measurable to better than an upper bound** with data available to Indian retail.
+
+**Both strategies clear every house gate on the spot proxy at real lot size and neither clears t >= 3 once the measured basis is subtracted.** That is the complete and final state of this question as of 2026-08-23.
+
+### 31c. The honest position
+
+**The t >= 3 gate is not a property of the strategy alone. On this signal it is decided by which of two documented, real, opposite-signed corrections you apply:**
+
+| costing | I6 OOS t | verdict |
+|---|---:|---|
+| Rs1L house convention (registry standard, known to mis-cost) | 2.76 | fails |
+| **Real futures lot** (brokerage amortises correctly) | **3.41** | **passes every gate** |
+| Real lot **+ real basis** (basis is an UPPER bound on the drag) | **2.36** | fails |
+
+The honest band for I6's OOS t is **2.36 to 3.41**, and the gate sits inside it.
+
+**Neither endpoint is the answer, and the deciding measurement cannot be made with data that exists.** The basis figure is measured close-to-close, a window strictly longer than the trade (mid-afternoon entry to next-day open), so it is an upper bound on the true drag by construction. Settling it requires intraday futures data, which `DATA-INVENTORY` §3 records as unavailable from any Indian retail source.
+
+**Correction to the paragraph originally written here.** This section first called the real-lot reading "post-hoc convention shopping" and deferred to the Rs1L figure. That was over-conservative and is wrong on the record: **`VEHICLE-DECISION.md` §5 decision 4, dated 2026-08-20, already states "The house Rs1L costing convention should be retired for anything sized in futures. It charges a cost the strategy would not pay."** Using real lot size is therefore the STANDING DOCUMENTED RECOMMENDATION of this repo, made before this session and independent of any result here. It is not shopping.
+
+**What that changes, and what it does not.** It removes the objection to the real-lot column, so I6's honest OOS on the recommended convention is **+18.1 bps at t 3.41** on the spot proxy. It does NOT remove the basis drag, which is real and measured at about 7.2 bps OOS on an apples-to-apples subsample (§31b-bis). Applying both gives **t 2.36**.
+
+**`VEHICLE-DECISION.md`'s own published band mixes conventions and should be read with care.** Its 2026-08-23 re-verification quotes I6's honest OOS as "t 2.36-2.75", where 2.36 is real-lot-plus-basis and 2.75 is Rs1L-without-basis. That upper endpoint uses the very convention decision 4 retires. **The internally consistent band, real lot throughout, is t 2.36 (with basis) to t 3.41 (spot proxy)** - the figure quoted in §31c.
+
+**What it does establish, and it is the actionable part:**
+
+1. **The three failed attempts of this session (I16, I17, I18) were optimising against a costing convention already documented as wrong.** Combined with §30a's finding that the target statistic was noise-dominated anyway, the correct retrospective is that the entire second half of this session attacked a mis-specified target. That is a process failure, not a data failure, and the fix is procedural: **re-derive the costing convention before optimising against a gate, not after.**
+2. **`VEHICLE-DECISION.md` §3's standing recommendation is now confirmed under the new STT schedule.** It said I6's status should be "capital candidate pending a measured fill AND a basis-corrected re-read". That is exactly right, and the basis question - not the t-statistic - is the binding open item.
+3. **The paper phase resolves both open items at once.** A real fill measures the slippage model AND the basis simultaneously, because a live futures fill is a futures price, not a proxied cash price. **This is now the single highest-value action available, and no further backtesting can substitute for it.**
+
+**Files:** re-priced inline from `results/i6_events_all210_slip3.json.gz` and `results/i18_events_all210_slip3.json.gz` using `results/fut_lot_sizes.json`; basis via `backtest/vehicle_bt.py basis`.
 ---
 
-## Cross-cutting lessons (apply to every future idea)
+## 32. I19 - delivery-cost horizon amortisation of the I6 signal - REFUTED AT THE IS GATE (2026-08-23), OOS never read
 
+The last untested structural adaptation of the winning family to the EQUITY market. §26 left o1-on-delivery net-negative (-10.6 bps): the ~27 bps delivery round trip is a FIXED toll regardless of hold length, so the only rescue never tried was lengthening the hold to amortise that toll over more gross edge. This is distinct from §14h, which swept holding horizons under FUTURES costing, where costs already amortise; here the question is whether N-day holds can outrun the delivery tax itself.
+
+**Method.** Reused the committed event streams behind §14h (`results/i6_horizon_all210_slip3.json.gz`; its o1 arm is set-identical to the registered baseline), repriced via `i6_costs.reprice()` at PIT-160 with `TIERS_CASH` slippage; statutory costs via `engine.costs.delivery_btst_rt` at Rs1L notional. Exits are day-N-open, N in {1, 2, 3, 5}, o1 being the registered next-open control. **Control check PASSED:** o1 reads n 1884, -10.57 bps, t -2.70 against §26's n 1886, -10.6, -2.72; the delta is Dec-24 straddles excluded from the stream. **No OOS data was touched:** 2025 onward is never computed, hard-stopped in code.
+
+| exit | n | net bps | t | PF | gross | medH (d) | 2022 | 2023 | 2024 | drop-top-10 | TP%/SL%/time% |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| o1 ctrl | 1884 | -10.57 | -2.70 | 0.83 | 16.8 | 1 | -23.0 | -0.1 | -10.7 | -18.98 | 1.6/2.2/96.2 |
+| o2 | 1880 | -13.84 | -2.42 | 0.86 | 13.5 | 2 | -34.7 | +9.2 | -19.6 | -23.33 | 8.3/10.4/81.3 |
+| o3 | 1876 | -8.21 | -1.18 | 0.93 | 19.2 | 3 | -31.8 | +16.5 | -13.4 | -22.50 | 13.4/18.0/68.6 |
+| o5 | 1857 | +0.67 | +0.08 | 1.00 | 28.1 | 4 | -37.4 | +37.0 | -4.1 | -15.86 | 22.5/29.3/48.2 |
+
+Gross includes TIERS_CASH slippage; net additionally carries the statutory delivery RT.
+
+**Reading: the amortisation mechanism is real but exactly consumed.** Gross rises sublinearly 16.8 to 28.1 bps as median hold stretches 1 to 4 days - echoing §14h's futures-costing 33 to 63 - while the delivery toll is hold-length-invariant at ~27.4 bps. So o5 nets to zero (t 0.08) while carrying the worst drop-top-10 of the family's record (-15.86). And as N grows the bracket stops being decorative: TP exits climb 1.6% to 22.5% and SL exits 2.2% to 29.3%, pulling P&L toward exactly the TP/SL mix that §15 shows cancels.
+
+**Verdict.** The pre-declared selection rule - every IS year positive, then highest t - selects NO cell, so the single OOS read is never spent. Label I19 is consumed with no registry row. As with I16's B4 cell (§27a), this must NOT be re-parameterised - longer N, looser brackets, universe trims - to chase 2023's +37.0; such a variant is a NEW strategy needing full IS-only selection plus one OOS read. With §26 and §27c this closes equity-market adaptation for the winning family on every structural route: o1 on delivery (§26), cash intraday (§26/§27b), and now extended-hold delivery (here).
+
+**Files:** `backtest/i19_stage1_is.py`, `backtest/results/i19_stage1_is.json`.
+
+
+## 33. I20 - basis-at-entry filter on I6 - REJECTED AT THE IS GATE (2026-08-23), OOS never read
+
+**Pre-registration:** `docs/PREREG-I20.md`, locked before any code ran.
+This is the experiment `VEHICLE-DECISION.md` §6 had listed as pending since 2026-08-20: *"skip signals where the basis is in its top quartile ... a free, data-available experiment ... Not yet run."*
+It targets the basis drag, which §31 identified as the binding open item, rather than the t-statistic, which §30a showed is noise-dominated.
+
+**ID note.** Locked as I19 and renumbered to **I20** before any result was recorded, because a **concurrent session in this same repository** consumed I19 for an unrelated experiment (§32) while this document was being written. Details in `PREREG-I20.md`'s header.
+
+**Costing:** one real futures lot throughout, per `VEHICLE-DECISION.md` §5 decision 4. **P0 PASSES**: unfiltered baseline reproduces §31a exactly at n=1,869, +16.49 bps, t 4.183.
+
+### 33a. P1 - the mechanism is REAL and cleanly monotone
+
+Mean basis decay over the hold, by entry-basis cross-sectional percentile, IS, n=1,347 covered:
+
+| entry-basis quartile | n | mean decay over hold |
+|---|---:|---:|
+| Q1 (cheapest futures) | 341 | **+8.66 bps** |
+| Q2 | 314 | +0.11 |
+| Q3 | 328 | -8.94 |
+| Q4 (richest futures) | 364 | **-17.06 bps** |
+
+Monotone across all four buckets, spanning **25.7 bps**.
+`VEHICLE-DECISION.md` §3's mechanism claim is confirmed directly and at trade level: **when I6 fires on a name whose futures are already rich, the position eats the reversion; when it fires on a cheap one, the basis pays it.**
+PREREG §7 predicted a flat gradient as the most likely outcome. It was wrong, decisively.
+
+### 33b. And the filter still fails, on the condition designed to catch exactly this
+
+| cell | n | skipped | spot-proxy net (t) | basis-corrected net (t) | 2022 | 2023 | 2024 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| baseline | 1869 | 0 | +16.5 (4.18) | +2.5 (0.61) | -10.1 | +12.2 | +3.0 |
+| q0.75 | 1485 | 384 | +19.9 (4.52) | +8.5 (1.88) | -2.4 | +19.3 | +6.7 |
+| q0.75 null | 1485 | 384 | +21.2 (4.68) | +7.0 (1.44) | -6.9 | +14.8 | +10.9 |
+| q0.60 | 1260 | 609 | +22.5 (4.59) | **+13.9 (2.77)** | +8.2 | +17.7 | +15.0 |
+| q0.60 null | 1260 | 609 | +18.6 (3.64) | +1.4 (0.25) | -13.4 | +15.3 | -0.3 |
+| **q0.50** | 1138 | 731 | +24.9 (4.73) | **+17.0 (3.10)** | +10.5 | +21.3 | +17.9 |
+| q0.50 null | 1138 | 731 | +19.9 (3.65) | +1.7 (0.29) | -12.3 | +15.6 | -1.0 |
+
+**P3 PASSES** for all three arms (basis-corrected gain over baseline: +5.95, +11.44, +14.53).
+**P4 PASSES** at q0.60 and q0.50, by +12.54 and +15.32 over their size-matched, month-stratified nulls. The nulls are crushed, so this is not a mechanical consequence of removing trades.
+
+**P2 FAILS for all three arms, and P2 is the whole point of the design.**
+The filter was required NOT to improve the spot-proxy number by more than 2 bps, because the spot proxy contains no basis and therefore cannot legitimately benefit from a basis filter. Observed spot-proxy improvement: **+3.4, +6.0, +8.4 bps.**
+
+**Read plainly: the basis filter is substantially an alpha filter wearing a cost-shaped disguise.**
+Entry basis is correlated with something that predicts the trade's spot return, so screening on it screens on setup quality. That is the move refuted three times already (lesson 29), and P2 existed precisely to catch it dressed up as cost avoidance.
+
+Even setting P2 aside, the best cell's basis-corrected IS t is **3.10** against the pre-registered 3.8 bar. No cell is eligible on two independent grounds.
+
+**Verdict: REJECTED AT THE IS GATE. The OOS split was not read.** `I20` is a consumed label holding no row.
+
+### 33c. What survives, and it is not nothing
+
+1. **The strongest single mechanism result of the session.** A 25.7 bps monotone gradient in basis decay across entry-basis quartiles is a clean, large, trade-level confirmation that I6 systematically enters when futures are rich. That is a real defect in the signal, now quantified, and it is the best available explanation for why the basis correction bites this family so hard.
+2. **The basis is not usable as a filter, but it may be usable as an EXECUTION rule.** The distinction matters: a filter drops the trade and forfeits its alpha, which is why P2 fired. Delaying or repricing an entry when the contract is rich does not drop the trade. That is a paper-phase question about fills, not a backtest question, and it cannot be resolved here.
+3. **P2 earned its place in the design.** Without it, q0.50 at basis-corrected +17.0 bps and t 3.10, crushing both nulls, would have looked like a genuine cost-avoidance win worth an OOS read. **The condition that killed it was written before the numbers existed**, which is the entire argument for pre-registration.
+4. **Four families, four rejections, and every one failed a DIFFERENT pre-registered condition** (I16 on sign and concentration, I17 on the null, I18 on OOS t, I20 on the alpha-contamination guard). The gates are not a single blunt instrument being repeatedly tripped; each caught a distinct real defect.
+
+**Files:** `backtest/i20_basisfilter_bt.py`, `results/i20_basisfilter_is.{json,md}`, `results/i20_basis_cache.json.gz`.
+
+---
+
+## 34. I23 - crypto track: daily-bar families on BTC/ETH majors (2026-08-24) - ALL DEAD
+
+**Pre-registration:** `docs/PREREG-I23.md`, locked before any strategy code ran, plus Appendices A-D each locked before their letter's code. **ID note:** the registry's integer gap I21-I23 was owner-reserved (`PREREG-I24.md` header); on 2026-08-24 the owner directed, in session, that the crypto track be labelled **I23** with letter suffixes forever (I23-a, ...). Recorded in PREREG-I23's header.
+
+**Scope & costing.** Vehicles: BTCUSDT + ETHUSDT Binance USDⓈ-M perps, daily bars, direct `1d` klines fetched from data.binance.vision 2019-12-31 → 2026-08-22 (`backtest/data/crypto_daily_majors/`; 8 more mega-caps added for I23-c). IS = 2022-01-01..2024-12-31 selection only; OOS = 2025-01-01..2026-08-22 read ONCE per locked cell. Costs: flat 16 bp RT (8 bp/leg) + real funding per settlement from `crypto_funding_wide/` (cap 2026-07-31 flagged; past-cap settlements counted 0). Signals on closed daily bars, fills at next UTC-daily open, no leverage. Nulls: seeded random-entry long/cash books matched to each cell's fill count, 200 draws. Exit mixes reported throughout; v1/a families are 100% signal-exit (no TP/SL/time legs).
+
+### 34a. v1 long-only trend families - all DEAD at OOS
+
+Four pre-declared families (grids fixed before running): Donchian N∈{10,20,55}×M∈{5,10,20}; SMA-regime L∈{100,150,200,300}; RSI(W∈{7,14}, θ∈{40,50,60}); weekly TSMOM Lw∈{1,2,4}. Selection per §6 (PRIMARY canonical cell first if CAGR>0 ∧ MAR>B&H-MAR ∧ n≥8, else best-by-CAGR/MAR). All eight locked cells failed their single OOS read:
+
+| family | BTC locked cell | BTC OOS | ETH locked cell | ETH OOS |
+|---|---|---|---|---|
+| F1 Donchian | (20,20) best-by-MAR | **−4.7%/yr**, t −0.06 | (10,5) best-by-MAR | **−3.9%/yr**, t 0.11 |
+| F2 SMA-regime | l=100 best-by-MAR | +2.6%/yr, **t 0.29**, inside null q95 (+12.4%) | l=200 primary | +1.2%/yr, **t 0.28**, inside null q95 (+37.2%) |
+| F3 RSI regime | (14,50) primary | +3.4%/yr, **t 0.33**, inside null band | (7,60) best-by-MAR | +5.4%/yr, **t 0.41**, inside null band |
+| F4 weekly TSMOM | lw=4 best-by-MAR | **−5.9%/yr** | lw=1 primary | **−17.9%/yr** |
+
+OOS context: BTC buy-and-hold **−11.2%/yr** (maxDD −53%), ETH **−17.9%/yr** (maxDD −68%) — the holdout is a bear/chop window. F2/F3 sit mostly in cash and print small positive returns that are statistically indistinguishable from random-timing nulls; that is cash drag arithmetic, not alpha.
+
+### 34b. I23-a two-sided mirrors - 6/6 DEAD at OOS
+
+Hard-rule-5 arms: exact mirrors of the four families (Donchian symmetric channel, SMA always-in long/short, RSI two-sided with hold-state, signed weekly momentum), universe adds SOLUSDT. Shorts bled in nearly every IS cell; SOL catastrophic everywhere (Donchian(20,10): **−88.8%/yr** IS). Six locked cells read once, six DEAD. Best honest near-miss: **SMA-always-in ETH l=100 — OOS +48.9%/yr net, MAR 1.15 vs B&H −0.26, fee-robust at 24 bp — but t 1.17 (<1.5) and inside the ±1 random-null band (q95 +106.9%)**. Two-sided random entries have enormous variance; beating them needs an edge this window cannot certify.
+
+### 34c. I23-b funding-z contrarian, I23-c XS rotation, I23-d consensus gate, I23-e pair reversion, I23-g lead-lag
+
+- **I23-b (funding-z contrarian on majors): DEAD AT THE IS GATE, no read spent.** Trailing-mean funding z-score almost never crosses ±1.5 post-2022 — the signal is structurally empty on BTC/ETH (funding vol collapsed); the few triggered cells lose.
+- **I23-c (weekly XS rotation, top-K of the 10 mega-caps that were top-10 mcap before 2022 — membership lookahead-free):** locked F=4/K=1 (IS +37.4%, MAR 0.57) → OOS **−35.9%/yr** (2026 alone −46.5%). DEAD.
+- **I23-d (dual-major consensus gate: long only when BOTH BTC and ETH are above their SMA(L)):** PRIMARY L=100 weakly qualified and blocked the stronger L=150/L=200 cells by the pre-written rule; its owed read: OOS +20.9%/yr net, beats B&H MAR, survives 24 bp — but **t 0.79 < 1.5** and inside null band (q95 +38.1%). DEAD on (c)+(e). Re-opening selection to rescue L=150/L=200 after seeing these numbers was considered and REFUSED as post-hoc fishing.
+- **I23-e (BTC/ETH log-spread pair reversion, z-entry/z-half-exit or MAXH cap, 32 bp/pair RT):** primary (W=60,Z=2.0,MAXH=40) → OOS **−17.3%/yr, t −1.68**. DEAD outright.
+- **I23-g (cross-market lead-lag QQQ→BTC daily):** screening regression QQQ_t → BTC_(t+1) over full history: **beta t 0.76, corr 0.02** — the mechanism is absent at daily granularity. Locked G2 (3-day momentum arm, IS +14.4%) read once: OOS **−25.1%/yr, t −1.39**. DEAD.
+
+### 34d. THE KILL, and why it generalises
+
+Fifteen OOS-equivalent reads spent across 8 mechanism families; zero survivors. The binding constraint is not any single design: it is that the 2025–26 holdout pays a bear/chop regime in which random-timing nulls carry ±40–100%/yr 90% bands, so §7's joint bar (net>0, beats B&H MAR, nominal t≥1.5, fee-robust at 24 bp, outside the null band) is unreachable for anything but an enormous edge — and every edge family this repo can construct on crypto majors measured small or negative. Combined with prior closures (§13 intrabar brackets, §16 SMC, §17–§19 cross-sectional books, §21 TSMOM, §22 low-vol, §23 carry-for-capital at taker, §24 liquidation reversal, §25 combined book), **every mechanism family reachable with this repo's crypto data has now been tested to a DEAD verdict under the house bar.**
+
+**Do not re-test:** any of the grids above re-parameterised; short-side mirrors of trend on majors (bled IS *and* died OOS); funding-z contrarian signals below |z|<1.5; XS rotation among fixed mega-caps at weekly horizons; BTC/ETH spread reversion at daily bars; QQQ→BTC daily lead-lag. Remaining live paths are NOT research on existing data: maker-fill execution for the validated-but-subscale carry mechanism (§23g), I15 quarterly term structure (other session's locked prereg), options vol premium (needs an options archive this repo does not hold).
+
+### 34e. Protocol deviations (disclosed, both corrected on the record)
+
+1. v1's IS sweep accidentally computed statistics over rows back to 2019-12-31 instead of strictly 2022-01-01+ (spec violation; caught after the reads were spent). The spent cells are dead regardless of window, so reads were not re-spent; letters a-g compute strictly.
+2. The `-c/-e/-d` runner lock code added an unregistered IS-side MAR-vs-B&H kill, wrongly spending zero reads for d/e primaries. Corrected by executing the owed reads per the locked text (results above). Lesson: the pass-bar belongs entirely to the pre-registered document, never to incidental code structure.
+
+### 34f. What is real / reusable regardless of verdicts
+
+1. **Standalone daily-bar crypto harness** — `backtest/i23_core/`: `i23_lib.py` (long/cash sim + metrics + nulls), `i23_lib2.py` (three-state two-sided engine, funding-z signal, pair machinery), runners and one-shot OOS readers per letter; results CSV/JSON under `backtest/results/i23/`. Reusable for ANY future daily crypto signal under house conventions.
+2. **Fresh archives** — `backtest/data/crypto_daily_majors/` (10 symbols, 2019-12→2026-08-22 daily, DATA-INVENTORY §20) and `nas100_1h.csv.gz` (QQQ NASDAQ-100 proxy hourly, 2018-12→2026-08-21, DATA-INVENTORY §21).
+3. **A clean negative-space map:** the untried mechanisms now all require new engineering, not new ideas — which is itself the answer to "keep looking" until new data arrives.
+
+**Files:** `docs/PREREG-I23.md` (+ Appendices A-D), `backtest/i23_core/{i23_lib,i23_lib2,i23_run,i23_oos,i23_run_ab,i23_oos_ab,i23_run_cd,i23_run_e,i23_oos_de,i23_run_g,i23_oos_g,i23_oos_c}.py`, `backtest/results/i23/{is_sweep,is_sweep_a,is_sweep_c,is_sweep_d,is_sweep_e,is_sweep_g}.csv`, `backtest/results/i23/{locked,locked_a,locked_cd,locked_e,locked_g,oos_read,oos_read_a,oos_read_c,oos_read_de,oos_read_g}.json`.
+
+---
+
+## 35. I21 futures track — momentum dead, expiry-week drift alive-but-underpowered, three more families refuted (2026-08-24)
+
+Owner-mandated single-ID session: every iteration carries the I21 label as
+sub-variants (I21-a…e), no new integers. Two OOS reads spent (a: fail;
+b: gate-fail-but-positive → registered WATCHLIST), three families refuted at
+the IS gate with reads unspent. Prereg: `docs/PREREG-I21.md` (+ Addendum A).
+
+### 35a. Harness
+
+`backtest/i21_bt.py`: 648-cell IS sweep over three overnight futures-signal
+families on cash bars + `futures_rt` statutory + PIT-tiered slip (house TIERS),
+PIT-160 by entry year, `fut_oi.csv` first-listing gate, next-session-open
+entries asserted strictly after signal date, drop-top-10 + matched-random-null +
+direction-flip null per config, month-clustered and NW(overlap) t. Cache:
+`data/cache_i21_dailies.parquet`. Results: `results/i21_is_sweep.json`,
+`i21_trades_all.json.gz`. Short-side mirror of ALL families run separately
+(`i21_short_mirror.py` → `results/i21_short_mirror_is.json.gz`) — rule-5.
+
+### 35b. I21-a — cross-sectional XS momentum: DEAD (OOS read spent)
+
+IS sweep winner `C_L21_t10_H21_month|h21`: monthly first-day entry, top-10 of
+21d-skip-1w formation return, hold 21 sessions. IS n=318 **+344.4 bps/trade,
+plain t 7.04, NW-overlap t on date means 6.56**, PF 2.81, all IS years
++332/+344/+355, drop-top-10 +228, random-null gap +196. Short mirror −388 t−7.9
+(tenth consecutive short-side failure). Bracket exits (sl2/tp3 cap 10d) are
+net-NEGATIVE in every one of ~40 C-cells (median hold 1 session, ~58% stopped) —
+the P&L is the hold; TL/SL conversion kills it (§8b/§15 pattern again).
+Pre-registered (`PREREG-I21.md §3-5`), then ONE OOS read:
+**n=164, net −16.7 bps, t −0.2, PF 0.96; gross-before-cost collapsed +372.6 →
++11.7** — the momentum premium itself vanished in 2025–26 (2025 −63.2, 2026-partial
++75.6), drop-top-10 −175.8 (Adani-power/PSU concentration). No re-parameterisation.
+Files: `results/i21_locked.json`, sweep keys `C_*`.
+
+### 35c. I21-b — expiry-week drift on the next-month STF series: WATCHLIST (registered)
+
+Recon (`fo_secban` + expiry calendar from bhav_full STF `XpryDt`; Thursday-era
+through Aug-2025, Tuesday-era from Sep-2025) showed ban-list bounce accrues only
+while banned (**untradeable**: post-exit +35 t1.2 = noise) but expiry-week drift
+strong. Academic anchor IGIDR MFC-11 (pre-expiry abnormal return/volume, NSE SSF).
+
+Locked cell (Addendum A, pre-OOS): **enter close(E−1), exit close(E+1)**, all
+eligible PIT-160 names, priced on REAL contract-level EOD closes
+(`bhav_full` STF ClsPric, CA-guarded, vol>0) on the **next-month series** — no
+roll needed because near-vs-next gross parity is near-perfect (+170.4 vs +166.8).
+
+- IS n=4,538 / 35 months: **+140.9 net, month-clustered t 5.37-family,
+  boot95 [+86.9,+193.9], drop-top-10 +126.5**, years +137/+129/+156.
+- Nulls: matched random mid-month windows **−30bps** (expiry-anchoring gap ≈
+  +170); direction-flip strongly negative. Plateau across entries {close(E−1),
+  close(E)} × H∈{1,2,3} × slices {t25,t50,t100,all}: +89…+150 everywhere;
+  expiry-day-open→same-day-close alone is NEGATIVE (drift is around, not on, E).
+- ONE OOS read: **n=2,762, net +48.0 bps, month-clustered t 1.51 (<3 bar),
+  boot95 [−13.8,+105.7]**, both years positive (+40.8/+61.9), drop-top-10 +35.3.
+  Edge halved vs IS; 18 OOS months cannot certify mc-t≥3 at this effect size.
+- Verdict: fails the pre-committed significance bar → NOT promoted; registered
+  as WATCHLIST/paper-log row with a pre-committed SINGLE re-read when the archive
+  reaches 2026-12-31 (RL §30 protocol; never quarterly). Exit mix 100% clock —
+  owner-style conflict declared up front; bracket conversion refuted at IS.
+Files: `i21b_expiry_bt.py`, `i21b_contract_bt.py`, `i21b_refine.py`,
+`results/i21b_{is_sweep,next_trades.parquet,contract_is}.json*`,
+`data/cache_i21b_near_fut.parquet`, `data/cache_i21b_expiry_calendar.parquet`.
+
+### 35d. Refuted at the IS gate (OOS unspent)
+
+1. **I21-d basis/pricing-error XS sorts** (`i21d_basis_bt.py`) — SAGE JEMF-2017
+   replication on NSE SSF: mechanism real and correctly signed vs shuffled-basis
+   null (realized L5−L1 spread at null's 5th percentile) but gross 12–26 bp/
+   basket-WEEK vs 26.7 bp/name-week cost floor; best net arm −2.1, mc-t −0.66;
+   0/17 arms pass. Weekly turnover is the killer; deep-discount LONG at
+   multi-month holds via delivery route = different strategy, untested.
+   **Repo-level data finding:** vendor CA adjustments exist in the 1m store for
+   ≥9 symbols absent from `ca_factors.csv` (KOTAKBANK ×5, TRENT ×1.5, HDFCBANK/
+   HDFCAMC/PIDILITIND/ANGELONE ×2, MCX/CAMS/NUVAMA ×5 — all 2025–26); any future
+   basis-level work touching OOS must use raw bhavcopy closes for these names
+   (`data/cache_i21d_raw_close.parquet` built for this).
+2. **I21-c PEAD-lite gap-drift** (`i21c_pead_bt.py`) — calendar-free post-gap
+   events (gap≥K·ATR20pct + acceptance quartile + volume V×med20 ± delivery%
+   gate), long AND short, 120 configs: **0 pass house gates**; best big-n cell
+   n=66 +46.1 t1.29 fails drop-top-10 (−37.3) and mc-t (0.67). Delivery gate
+   kills survival (44→2 events/stream). Long side trade-weighted −93bps.
+3. **Dividend/buyback/bonus announcement fade** (§7 finding-5 scrap, formalised):
+   exact §7b cell replicated (n=138 liq50-OOS, gross −65.26 ✓) and re-priced at
+   house futures costs: OOS liq50 +44.3 net t2.31 both-years-positive BUT
+   **excl-top-10 contributor symbols → −33.3 (n=91)** — concentration-fragile,
+   not registrable. Stays a scrap.
+
+### 35e. What is real / reusable regardless of verdicts
+
+1. Expiry calendar + two-nearest-contract price panel from bhav_full
+   (`cache_i21b_*.parquet`) — first real futures-price series in the repo;
+   enables roll/basis work without waiting on Dhan harvest.
+2. Random-window null methodology for calendar effects (matched symbol/H counts,
+   windows ≥3 days clear of the event anchor) — reusable for any seasonality claim.
+3. The negative-space map widens: after §35 the untested-and-plausible list for
+   stock futures is essentially {multi-month discount-long via delivery route,
+   MWPL-utilization pre-ban positioning if utilisation history can be sourced,
+   option-chain-capture signals} — all needing new engineering or new data.
+
+---
+
+
+## Cross-cutting lessons (apply to every future idea)
 1. **Costs are the strategy killer in Indian intraday.** 8–11bps RT hurdle for
    cash intraday, +20bps STT for delivery. Any gross edge under ~10bps is noise.
    Always backtest net-of-costs; futures execution is usually the only viable route.
@@ -2872,6 +3686,177 @@ schedules. A combined book built on I6 inherits that risk in full.
     convention and 10.903 measured day-by-day. Combining a day-by-day book against the published
     trade-sequence figure would have manufactured a win that does not exist (section 25b).
 
+22. **Cash equity is closed as a vehicle for this repo, on all three routes, by measurement**
+    (sections 26 and 27). Delivery loses on a fixed 17 bps statutory gap no signal can out-earn.
+    Cash intraday has the cheapest statutory cost in India (7.06 bps) and still fails, because the
+    binding constraint there is SLIPPAGE, not tax: ~21 bps round trip on the measured cash tier
+    schedule against a ~10 bps intraday drift. Do not propose a cash-equity strategy again without
+    first showing it clears ~21 bps of round-trip slippage, which is a far harder bar than the
+    statutory one everyone quotes.
+23. **A slippage-inclusive "gross" figure is not raw price drift, and confusing the two inverts
+    conclusions** (section 26's own correction). `i6_costs.reprice()` applies slippage to the entry
+    and exit PRICES, so every "gross" number downstream of it is already net of slippage. Reading
+    one as raw drift produced a published claim of intraday mean reversion where the truth is mild
+    intraday continuation. Any decomposition claim must be recomputed at an explicit zero-slippage
+    tier table before it is written down.
+24. **Trade count buys statistical power, not edge** (section 27). I16 was built on the premise that
+    I6 misses the t>=3 bar for lack of observations, and that a daily cross-sectional book with
+    3,000-6,000 IS trades would supply them. It supplied them - the best arm reached t 4.84 on
+    n=6,160 - and the edge still evaporated under drop-top-10 (+6.48 to -1.45). Power cannot
+    manufacture an edge that concentration testing removes, and a high t-stat on a concentrated book
+    is the specific failure this repo's gates exist to catch.
+25. **Applying the registration bar AT the selection stage works, and it paid for itself immediately**
+    (section 27, implementing lesson 17). PREREG-I16's gate required all-years-positive and
+    drop-top-10-positive as ELIGIBILITY conditions rather than post-hoc checks. The highest-t cell
+    would have passed a naive t>=3 gate and was an Adani-and-PSU 2022-24 artifact. The design saved
+    an OOS read. Every future pre-registration should be written this way.
+26. **Delivery percentage is a real cross-sectional conditioner with the opposite sign to intuition,
+    and no standalone edge** (section 27a). Overnight net bps falls monotonically across same-day
+    `DELIV_PER` quintiles, -5.22 / -8.46 / -10.27 / -11.06 / -12.41, at t -7.2 to -22.6 on ~18,000
+    name-nights per bucket. HIGH delivery predicts WORSE overnight returns. Every bucket is negative,
+    so it cannot be a selector; use it as an overlay or a veto, never as a ranking signal on its own.
+27. **In the NSE equity cross-section, momentum beats reversal at both horizons tested**
+    (section 27c), which is the opposite of the crypto reading in lesson 18. Overnight: top-decile
+    residual momentum +6.48 versus bottom-decile reversal -7.11. Intraday: continuation, monotone in
+    extremity, at 13,159 name-days. Neither is tradeable as measured, but the SIGN is now established
+    and a future equity idea that assumes mean reversion is arguing against this repo's own data.
+
+28. **Null controls belong in overlay and weighting studies, not only signal studies** (section 28b).
+    I17's tilt arms beat I6 by +0.3 to +0.9 bps and reached t 3.44, which reads as a modest real
+    improvement. A seeded PERMUTATION of the same weight vector reproduced all of it: the best real
+    tilt beat its null by 0.155 bps, and one tilt arm was worse than its null. Weight dispersion
+    moves a weighted mean for mechanical reasons. Without the control, that cell would have been
+    carried to an OOS read. Second time a null control has overturned a positive reading here
+    (I7, section 16, was the first).
+29. **Filters raise bps per trade and do not raise t, on this signal family, now three times over**
+    (I4 and I5 in section 14 B, and I17's arm A in section 28b). Vetoing the top 40% of I6's trades
+    by delivery percentage lifts IS net from +12.82 to +17.74 bps and beats its null by 4.1 bps, so
+    the information is genuine, but n falls 1,886 to 1,227 and t stalls at 3.23. Treat "filter to
+    improve the t-stat" as a structurally refuted move for the SMC family. Width, not selectivity,
+    is what fixed I2 (section 14).
+30. **State monotonicity across ALL buckets, never as an endpoint comparison** (section 28a). I17's
+    P1 asked only whether the lowest delivery quintile out-earns the highest, and it passed, while
+    the actual gradient inside I6's trades is hump-shaped: the middle quintiles pay best and both
+    tails pay worst. An endpoint test cannot tell a monotone effect from a hump, and the two imply
+    completely different strategies.
+31. **A conditioner measured on a blanket universe can be already spent inside a selective strategy**
+    (section 28d). Delivery percentage is monotone and highly significant across ~94,000 blanket
+    name-nights, and mostly gone inside I6's 1,886 selected symbol-days, because I6's selection
+    already correlates with whatever it was marking. Always re-measure a universe-level conditioner
+    ON the target strategy's own trades before designing an overlay around it.
+
+32. **I6's own configuration is t-suboptimal within its own parameter grid, and its ADX gate is
+    vestigial** (section 29). All 11 relaxed cells in I18's 12-cell grid beat I6's IS t of 3.27; I6 is
+    the global minimum of its own surface. The ADX >= 20 gate carried since section 10 discards 560
+    trades worth **+11.59 bps each**, nearly I6's own +12.83, and contributes nothing to 2022 that the
+    volume gate does not already provide. The break-bar volume gate is the load-bearing one: every
+    cell that relaxes it fails on a negative 2022. This is not a defect in section 10's work - it
+    selected on net bps per trade, which was the binding criterion before the STT hike made t binding.
+33. **The t >= 3 gate is not reachable by admission tuning on the SMC signal, closed from both
+    directions** (sections 28 and 29). Adding a filter (I17's delivery veto: +17.74 bps, IS t 3.23)
+    and removing one (I18: IS t 3.76, OOS t 2.79) both fail the same OOS gate. Sample size and
+    per-trade edge trade off almost exactly: I18 bought +27% n for -11% mean and moved OOS t from
+    2.75 to **2.79**. Stop tuning thresholds on this signal; reaching t >= 3 needs a different signal
+    or a longer OOS window.
+34. **A strategy can fail a significance bar while passing every validity test.** I18 beats its
+    direction-flipped null by 81.6 bps and its randomised-entry null by 29.7 bps, is positive in all
+    five calendar years and all three regimes, and survives drop-top-10 - and still misses t >= 3 at
+    2.79. Report such a result as "fails significance, not validity", because the two invite completely
+    different follow-ups: more data versus a new mechanism.
+35. **Report the capital curve on BOTH sizing conventions when they can disagree** (section 29d).
+    I18 raises t and LOWERS return per drawdown on the registered equal-notional convention
+    (7.77 against I6's 7.95), while RAISING return on the realistic Rs50L 1-lot/k=6 config
+    (+17.0% against +14.8%). Quoting either alone misrepresents the result. The pre-registration
+    requiring return/drawdown to lead, ahead of the t-stat, is what surfaced the split.
+
+36. **Distinguish "the edge decayed" from "the holdout is short" before concluding anything from a
+    failed t-gate** (section 30). I6 and I18 both fail OOS t >= 3 while posting FULL-sample t of 4.23
+    and 4.66, and both have a HIGHER mean per-trade edge out of sample than in sample (I6 +12.83 IS
+    to +14.62 OOS). Their OOS t is lower only because the window holds fewer trades. Each needs about
+    1.17x its current holdout, roughly three to four more months, to clear the gate at its measured
+    edge. This is not an argument for loosening the bar - it is an argument for stating which of the
+    two situations you are in, because they call for opposite responses: a decayed edge means abandon,
+    a short window means wait and read once.
+37. **A holdout re-read as the data grows is repeated testing and will eventually pass by chance**
+    (section 30). The only honest way to use a lengthening OOS window is to fix the future read date
+    and the protocol IN ADVANCE, then read exactly once. Never re-examine a holdout each quarter to
+    see whether a favoured candidate has crossed the line yet.
+38. **Check the log before proposing a mechanism, including late in a session when the obvious levers
+    are exhausted.** A NIFTY beta hedge on I6 was proposed this session as the untouched
+    variance-reduction lever and is already REFUTED in section 14: hedging degrades monotonically in
+    beta (PIT-150 OOS t 3.28 to 2.65 to 1.81 at beta 0 to 0.5 to 1.0) and worsens 2022. The reasoning
+    that motivated it was also wrong in the same way section 26 was wrong: the -5.6 bps blanket
+    overnight figure is mostly ROUND-TRIP COST, not negative market drift, so I6 is not carrying an
+    uncompensated negative beta. The market move over the hold is a WINNING component of this trade.
+
+39. **Report a bootstrap CI beside any per-trade t-stat at n under ~1,000; the point estimate alone
+    overstates what was measured** (section 30a). I6's OOS t of 2.76 carries a 95% interval of
+    **[0.86, 4.66]**, and the same trades resampled clear t >= 3 about **41%** of the time. The gate's
+    outcome at this sample size is close to a coin flip. This is NOT grounds to lower the bar - a noisy
+    test is not a wrong test, and the holdout convention exists precisely because IS results predict
+    nothing. It is grounds to stop spending effort moving a point estimate inside a 3.8-wide interval.
+40. **Before engineering to move a statistic, check whether the statistic can be moved at all.**
+    Three pre-registered attempts this session (I16, I17, I18) tried to lift I6's OOS t past 3.0.
+    The best of them moved it 2.76 to 2.79 against a sampling interval nearly 4 t-units wide. The
+    honest retrospective is that the target was dominated by noise and no admission-side change could
+    have reliably reached it. A five-minute bootstrap at the START of that work would have redirected
+    it toward the only real lever, which is more holdout, i.e. time. Run the noise calculation first.
+
+41. **Re-derive the costing convention BEFORE optimising against a gate** (section 31). This session
+    ran three pre-registered attempts (I16, I17, I18) to lift I6's OOS t past 3.0 while using the Rs1L
+    house convention, which `VEHICLE-DECISION.md` had ALREADY documented as mis-costing the strategy.
+    At a real futures lot the flat Rs20/order brokerage amortises and I6's OOS t is **3.41**, not 2.76 -
+    the gate the whole session was attacking. Checking the convention first would have redirected all
+    three attempts. Combined with lesson 40, the rule is: before engineering to move a number, verify
+    the number is both movable AND correctly specified.
+42. **On this signal the t >= 3 gate is decided by costing convention, not by the strategy**
+    (section 31c). I6's OOS t is **2.76** at Rs1L, **3.41** at a real futures lot, and **2.36** at real
+    lot with the measured basis drag. The honest band is 2.36 to 3.41 and the gate sits inside it. Two
+    documented corrections of comparable size point in opposite directions, and the deciding one (the
+    true intraday basis drag) CANNOT be measured with data available to Indian retail. Do not quote any
+    single one of these three numbers as "the" t-stat without naming its convention.
+43. **A cash-proxied futures backtest has an unmeasurable bias, and it is the binding open item for the
+    whole SMC family** - larger than the t-statistic, the slippage model, or any signal refinement.
+    Futures trade rich (+22.8 bps median) and decay -7.18 bps/day on I6 entry days against a -1.74
+    baseline, so the signal is buying futures precisely when they are expensive relative to spot. The
+    close-to-close measurement is an upper bound. **Only a real fill settles it**, which makes the paper
+    phase the highest-value next action in this repo and one that no further backtesting can substitute for.
+
+44. **When a correction drops rows, test whether the dropped rows resemble the kept ones BEFORE
+    quoting the corrected number** (section 31b-bis). The basis correction covers only 72% of I6's IS
+    trades, and the 525 it discards average **+39.57 bps against the kept trades' +7.32** - five times
+    better. Two thirds of the apparent -13.5 bps "IS basis drag" is a selection artifact of the coverage
+    filter, not basis. A correction with non-random coverage measures its own coverage as much as the
+    effect it targets. This applies to every filtered re-measurement in this repo, not just basis.
+45. **`bhav_full` coverage is thinnest in early 2022 and rolls are least resolvable there**, so any
+    correction keyed on near-month futures data will silently under-sample the early period and
+    over-weight whatever is special about later trades. Check coverage per year before trusting any
+    basis-, OI-, or expiry-keyed adjustment, and report the coverage rate alongside the adjusted figure.
+
+46. **CONCURRENT SESSIONS IN THIS REPO CAN COLLIDE ON ID ALLOCATION** (section 33). `I19` was consumed
+    by another Claude session working in this same repository at the same time as `PREREG-I19.md` was
+    being written for a completely different idea; the collision was caught by a subagent, not by the
+    author, and the document was renumbered to I20 before any result was recorded. **Before locking any
+    pre-registration, re-read `STRATEGY-REGISTRY.md`'s next-free-ID line IMMEDIATELY before writing the
+    file, and re-check it again before recording the outcome.** The registry is the only allocator and
+    it is not locked against concurrent writers.
+47. **I6 systematically enters when stock futures are RICH, and it costs 25.7 bps across the
+    cross-section** (section 33a). Mean basis decay over the hold, by entry-basis quartile: **+8.66 /
+    +0.11 / -8.94 / -17.06 bps**, cleanly monotone. This is the trade-level confirmation of
+    `VEHICLE-DECISION.md` §3 and the best explanation for why the basis correction hurts this family so
+    much. It is a real defect in the signal, not a measurement artifact.
+48. **A cost-side filter can be an alpha filter in disguise, and only a pre-committed guard catches it**
+    (section 33b). I20's basis filter improved the basis-corrected number by up to +14.5 bps and crushed
+    its month-stratified nulls by +15 bps, which reads as a clean cost-avoidance win. But it also
+    improved the SPOT-PROXY number by up to +8.4 bps, and the spot proxy contains no basis at all, so
+    the gain cannot have been cost avoidance. Any filter justified on cost grounds must be required in
+    advance to leave the cost-free measurement unchanged. Without that condition this would have gone to
+    an OOS read.
+49. **The basis may still be usable as an EXECUTION rule even though it failed as a filter.** A filter
+    drops the trade and forfeits its alpha, which is what P2 detected; delaying or repricing an entry
+    when the contract is rich does not. That is a fills question for the paper phase, not a backtest
+    question, and it is the one live idea to come out of I20.
+
 ## Data-source knowledge (hard-won, don't rediscover)
 
 - **Alice Blue a3 chart API**: only resolutions "1" and "1D" work; NSE cash 1m
@@ -2913,3 +3898,896 @@ liquid names.
    manager + paper/live execution layer consumes all three. Not built yet.
 4. Execution autonomy (semi vs full auto) deferred until paper results.
    Capital sizing deferred to live phase.
+
+## 36. I24 - forex track: G10 spot FX, every documented premium family refuted at the IS gate (2026-08-24), OOS never spent
+
+**Owner-allocated ID** (2026-08-24): I24, letter suffixes forever (I24-a...), never
+incrementing — recorded in `PREREG-I24.md`'s header. The pre-allocation dodged the
+same-day I21/I22/I23 collisions by design. Pre-registrations: `docs/PREREG-I24.md`
++ amendments 1-6, each locked before its run; every amendment changed MECHANISM,
+never parameters of a failed cell.
+
+### 36a. Data and protocol
+
+10 Dukascopy pairs (EURUSD GBPUSD USDJPY USDCHF AUDUSD USDCAD NZDUSD EURJPY EURGBP
+GBPJPY), bid-side 1m bars UTC-naive, 2015-01 .. 2026-08 (~4.33M rows/pair after the
+mid-track backfill; DATA-INVENTORY section 19). Costs: fixed RT pips per pair
+1.2-2.5 (ECN-grade, conservative), every result reported at x1.5 stress which all
+gates use; family A/T/K/XS charged via turnover ledger (flip = full RT). No
+repainting anywhere; both sides in scope natively or via explicit long/short arms.
+Splits: IS scoring 2018-01..2024-12 for amend5/6 (2022-24 for base+amend1-4 as
+originally locked); OOS 2025-26 NEVER READ - no cell ever became eligible to spend
+the read. Harness: `backtest/i24_fx_bt.py` (+ selftest), results
+`backtest/results/i24_fx_{sweep,amend1..6}.csv` + per-cell IS trades.
+
+Gates (base prereg, unchanged throughout): E1 net edge >0 at x1.5; E2 portfolio
+families IS daily Sharpe >=1.0 / event families per-trade t >=2 & n>=100; E3 EVERY
+IS calendar year net-positive; E4 drop-best-pair stays positive; E5 side
+decomposition with side-dependent flags.
+
+### 36b. Results by family (IS only)
+
+- **Trend / time-series momentum: REFUTED.** Unit-slot SMA{30,60,120,200}/Donchian
+  {20,55}: best Sharpe +0.16 (A_SMA30), yearly swings +/-450bps. Proper vol-scaled
+  monthly TSMOM (amend1 T1-T6, MOSP construction, target/vol scaling capped 2x):
+  ALL NEGATIVE (best T3 L=252d Sharpe -0.17). Honest caveat kept: data began 2022
+  then, so T3's IS was really 2023-24; the amend5 long-sample re-run did not include
+  T cells, but nothing about the negative result suggests a longer sample rescues it.
+- **Cross-sectional momentum (amend6 XS1/XS2, rank top3/bottom3 by trailing
+  return): REFUTED.** Sharpe -0.40 (63d) / -0.09 (252d) over 2018-24.
+- **Session/intraday (12 cells, 1h bars): NO GROSS EDGE AT ALL.** London-open
+  continuation AND fade, Asian-range breakouts w1/w2: every arm <=0 BEFORE cost
+  stress at ~1.2-2.5 pip RT. FX majors' intraday session momentum 2022-24 is dead
+  at ECN costs. Not revisited.
+- **Mean reversion: the track's most instructive refutation.** On 2022-24 the same
+  mechanism near-missed three times under three parameterisations (D_sma_d t 0.98;
+  ATR-gated R1 t 1.78; z-score G1 t 1.99, PF up to 1.26) - convergent-looking! On
+  the 7-year sample it VANISHED: R1 t 0.82, G1 t 0.49, D_sma_d outright negative
+  (-3.54 bps/trade). The 2022-24 "edge" was one regime's artifact. THE GATES WERE
+  RIGHT: had we relaxed t>=2 to admit G1 at 1.99, we would have registered a
+  strategy whose true edge is zero. Weekend-exit variant F1 dead too.
+- **Turn-of-month: WEAK.** C_short positive every 2022-24 year but t 0.94; mom-gate
+  M1 t 0.62; on the long sample not re-scored separately (subsumed by the verdict:
+  nothing reached gates).
+- **Donchian 4h + ATR chandelier trail (E1/E2): ZERO NET.** Win 37%, trail exits
+  100% (owner's preferred exit style tested honestly): gross edge ~= costs exactly.
+- **Carry: REAL BUT UNCERTIFIABLE.** Policy-rate differential books (rank top3/
+  bottom3 and sign-of-carry, monthly, from a hand-tabulated public rate table
+  2015-2026 held flat beyond early 2025 - declared approximation): POSITIVE IN SIX
+  OF SEVEN IS YEARS with huge per-segment edges (CARRY1 +482bps x1.5 over 15
+  segments; K4 vol-scaled rank book Sharpe 0.92 on 2022-24, +316/+221/+608 yearly).
+  What kills it: **2020.** The COVID carry unwind printed -264..-410 bps in ONE
+  year across all four constructions, violating E3 outright and dragging 7-year
+  Sharpe to 0.48-0.54 vs the 1.0 bar. Vol-gating (75th-pct bucket vol) and
+  vol-scaling softened nothing that mattered. Textbook carry profile: premium real,
+  crash risk intrinsic, NOT certifiable at spot level under honest gates.
+
+### 36c. Verdict and closure
+
+ZERO of 57 evaluated cells passed eligibility. Per PREREG-I24-amend5/amend6 locks,
+**the G10 spot-FX track is CLOSED at the IS stage.** The single OOS read was never
+spent - correctly, because there was nothing worth spending it on. This mirrors the
+crypto track's outcome (section 34) and confirms a pattern across both non-NSE
+venues tried so far: documented premia exist but none clear an honest multi-year
+net-of-cost gate on liquid instruments without either (a) instruments that monetise
+the crash risk directly (FX options/vol - no data in repo), or (b) microstructures
+with structural inefficiencies (INR crosses' managed-float dynamics - no source yet).
+
+### 36d. What is real / reusable regardless of verdicts
+
+1. `fetch_fx_1m.py` + fx_1m archive now spans 2015-2026 for 10 pairs (~43M rows)
+   - any future FX idea starts warm, no sourcing blocker.
+2. `i24_fx_bt.py`: reusable harness with locked-stage discipline (--stage sweep/
+   amendN physically locks OOS out), selftest-covered accounting, ledger-attributed
+   segments that cannot disagree with printed Sharpes.
+3. The hand-tabulated policy-rate table `_R` in i24_fx_bt.py (8 currencies,
+   2015-2026 monthly, declared tolerance) - first rates input in the repo; enables
+   any future carry/term-structure work including NSE currency derivatives.
+4. Methodological confirmation for lesson 46's spirit: three consecutive IS
+   near-misses on one mechanism (t 0.98 -> 1.78 -> 1.99) FELT like convergence but
+   were regime contamination - the long-sample re-run exposed them. Near-misses are
+   not evidence.
+
+## 36b. I24-a — USDINR managed-float track: the premium is real, still uncertifiable (2026-08-24), OOS never read
+
+Reopened per owner instruction after §36 via self-sourced data: FRED `DEXINUS`
+daily noon rates 2000–2026 (`backtest/data/fx_1m/_usdinr/DEXINUS.csv`, 6,945 obs),
+live vehicle NSE USDINR futures (~1.5 bps RT, ZERO STT), carry overlay from an
+INR policy-rate table appended to `_R` (exact 2015+, declared coarse 2000–14).
+Locked spec: `docs/PREREG-I24-a.md`; IS = 2000–2024 (25 years, deepest in repo),
+fills at next close, futures TR ≈ dspot + differential accrual. Harness:
+`i24_fx_bt.py --stage usdinra`.
+
+### Results (IS only)
+
+- **U0 always-long roll: IS Sharpe 1.02 over 25 years** (+~700bps/yr avg) — the
+  managed-float drift+differential premium is REAL and large, but E3 fails on five
+  losing years (2007 −579: RBI allowed the big appreciation; 2003/04/09/17 mild).
+- **U1/U3 spike-fade reversion: t −4.21 / −2.88, n 2176/1221** — REFUTED HARD, and
+  this is the finding with real content: **RBI manages volatility, not level.**
+  Depreciation spikes persist; fading them loses monotonically for 25 years.
+- U2 trend SMA{120,252}: Sharpe 0.23/0.34, dead as predicted.
+- U4a/U4b turn-of-month: t −1.90 / +0.66, dead.
+- **U0v vol-managed long (amendment a2): Sharpe 1.14** — scaling flips 2003/2007
+  positive but creates new losers (2004 −606 at max leverage in a calm adverse
+  year); E3 fails on four years. Per the a2 lock: consumed.
+
+### Verdict
+
+**I24-a CONSUMED, no registry row; USDINR closed permanently under the I24 letter
+scheme.** Two consecutive FX vehicles have now produced the same shape of answer:
+a genuine structural premium exists (G10 carry: 6/7 years positive; INR drift:
+Sharpe 1.02–1.14 over 25y) and neither survives an every-year-positive gate,
+because the bad years are intrinsic to what the premium is compensation FOR.
+The honest portfolio implication is not "no strategy" but "this premium cannot be
+certified at spot/futures level without either accepting multi-percent drawdown
+years or hedging them with instruments the repo has no data for."
+
+Reusable regardless: DEXINUS loader + INR rate table + `_u_ledger` (single-
+instrument ledger machinery) all live in `i24_fx_bt.py`; results in
+`results/i24_fx_usdinr_a.csv`.
+
+## 37. I20 letter-series (owner-mandated label) — equity-market-only hunt: eleven families, zero survivors, two OOS reads spent (2026-08-24)
+
+Owner-directed session: find a profitable equity-only strategy, all output
+under label **I20** as sub-variants `I20-a…` (owner instruction recorded in
+`docs/PREREG-I20A.md`; note I20 was previously consumed by §33's basis filter
+— reassignment is owner's call, documented in-file). Web-mined practitioner +
+academic candidate space, screened against every prior refutation, then tested
+under full house discipline (PIT-160, futures_rt post-STT-hike, 3bp/side slip,
+closed candles only, IS 2022–24 lockout, drop-top-N + day-block bootstrap CIs;
+beta-null = excess over equal-weight PIT-160 universe over each trade's exact
+holding window).
+
+### 37a. Kills at the IS gate (OOS never touched)
+
+- **I20-b results-drift PEAD-lite** (`i20b_results_drift_bt.py`): 3,256 unique
+  results events from the announcements dump; best arm th0_h8 +40.9bps t 1.49,
+  every arm flips sharply negative exTop10 (−32…−175). Post-results drift on
+  NSE large caps does not exist net of costs. DEAD.
+- **I20-c announcement-pop fade (short)** (`i20c_annfade_bt.py`): clean
+  regex formalization of §7b's LLM finding; all arms ≤ t 0.11, n ≤ 184 after
+  PIT+theta filters. The coarse-classifier reading does not survive rules-only
+  construction on the futures route. §7b's OOS fade number should be treated as
+  unreplicated. DEAD.
+- **I20-e rebalance announce→effective drift** (`i20e_recon_bt.py`, ~350
+  stock-level events web-mined from official niftyindices PRs): ADD-side IS
+  +187 → OOS-window −166 (t −1.19); DEL-short the mirror flip. The academic
+  effect is pre-traded before official announcement dates now. n per window
+  too small for any bar regardless. One date-ordering bug on dual-listed
+  symbols noted in the trades file (irrelevant to verdict). DEAD.
+- **I20-i buyback tender run-up** (`i20i_buyback_bt.py`): offer prices live in
+  letter-of-offer PDFs, not attchmntText → premium conditioning impossible
+  (parse rate 6.7%); n=22 IS trades, t 1.57, exTop5 flips negative, single-
+  event lottery (ADANIENSOL/BSE/LT/INFY/TRENT carry everything). INCONCLUSIVE-
+  THIN, not preregistrable without PDF-parsing infrastructure.
+- **I20-g 52wH-proximity weekly basket** (`i20g_52wh_bt.py`,
+  `i20g2_inference.py`): headline was the session's best — q90_K15_H10
+  +132.8bps t 7.55 PF 1.72, ALL years positive, CI [99,167]. **Beta-null
+  killed it**: equal-weight PIT-160 universe returned +118bps over the same
+  windows; excess +14.7bps t 0.95, CI [−23,+59]. This is the §3 midcap-bull
+  trap quantified cleanly: selection added nothing over universe beta. DEAD.
+- **I20-h block/bulk-print continuation** (`i20h_blocks_bt.py`,
+  `i20h2_inference.py`): 1m-value≥₹5cr & ≥3-5% of day volume buy prints.
+  Raw h=3 arms looked alive (+33.7 t 5.5, all years positive) — beta-null:
+  best residual +9.0bps exT 1.6, exBlkCI [−1.8,+26.6]. ~75% of raw edge =
+  universe beta; residual indistinguishable from zero. DEAD.
+- **I20-j delivery%-veto on the I6 stream** (`i20j_dper_veto.py`): §17's real
+  information did NOT replicate under a fresh binary percentile construction
+  on the stt2026-costed stream — quartiles non-monotone (Q1 33.5 > Q4 23.7),
+  all veto lifts NEGATIVE (−1.9…−4.2), fail null95. Either §17's tilt carried
+  weight-dispersion artifact after all, or the conditioning is stream-specific.
+  DEAD; do not re-attempt threshold vetoes here.
+
+### 37b. OOS reads spent (both failed their locked rules)
+
+- **I20-a delivery%-spike multi-day continuation** (`PREREG-I20A.md`;
+  `i20a_delivery_bt.py`, `i20a2/3/4`, `i20a_oos_bt.py`): relative-spike
+  (dper ≥ 75th pct trailing 60d) up-day, hold 6 sessions, open exits.
+  IS: n=2158 +63.3bps t 5.76 (overlap-adj 2.18), plateau across q×h grid,
+  exTop10 +34, near-results share only 1.5% (not earnings-driven).
+  **OOS read 09:21 IST: +9.5bps t 0.77, block-CI [−60,+67], exTop10 −22.5**
+  vs locked bar (>+20, CI>0, both years+, liq50+). FAILED → DEAD. Same
+  IS→OOS decay shape as §2/§3: 2022–23 accumulation drift was regime beta.
+- **I20-d B4 rel-volume overnight selector** (`PREREG-I20-B4.md`; read via
+  `i16b4_oos_read.py`, artifacts `results/i20d_b4_oos_read.*`): byte-exact
+  reproduction of the stored IS cell first (+5.02 t 3.52), parity gate inside
+  the single OOS pass. **OOS: −8.27bps t −3.97, WR 44.6%, both years
+  negative, drop-top-10 −12.85** vs locked bar (>+8, t≥2, liq50>0, exTop10>0)
+  — all four conditions FAIL. Sign flipped outright: §27's razor-thin
+  drop-top-10 pass (+0.18) was absence of disproof, not evidence. DEAD;
+  closes the last open question from §27a.
+
+### 37c. Deprioritized / structurally distinct last checks
+
+- **I20-f I6 15:15-entry execution variant**: entry-time P&L distribution on
+  the stt2026 stream is flat (10:xx +28.9 vs 14:xx +26.5) and 100% of entries
+  are same-day next-bar fills — delaying to 15:00 forfeits positive intraday
+  carry for fill-quality only. An execution tweak, not a strategy; remains a
+  paper-phase fills question alongside lesson #49 (basis repricing).
+- **I20-k market-neutral pairs reversion** (`i20k_pairs_bt.py`): the one class
+  immune to the beta-null — 90 pre-committed same-sector pairs, z-score
+  log-spread reversion, dollar-neutral futures legs. **Uniformly ANTI-
+  predictive**: −34…−84bps/trade, dayT −2.8…−5.9, negative all years, worse at
+  deeper entries. Spread divergence persists (relative-value momentum), and
+  the mirrored book nets ≈ zero after double-leg costs. Closes mean-reversion
+  on Indian equities at EVERY horizon/haircut tested in this repo.
+
+### Verdict
+
+**Eleven families, zero survivors, two OOS reads spent.** No new profitable
+equity-market strategy was found; nothing earned a registry row. Combined with
+§35 (I21 momentum dead) the accumulated picture is now very hard:
+
+1. Directional equity drift on NSE futures ≈ universe beta. Selection overlays
+   add <15bps and die under day-block CIs or OOS reads.
+2. Mean-reversion is anti-predictive at every horizon, haircut, and neutrality
+   structure tested (intraday §5a/§13, daily pairs I20-k).
+3. Event classes (results/dividends/recon/buybacks) are either pre-traded,
+   thin (n<40), or blocked on data (offer PDFs).
+4. The repo's only capital-grade strategy remains **I6** — unchanged by this
+   session, still parked at paper pending measured fills + basis re-read
+   (§30/§31). Its full-sample t is 4.23 and the edge IMPROVED in OOS.
+
+Reusable regardless: dper panel cache (`cache_1m/i20a_dper_panel.parquet`),
+results-event-day table (`cache_1m/i20a_res_days.csv`), PIT-rank helpers,
+the beta-null harness pattern (`i20g2_inference.py` — apply it BEFORE any
+future directional-family celebration), and the fully-enumerated index
+rebalance event table embedded in `i20e_recon_bt.py`.
+
+## 38. I22 - the owner-mandated options-market workstream (2026-08-24) - letters a/b/c/d CONSUMED at gates or OOS; what the wreckage proves
+
+Owner-directed session: iterate relentlessly on the OPTIONS market until a
+strategy clears the house gates, under label **I22** with letter suffixes
+forever, never incrementing past the integer (owner instruction 2026-08-24,
+twice/final). Allocation history is itself a cautionary tale (lesson 46): the
+owner first said **I23**, corrected to **I22-for-options** the same day; the
+crypto track keeps **I23** (owner override recorded in `PREREG-I23.md`'s
+header), and during the rename an `mv` briefly clobbered the sibling crypto
+draft that had just landed at `PREREG-I22.md` — its bytes were restored
+verbatim to `docs/PREREG-I23.md` and this track reclaimed I22 (full collision
+note in the `PREREG-I22.md` header; no backtest ever ran under the wrong
+label's name — the deterministic-reproduction check below proves byte-level
+equivalence). `docs/PREREG-I22.md` is the canonical protocol, locked BEFORE
+any I22 code ran; later letter specs (§4b/§4c/§4d) were each locked before
+their first run and changed MECHANISM, never parameters of a failed cell.
+Engine extensions built for this workstream: an **idx_1m index-spot adapter**
+(`session_filter: true` handles off-session prints), a **premium-slippage
+hook** (opt-in `slippage_bp`, headline pinned at 0 with −25/−50bps-of-premium
+haircut views reported), and an **overnight exit type `next_open`**.
+Regression cover: `backtest/tests/test_i22_engine.py`, **38 checks, all
+passing** (re-executed 2026-08-24), including golden-run parity against the
+committed `p3_ce_momentum_real_eod` baseline (hash `7d5ece4f…`). Costs:
+`options_premium_rt` route (brokerage ₹15×2, txn, STT 0.0015 sell-premium,
+GST); IS 2022-01→2025-01 under `purpose: tune` OOS lockout; one OOS read per
+letter. Every variant reports its exit mix up front (§15 rule): a/c/d =
+prem-SL/TP legs + 15:15 clock square-off (clock leg disclosed per I3
+precedent); b = pure `next_open` overnight vs its own EOD arm.
+
+### 38a. I22-a - stock-option expiry-day momentum - DEAD AT THE IS GATE (power), no OOS read
+
+12-cell grid (thr{2%,3%} × rv{1.5,2} × (sl,tp){(.25,.75),(.4,1)} × side,
+single-side thr3/rv2 cells dropped by lock), IS-only. The expiry-day CE
+effect is REAL: best cells (thr3 CE) show **PF 2.13–2.58, +₹3.9–7.6k/lot**
+— but **n ≤ 34** on liquid-50 monthly expiries and max t **1.67**, nowhere
+near the n≥100/t≥3 gate. Every PE leg t NEGATIVE; BOTH-side pools t ≤ 1.45
+(the PE mirror dilutes, not doubles). Seed-7 random-entry null LOSES
+**₹476–738/lot** (PF<1) on identical slots/exits — the effect is not a
+cost artifact. Non-expiry-day diagnostic: CE **−₹229** vs expiry-day
+**+₹1,655** ⇒ the §6 expiry-specificity prediction (>2× net mean ratio)
+**CONFIRMED**. Verdict: dead on event starvation, not on absence of signal;
+no OOS read spent. Bookkeeping note: the same runs also exist under
+mislabeled `i23a_*` names from the ID collision (deterministic
+reproduction verified identical); those stray yamls are being removed, the
+run directories stay untouched.
+
+### 38b. I22-c - index weekly/monthly expiry-day momentum - DEAD AT THE IS GATE, no OOS read
+
+Motivated by 38a's confirmed specificity: weekly expiries multiply events ~4×.
+All eight NIFTY/BANKNIFTY × thr{40,70}bps × CE/PE legs FAIL the gate.
+NIFTY CE is outright NEGATIVE (thr40: n36, **−₹944/lot, t −1.87, PF 0.33**);
+BANKNIFTY uniformly negative (pooled views **t −1.06…−1.44**). Nulls also
+lose. Asymmetry INVERTS vs stocks (38a PE-negative; here PE mildly positive)
+— whatever drives expiry-day drift on single names does not transplant to
+index weeklies post-Thursday→Tuesday switch. Verdict: DEAD at the IS gate;
+no read earned.
+
+### 38c. I22-b - overnight fresh-BUY selection via long ATM calls - IS PASSED, THE SINGLE OOS READ SPENT AND FAILED; LETTER CONSUMED
+
+The §14i overnight edge expressed through options for the first time. IS
+cell `nextopen/thr02/CALL`: **n 2013, +₹3,511/lot, t 3.73, PF 1.65, all
+three IS years positive, t 3.28 at the −50bp haircut**. Convention warning,
+disclosed because it decides the gate: t 3.73 is on the **₹/lot** series;
+the engine-native bps-of-notional series reads **t 2.23** — the same trades
+pass or fail t≥3 depending on sizing convention (lessons 41/42; conventions
+must be named on every quote, which is now house rule). Mechanism audit:
+next_open beats its OWN EOD arm by **+₹3,789/lot** ⇒ the edge IS the
+overnight gap; §14i-through-options is confirmed mechanically, theta/IV
+carry does not eat it. Null Δ **+₹3,671 ≥ SE 907**; day-block bootstrap CI
+**₹[641, 7155]**. Gates passed ⇒ the ONE pre-committed OOS read (2025-01→
+2026-07): **n 1592, +₹199/lot, t 0.49, PF 1.038**; 2025 +₹1.28L / 2026
+−₹0.96L; −50bp view **−₹37**; bootstrap CI **[−1367, +1866]** ⇒ FAIL on the
+locked bar. Letter consumed permanently. Interpretation: the option VEHICLE
+works (delta carried the gap both directions); what decayed is the
+SELECTION edge, into 2025–26, exactly like its §2 parent — this is the
+third independent confirmation that the 2022–24 overnight accumulation
+drift was regime, not skill.
+
+### 38d. I22-d - intraday option-OI×IV aggression buying - DEAD AT THE IS GATE, no read earned
+
+First intraday-OI test in repo history (per-minute `oi`/`iv` from the Dhan
+parquets). The locked tercile-monotonicity requirement (lesson 30) FAILS
+everywhere; the top-intensity tercile — the arm that had to clear the gate —
+reads **t −3.31, PF 0.883, 0/3 years positive**: the strongest "informed
+flow" fires are the WORST entries (aggression spikes at local tops). Two
+structural findings outlive the letter: (1) **intraday stock-option buying
+loses ~₹600/lot after costs EVEN AT RANDOM** (seed-7 null: n 18,664,
+**−₹629/lot**) — STT-on-sell + spreads + intraday theta are a floor no
+selection signal at this frequency has cleared; (2) data honesty items:
+62% of fires refused fills (no print at the entry bar / premium < 0.5),
+and RELIANCE's `iv` field is ≡0 until mid-2024 (data hole — any IV
+conditioning must PIT-guard coverage). Verdict: DEAD at the IS gate; the
+read was never in question and never spent.
+
+### What the wreckage proves
+
+1. **Expiry-day stock-option momentum is real but event-starved**: PF 2.1–2.6
+   on monthly expiries with n≤34 cannot fund a gate; the effect exists at
+   breadth (200-name universe) but liquid-50 monthly calendars give ~34
+   trades in three years.
+2. **Index weeklies don't carry it** — the asymmetry even flips sign; do not
+   re-attempt index expiry-day momentum without a new mechanism.
+3. **The overnight option vehicle works; the selection decayed** — I22-b's
+   vehicle audit passed cleanly (own-EOD carry +₹3,789/lot), and the OOS
+   flatline replicates §2/§27/I20-a decay, closing the family's third route.
+4. **~₹600/lot structural drag means intraday option-BUYING strategies start
+   deep in the hole** — treat any future intraday long-premium idea as
+   needing >₹600/lot gross alpha just to reach zero (cf. §11's friction
+   floor).
+5. **Convention discipline can flip gate outcomes**: the same trade stream is
+   t 3.73 in ₹/lot and t 2.23 in bps (lessons 41/42). Sizing convention must
+   be named and frozen in the pre-registration BEFORE the gate is applied.
+
+Letter **e is locked** (`PREREG-I22.md` §4e: expiry-day CE, thr 3% rv 2.0,
+universe = every symbol with option coverage, −100bp binding haircut,
+day-clustered gates) as the workstream's single disciplined continuation —
+it fixes 38a's event-starvation by widening the EVENT SET, never the
+parameters. Its outcome is recorded separately when run.
+
+### Letter e outcome (recorded 2026-08-24): CONSUMED - NO READ EARNED
+
+Single cell, all-optionable CE thr3/rv2/sl.25–tp.75: universe 215 explicit →
+**213 loaded** (SENSEX/MIDCPNIFTY skipped, no spot). **n 110, net +₹1485/lot
+(+1147bps), day-clustered t 1.41, PF 1.42, WR 30%**, years −++; CI95 bps
+[−389, +2833]. Haircuts −25/−50/−100/−150bps → +1122/+1097/+1047/+997bps
+(₹ +1188/+891/+296/−299). Seed-7 null (n 2200) **+₹263/lot (+2042bps),
+t_cl 5.59** — the null OUT-EARNS the cell on bps (Δ −895 < SE 365) while the
+cell beats it in ₹/lot (+1221): §4e forgot to pin the null-compare
+convention — flagged as gate-convention ambiguity, lesson 42 reinforced;
+fails t≥3, CI-low>0, null-beat regardless. liquid50 diagnostic row:
+n 29, **+₹5463/lot, PF 3.07, t_cl 2.25**, yrs+++, CI [+476, +5633] —
+quality persists, power doesn't. Verdict: letter e consumed, no OOS read.
+Workstream closing state: five letters spent (a,b,c,d,e), zero registrations,
+three confirmed micro-facts (expiry-specificity real on liquid stocks;
+overnight-call vehicle sound but parent signal decayed 2025–26; ~₹600/lot
+structural drag on intraday stock-option buying even at random). Further
+options work needs a NEW owner-sanctioned front (real spread/bid-ask data
+for honest smallcap fills, or a different mechanism family), not more
+letters on these corpses.
+
+## 39. I25 — ICT liquidity-sweep fade, 1m through 60m, all four markets (2026-08-25) — CONSUMED, OOS read SPENT and FAILED
+
+Source prompt: `prompts/ICT-sweep-fade-plan.md`, itself from `prompts/ICT-1-in-25000.md`
+(the one Silver Bullet config that survived a 25,000-config search on NQ/ES 1m).
+Harness: `backtest/i25_core/` (`i25_data.py`, `i25_engine.py`, `i25_run.py`,
+`i25_probe.py`, `test_i25.py`). Results: `backtest/results/i25_*.json`.
+
+**Verdict: the sweep-fade has large, genuine predictive power whose SIGN FLIPS
+with the market regime, which makes it untradeable as a fixed-side rule.** The
+best long-only crypto 15m cell was strongly profitable in-sample (+25.88 bps,
+t 5.46, beating a random-entry null by z 10.68) and **failed all five
+pre-registered OOS criteria** (−47.50 bps, t −5.00, and significantly WORSE than
+random at z −4.46). The single OOS read was spent on it via `docs/PREREG-I25-g.md`
+and is gone. Full detail in §39i, which is the most important part of this entry.
+
+### 39a. What was tested
+
+Five variants, letter-suffixed on the one ID per owner instruction:
+
+| Variant | Spec | Outcome |
+|---|---|---|
+| **I25-a** | The plan verbatim: sweep → displacement FVG → limit at the gap's proximal edge | DEAD, negative gross on all 24 IS cells |
+| **I25-b** | I25-a with risk scale decoupled from signal scale (stop off ATR(60)/ATR(240), min-risk floor) | DEAD, and it refuted its own hypothesis |
+| **I25-c** | Sweep fade, market entry next open, **no FVG**, conditioned on sweep depth + vol expansion, clock exit | Best 1m arm in every market, still 3.4x–99x short of costs |
+| **I25-d** | I25-c on 5m / 15m / 60m bars — cost is fixed per trade while bar ATR grows, so cost/ATR falls | Edge per trade does rise with the bar; crypto 15m is the only market that reaches its cost |
+| **I25-e** | I25-d plus a filter on the **realized depth** of the sweep bar (distinct from the detection threshold) | The one net-positive cell, and it fails four robustness checks |
+
+Universes: NSE stock 1m (liquid-50, CA-adjusted, Muhurat-filtered), NSE index
+(NIFTY/BANKNIFTY/FINNIFTY), 51 Binance USDⓈ-M perps, 10 G10 spot FX pairs.
+IS 2022-01-01..2024-12-31 throughout. Rows outside the IS window are dropped
+before any statistic is computed; every result JSON contains only 2022–2024.
+
+### 39b. The four findings that matter
+
+**1. The FVG step destroys the edge.** This is the headline and it is the exact
+opposite of the source video's claim. Measured on FX (n=563k, the cleanest
+sample), gross forward return from the fill in the traded direction:
+
+| Arm | fwd5 | fwd15 | fwd60 | fwd240 |
+|---|---|---|---|---|
+| Sweep → market entry next open, **no FVG** | +0.067 (t 11.8) | **+0.108 (t 12.2)** | +0.155 (t 9.3) | +0.186 (t 5.7) |
+| Sweep → wait for FVG → market entry | −0.033 | −0.025 | −0.004 | +0.083 |
+| Sweep → wait for FVG → limit at proximal edge | −0.107 (t −13.1) | −0.081 (t −6.4) | −0.045 | +0.014 |
+
+Waiting for the displacement gap does not filter chop, it removes the edge and
+overshoots into negative. The plan's control **A1 beat every FVG-conditioned cell
+in the grid**. P1 confirmed (sweep conditioning is load-bearing); P2 confirmed in
+the repo's favour — §10's "market entry beats every retracement entry style"
+transfers intact from 15m to 1m, and the limit-at-the-gap arm is worst of all,
+which is what adverse selection on resting orders looks like. §12b's Inversion-FVG
+remains the only ICT component that has worked here, and it worked as a filter on
+an existing signal, never as an entry trigger.
+
+**2. Fade is the right sign, but not everywhere.** On the market-entry arm the
+fade is positive on FX (+0.108 fwd15) and crypto (+0.431, t 4.42) while the
+continuation mirror is negative on both. NSE stock inverts: fade is positive only
+to fwd15 (+0.324, t 3.12) and continuation is better at fwd60 (+0.417, t 2.40).
+Do not assume the sign transfers across markets.
+
+**3. The edge does not scale with stop distance (I25-b refuted).** The obvious
+rescue for a sub-cost edge is a bigger trade, so a fixed per-trade cost becomes a
+smaller share. It fails: the edge is a roughly fixed absolute quantity, not a
+fixed fraction of risk. FX, 10 pairs, one config, bucketed on the stop distance
+known at entry:
+
+| Risk bucket (bps) | n | median risk | gross bps | edge/risk |
+|---|---|---|---|---|
+| 0–3 | 139,809 | 1.45 | 0.180 | 0.124 |
+| 3–6 | 64,420 | 4.07 | 0.175 | 0.043 |
+| 6–10 | 20,983 | 7.24 | 0.124 | 0.017 |
+| 10–15 | 5,006 | 11.58 | 0.088 | 0.008 |
+
+Gross flat, edge/risk down 15x. A single-pair read had shown +1.89 bps in the
+wide bucket; it was an n=542 artifact the 10-pair sample erased. **Widening stops
+on a thin edge buys nothing.**
+
+**4. Raising the bar timeframe DOES raise edge per trade (I25-d).** This is the
+one lever that works, because cost is fixed per trade while a bar's ATR grows
+with the timeframe. Median 1m ATR and the resulting cost/ATR:
+
+| Market | tf=1m | tf=5m | tf=15m | tf=60m |
+|---|---|---|---|---|
+| fx cost/ATR | 1.05 | 0.40 | 0.22 | 0.11 |
+| crypto cost/ATR | 1.19 | 0.46 | 0.25 | 0.12 |
+| nse_stock cost/ATR | 2.81 | 1.22 | 0.70 | 0.36 |
+
+Conditioned gross edge climbs with it: crypto 0.76 → 3.55 → 17.11 → 10.73 bps
+across 1/5/15/60m. **Crypto 15m is the only (market, timeframe) pair whose edge
+reaches its round trip.** FX 60m nominally clears cost too but at t 1.42 on
+n=1,442, which is not distinguishable from zero. NSE stock is negative at 1m, 5m
+and 15m and only turns positive at 60m on a thin, insignificant sample.
+
+### 39c. Cross-market comparison — which market pays best
+
+Traded arm (I25-c), 1m bars, best cell per market by gross, net of costs, IS only:
+
+| Market | best cell | n | gross | t | cost | **net** | PF | win | TP/SL/time |
+|---|---|---|---|---|---|---|---|---|---|
+| fx | `sw1.5\|ar1.0\|time\|stop3.0\|hold240` | 63,541 | +0.47 | 6.82 | 1.61 | **−1.14** | 0.82 | 25.9% | 0/70/30 |
+| nse_index | `sw0.5\|ar0.0\|time\|stop3.0\|hold240` | 8,128 | +2.33 | 5.03 | 14.35 | **−12.02** | 0.46 | 24.9% | 0/59/41 |
+| nse_stock | `sw0.5\|ar0.0\|time\|stop3.0\|hold240` | 119,923 | +1.16 | 5.03 | 26.35 | **−25.19** | 0.42 | 25.3% | 0/55/45 |
+| crypto | `sw1.0\|ar1.0\|time\|stop3.0\|hold240` | 450,385 | +0.32 | 1.45 | 16.00 | **−15.68** | 0.74 | 27.1% | 0/69/31 |
+
+Every market's winner is the **same structure**: clock exit at 240 bars behind a
+wide 3-ATR stop. No take-profit cell won anywhere. Gross is positive at t 5.0–6.8
+in three of four markets, which is the durable part: the signal is real and it
+reproduces across four unrelated markets.
+
+Ranked by fraction of its own friction recovered at 1m: FX 29.4%, NSE index 16.2%,
+NSE stock 4.5%, crypto 2.0%. Ranked by absolute gross bps the order flips to NSE
+index (+2.33), NSE stock (+1.16), FX (+0.47), crypto (+0.32). Long and short are
+both negative net in all four, so hard rule 5 is satisfied with no surviving
+one-sided variant. **At 15m, crypto overtakes everything** — see below.
+
+Taking each market at its **best feasible timeframe** with the I25-e filter, which
+is the fairest cross-market answer to "where does this pay most":
+
+| Market | best tf | best cell | n | gross | **net** | t | verdict |
+|---|---|---|---|---|---|---|---|
+| **crypto** | 15m | `md2.0\|ar1.0\|time\|stop3.0\|hold30` | 7,757 | +23.68 | **+7.68** | 1.99 | net-positive, fails 4 robustness checks |
+| fx | 60m | `md1.0\|ar0.0\|time\|stop3.0\|hold30` | 2,114 | +2.82 | **+1.25** | 0.94 | positive, not distinguishable from zero |
+| nse_stock | 15m | `md3.0\|ar1.0\|time\|stop3.0\|hold8` | 124 | +27.71 | +1.36 | 0.09 | n degenerate |
+| nse_index | 15m | — | 7 | — | ~0 | 0.00 | n degenerate |
+
+**Crypto is the answer to "which market makes most".** It is the only one with a
+net-positive, adequately powered cell, and it is not close: crypto's 15m cell has
+60x the trade count of NSE's and the only t-stat above 1.
+
+A structural caveat on the NSE rows, which is a limit of the design rather than a
+verdict on the market: **an NSE session holds 25 bars at 15m and exactly 7 at
+60m.** A k=3 fractal needs 7 bars and is only usable 3 bars after it forms, and
+this engine refuses to sweep a level from a previous session, so at 60m barely
+anything can fire (n=21 across 50 names over 3 years). NSE was genuinely tested at
+1m and 5m and is clearly negative there; at 15m and 60m it is **untested, not
+refuted**. Testing it would need cross-session levels, which is a different
+strategy (overnight gaps then carry the signal, cf. §26).
+
+### 39d. The one net-positive cell, and why it does not count
+
+`I25-e`, crypto, 15m bars, `md2.0|ar1.0|time|stop3.0|hold30`: first-touch sweep
+detection, keep only sweeps whose bar pierced the level by ≥2 ATR, require
+ATR(14)/ATR(240) ≥ 1.0, market entry next open, 3-ATR stop, clock exit at 30 bars
+(7.5 hours). n=7,757, 8.0 trades/day across 51 coins.
+
+| Metric | Value |
+|---|---|
+| gross | **+23.68 bps** (t 6.14) |
+| cost | 16.00 bps |
+| **net** | **+7.68 bps** (t 1.99) |
+| PF / win | 1.066 / 51.98% |
+| exit mix | 0% TP / 26% SL / **74% time** |
+| 2022 / 2023 / 2024 | **−4.91** / +20.30 (t 4.43) / +0.67 |
+| long / short | +16.74 (t 3.50) / **−7.36** (t −1.13) |
+| drop-top-10 of 51 coins | **−1.64** (t −0.39) |
+| net at 1.5x cost | **−0.32** |
+
+It clears net>0 and the crypto t≥1.5 bar, and fails everything else. Four
+independent robustness failures, not one gate technicality: the edge lives in
+2023, in 10 of 51 coins, on the long side only, and dies to a 50% cost increase.
+2023 was a crypto recovery year and a long-biased fade of downside sweeps is
+exactly what profits from it. **Recorded as the best variant found, not as a
+candidate. The OOS read was not spent on it.**
+
+Deeper filtering does not rescue it: `md3.0` raises gross to 20.48 but t falls to
+0.71, 2024 goes to −52.45, and drop-top-10 to −11.59. The apparent gain from
+tightening is n collapsing from 7,757 to 3,204.
+
+### 39e. Falsifiable predictions, scored
+
+| # | Prediction | Result |
+|---|---|---|
+| P1 | Sweep conditioning is load-bearing, A1 > A2 | **CONFIRMED**, and more strongly than stated: A1 beat every FVG arm |
+| P2 | FVG limit entry ≤ market entry | **CONFIRMED**; the plan expected a possible flip at 1m, it did not flip |
+| P3 | A3 (HTF bias filter) lowers t | **NOT RUN** — the cost gate fired first |
+| P4 | A4 (no TP/SL) carries most of the P&L | **CONFIRMED in shape**: clock exits beat TP/SL on the same signal in all four markets, and no TP cell won anywhere |
+| P5 | Win rate lands 48–56%, not 70–80% | **REFUTED both ways**: 25–27% on the 1m RR2/clock cells, 52% on the 15m clock cell. The folkloric figure is wrong and so was the plan's; an RR>1 exit mechanically produces sub-50% hit rates |
+
+### 39f. Exit mix, and the standing tension with the house style
+
+Reported up front per CLAUDE.md. The edge is drift that accumulates over roughly
+15–60 bars, not a bounce, so a clock exit beats TP/SL everywhere tested. **No
+take-profit cell won in any market at any timeframe.** The best cells run 0% TP,
+26–70% SL, 30–74% time.
+
+This is §15 again. Converting this signal to target-level or trailing stops
+removes the mechanism carrying its P&L, and trailing stops are already refuted
+twice (§8b, §11). Moot here since nothing survives, but it is one more datapoint
+that this repo's measurable edges keep landing on clock exits while the stated
+trading style is TL/SL/trailing-SL.
+
+### 39g. Engineering notes worth keeping
+
+- **`sizing_atr` memoised by `id(b)`.** CPython reuses object addresses after GC,
+  so a joblib worker processing symbols in sequence could receive a previous
+  symbol's ATR array — silently corrupting the vol-regime feature and throwing
+  IndexError when the stale array was longer. Cache now lives on the `Bars`
+  object. **Any per-object memo keyed by `id()` is a latent correctness bug in a
+  multi-symbol loop.**
+- **Detection threshold ≠ realized-value filter.** `sweep_buf` changes which bar
+  fires (a level survives shallow pierces); a filter on the realized depth of the
+  bar that did fire keeps first-touch detection and then selects violent sweeps.
+  Both are implementable, they select different samples, and they differ by 4x in
+  measured edge (5.82 vs 23.68 bps gross). Conflating them cost an hour.
+- **Quantile conditioning is soft lookahead.** The probe's "> p70" thresholds are
+  computed over the whole IS sample and are not knowable live. Absolute ATR-unit
+  thresholds are, and here they scored *better* — but the quantile version must
+  never be quoted as a result.
+- **Non-atomic cache writes corrupt under concurrency.** Three `_cache_i25`
+  parquet files were truncated to 4 bytes by racing workers, and one NSE grid ran
+  on 47 of 50 names before it was caught. Writes are now tmp+`os.replace`.
+  `find -size -1k` does not find 4-byte files on macOS (block rounding); use
+  `-size -1000c`.
+- **`pgrep -f <script>` in a wait loop matches the wait loop itself**, because the
+  shell's own command line contains the string. Such a loop never exits. Match on
+  the interpreter too (`pgrep -f "python3.11 .../i25_run.py"`).
+- **`M&M` breaks an unquoted shell symbol list** — `&` backgrounds the command and
+  silently truncates a 50-symbol run to 11. Quote symbol lists.
+- `test_i25.py` carries a truncation-based no-lookahead check: run on the full
+  series and on a prefix, and every trade closing inside the prefix must come back
+  bit-identical. Passes on both the FVG and market-entry arms.
+- `i25_data.py` is the reusable piece: one loader returning identical numpy
+  structs for NSE stock (CA-adjusted), NSE index, crypto and FX at any timeframe,
+  with a session-id field that carries NSE's 15:20 square-off, the FX weekend stop
+  and crypto's 24/7 continuity without the engine knowing which market it is on.
+  Any future multi-market bar study should start there.
+
+### 39h. What would have to be true to revisit
+
+Not a re-parameterisation of these grids; they are exhausted, and tightening the
+filter only trades n for noise. Two things would genuinely change the arithmetic:
+
+1. **A cheaper crypto round trip.** At 16 bps taker the 15m cell nets +7.68 and
+   dies at 1.5x stress. A validated maker-fill model near 5 bps would move it to
+   roughly +18 bps and make the robustness failures the only obstacle — but
+   `crypto_costs.MAKER_IS_UNVALIDATED` is True for a reason, and no maker-fill
+   model exists in this repo.
+2. **A reason for the 2023-only, long-only, 10-coin concentration.** If that is
+   regime rather than noise, the honest form of this idea is a regime-conditional
+   long-only crypto strategy, which is a different pre-registration and a
+   different ID.
+
+Both are vehicle and regime questions, not signal questions. The signal itself is
+settled: it exists, it is worth roughly 9% of one bar's ATR, and that is less than
+it costs to trade anywhere this repo can reach.
+
+### 39i. The OOS read, and the reason it was worth spending
+
+The 1m work (§39a–h) died on costs. Pushing to 15m bars, restricting to the long
+side (40 short cells, zero positive IS) and filtering on realized sweep depth
+produced a cell that looked genuinely good in-sample:
+
+`crypto | tf=15m | md2.0|ar1.0|long|time|stop5.0|hold30` — n 4,853, net **+25.88
+bps** (t 5.46), PF 1.257, win 56.4%, +17.88 at 1.5x cost stress, drop-top-10
+**+15.11** (t 2.94), and it beat a matched random-entry null by **+42.81 bps,
+z 10.68**. Five of six house gates, and the N0 control that killed I20-g and
+I20-h passed comfortably. Its one known IS failure (2022 negative) was declared
+in the pre-registration before the read.
+
+`docs/PREREG-I25-g.md` was locked with five pass criteria and five falsifiable
+predictions, then **exactly one OOS read (2025-01-01..2026-08-18) was spent.**
+
+**It failed all five.** OOS net −47.50 bps (t −5.00), *gross* −31.50 (t −3.32),
+drop-top-10 −62.67, and against the null it came in at −26.12, **z −4.46 on the
+wrong side**. A sign flip, not a decay, and not a cost problem.
+
+The decomposition is the finding. Alpha over the matched random-entry null, by
+year, across all five:
+
+| Year | edge over null | z | crypto tape |
+|---|---|---|---|
+| 2022 | −4.18 | −0.50 | bear |
+| 2023 | +62.42 | **+12.82** | recovery |
+| 2024 | +61.99 | **+7.44** | bull |
+| 2025 | −89.25 | **−10.44** | drawdown |
+| 2026 | +55.58 | **+7.47** | up |
+
+**|z| between 7 and 13 in both directions.** This is not a weak edge, and it is
+not noise — it is a large effect whose sign is set by the regime. Fading a swept
+low pays when the market mean-reverts and is actively harmful when it trends
+down, because the swept low simply keeps going. The two down-regimes (2022, 2025)
+are the two failures; the three up-regimes are all strongly positive.
+
+Corroborating this from the other side: **3 of 40 OOS short cells were
+net-positive (best +17.53)** — the first time short-side cells have paid anywhere
+in this repo — in exactly the window where the long side collapsed. That is the
+same fact seen from the mirror.
+
+Predictions scored: P1 refuted (OOS −47.50 vs a predicted +5..+45; by the
+prereg's own wording the IS number was selection noise). P2 refuted (z −4.46 vs
+predicted >3). P3 split (win 46.7% refuted, exit mix 81.6% clock confirmed).
+P4 refuted (short side paid OOS). **P5 confirmed emphatically** — the regime
+dependence was the one thing predicted correctly, and it turned out to be the
+whole story.
+
+**Lesson for the next idea.** A null control on the full sample can hide a
+sign-flipping edge: aggregated over 2022–24 this signal beat its null at z 10.68
+and still had a year of zero edge inside it. **Run the null per regime, not just
+pooled.** Had that been the IS bar, this cell would have been rejected before the
+OOS read was spent, because 2022 already showed z −0.50.
+
+The obvious follow-up — a regime detector that flips the *side* rather than
+gating entry — is a different mechanism. It needs its own ID, its own
+pre-registration and its own OOS read. **I25 is closed.**
+
+## 40. I26 — regime-conditional sweep fade (2026-08-25) — CONSUMED, OOS read SPENT and FAILED
+
+Successor to I25 (§39). Pre-registration: `docs/PREREG-I26.md`, locked before the
+read. Harness: `backtest/i25_core/` (`regime_sign` in `i25_engine.py`, grid `i26`
+in `i25_run.py`, null in `i25_null.py`). Results: `backtest/results/i25_i26_*.json`.
+
+**Verdict: DEAD, six of six pre-registered criteria failed. Together with §39i
+this closes the ICT sweep-fade idea across two independent OOS reads.**
+
+### 40a. The hypothesis, and why it deserved an ID
+
+§39i established that the sweep signal carries alpha of |z| 7–13 against a
+matched random-entry null **in both directions**, with only its sign tracking the
+regime. I25-g fixed the side long-only and was destroyed. I26 conditions the side
+on the sign of a trailing 960-bar return instead: uptrend ⇒ take swept-low fades
+(long), downtrend ⇒ take swept-high fades (short), disagreement ⇒ no trade.
+
+That is a different mechanism, so it took the next free ID rather than an eighth
+I25 letter. The direction of the fix came from I25's *OOS* evidence, not from
+fitting IS.
+
+### 40b. It passed everything IS, including the check I25 lacked
+
+`crypto | 15m | md2.0|ar1.0|fade|reg960|time|stop5.0|hold30`, n=3,085:
+net **+30.26 bps (t 5.01)**, gross +46.26, +22.26 at 1.5× cost, PF 1.302,
+win 55.2%, drop-top-10 +14.49 (t 2.29). **All six house gates passed** — the only
+cell in this whole line of work to do so. Two things I25-g could never manage:
+2022 positive (+16.76, it had been −29.43) and **both sides net-positive**
+(long +38.98 t 5.22, short +17.83 t 1.77), satisfying hard rule 5 by result
+rather than by exclusion.
+
+Per-year null control, the check whose absence cost I25 its read:
+
+| Year | edge over null | z |
+|---|---|---|
+| 2022 | +31.98 | **3.24** |
+| 2023 | +44.32 | **7.22** |
+| 2024 | +68.54 | **6.49** |
+| pooled | +47.44 | 9.74 |
+
+Every individual year beat its null, bear year included. The IS case was as
+strong as this repo's methodology can make one.
+
+### 40c. The OOS read killed it anyway
+
+| Metric | IS | OOS |
+|---|---|---|
+| n | 3,085 | 1,264 |
+| gross | +46.26 (t 7.66) | **−1.67 (t −0.19)** |
+| net | +30.26 (t 5.01) | **−17.67 (t −1.99)** |
+| drop-top-10 | +14.49 | −37.53 |
+| long / short | +38.98 / +17.83 | **−43.21 (t −3.27)** / −0.96 |
+| vs null pooled | +47.44 (z 9.74) | **−3.69 (z −0.51)** |
+| vs null 2025 / 2026 | — | **−27.49 (z −2.74)** / +26.89 (z +3.09) |
+
+Six of six criteria failed. P3, the central pre-registered test ("2025 must be
+positive or null-beating, else the regime switch is cosmetic"), failed at −40.84.
+
+### 40d. What two spent reads jointly prove
+
+| | IS net | OOS net | 2025 vs null | 2026 vs null |
+|---|---|---|---|---|
+| I25-g, fixed side | +25.88 (t 5.46) | −47.50 (t −5.00) | z **−10.44** | z +7.47 |
+| I26, regime-conditional | +30.26 (t 5.01) | −17.67 (t −1.99) | z **−2.74** | z +3.09 |
+
+The regime switch **worked in the predicted direction** — it cut 2025's
+anti-predictiveness from z −10.44 to z −2.74 and more than halved the OOS loss.
+It was not enough.
+
+The joint finding is the durable one: **whichever configuration wins in-sample,
+the out-of-sample window systematically favours a different one.** In this read
+the top three OOS cells were all `cont` (continuation) — the family IS selection
+scored at −20 to −37 bps and rejected. Same in §39i, where short cells paid OOS
+for the first time in repo history, in exactly the window the long side collapsed.
+A signal whose profitable configuration is only identifiable in hindsight is
+non-stationary, and non-stationary is untradeable regardless of how large the
+in-sample t-stat is.
+
+### 40e. Cross-market
+
+The I26 mechanism was run IS-only on the other three markets: **zero gate-passing
+cells out of 180** (fx 60m and 15m, nse_stock 15m and 5m, nse_index 15m). Closest
+was fx 60m at t 1.63, net +10.53, below the t≥2.0 FX bar. The nse_index top row
+(net +130 bps, t 2.79) is n=4 trades over three years and fails on sample size —
+a reminder to read n before net.
+
+### 40f. Lessons
+
+1. **Run the null per regime, not pooled** (from §39i). I26 applied it and still
+   died, which means it is necessary but nowhere near sufficient.
+2. **Passing every IS gate, including a per-year null at z 3–7, was not
+   predictive of OOS survival.** This is the strongest single caution in this
+   repo's history: the IS bar can be maxed out and still tell you nothing. Two
+   pre-registered reads on two mechanisms, both failed.
+3. **Deriving a fix from an OOS read does not immunise it.** I26's mechanism came
+   from I25's OOS evidence, which felt principled, and it still overfit.
+4. Do not chase the arm that happened to win OOS. Both reads ended with the
+   rejected family topping the OOS table; substituting it is the error
+   pre-registration exists to prevent.
+
+**The ICT sweep-fade idea is closed.** A third attempt needs a genuinely new
+information source, not another way to slice this one.
+
+## 41. I27 — walk-forward config switching on the sweep signal (2026-08-25) — NOT REGISTRABLE, no OOS read taken
+
+Harness: `backtest/i25_core/i27_wf.py`. Successor to §39/§40.
+
+### 41a. The gap in my own §40 conclusion
+
+§40d concluded that the sweep signal's winning configuration is "only
+identifiable in hindsight". That inference is wrong as stated. Hindsight is
+needed to pick a config for a *fixed* window; it is not needed if regimes
+**persist**, because then trailing data identifies the regime with no forward
+information at all. The regimes here last roughly a year each (2022 down,
+2023–24 up, 2025 down, 2026 up), so the claim was worth testing rather than
+asserting.
+
+I27 scores each candidate every `rebal` days on the trailing `lookback` days,
+using **only trades that had already closed** by the decision instant, then
+trades the winner forward. No trade in the track uses its own future.
+
+### 41b. Result — adaptive beats both fixed configs and is still not a strategy
+
+Crypto 15m, 51 coins, 2022-01-01..2026-08-18, `md2.0|ar1.0|stop5.0|hold30`,
+candidates {fade, cont}:
+
+| Config | n | net bps | t | per-year (22/23/24/25/26) |
+|---|---|---|---|---|
+| always-fade | 11,035 | −0.73 | −0.21 | — |
+| always-cont | 10,934 | −34.09 | −9.69 | — |
+| WF lb90 rb30 | 10,101 | −1.73 | −0.48 | −50/+12/−6/+10/+5 |
+| **WF lb180 rb60** | 10,135 | **+5.87** | 1.64 | −50/+20/+15/+24/−6 |
+| WF lb365 rb90 | 10,141 | −0.90 | −0.25 | −3/+20/+15/−11/−56 |
+
+Switching does add value: the best walk-forward beats always-fade by ~6.6 bps and
+always-cont by ~40. **It is still not registrable.** Net +5.87 bps at t 1.64
+fails the every-year gate (2022 −50, 2026 −6), the lookback was chosen after
+seeing all four variants, and the track runs across 2025–26, a window already
+read twice in §39i and §40. Nothing here is clean out-of-sample, and **no OOS
+read was spent** — there was no clean holdout left to spend one on.
+
+The failure mode is specific and worth recording: **the lag at regime turns costs
+more than the switch saves.** A 180-day lookback needs months to notice a turn,
+and the turns are exactly where the losses concentrate. Shorter lookbacks react
+faster and whipsaw instead (lb90 is negative, with 10 flips over 51 blocks).
+
+### 41c. The decisive test — it is 100% beta, 0% alpha
+
+Every variant to this point was directional, so every one carried market
+exposure. If the sign flips with the regime, the natural reading is that the
+"signal" IS the regime. That is testable directly: measure each trade's return
+**relative to the equal-weight move of the whole 51-coin universe over that
+trade's own holding window**. This is what a balanced long/short book earns; the
+shorts hedge the longs, so there is no extra hedge leg and cost stays 16 bps.
+
+Crypto 15m, IS 2022–24, `ar1.0|stop5.0|hold30`, both sides:
+
+| window | md | n | directional | t | **cross-sectional** | t |
+|---|---|---|---|---|---|---|
+| IS 2022–24 | 1.0 | 24,421 | −7.58 | −3.55 | −9.25 | −4.85 |
+| IS 2022–24 | 1.5 | 13,145 | −1.13 | −0.38 | −6.78 | −2.50 |
+| **IS 2022–24** | **2.0** | 7,658 | **+12.36** | **3.07** | **−0.30** | **−0.08** |
+| OOS 2025–26 | 2.0 | 3,384 | −31.08 | −4.85 | **−24.07** | **−5.24** |
+| **FULL 2022–26** | **2.0** | 11,035 | −0.73 | −0.21 | **−7.55** | **−2.44** |
+
+Cross-sectional per-year at md2.0: 2022 −12, 2023 +15, 2024 −12, 2025 −21,
+2026 −28. Four of five years negative.
+
+At the exact IS threshold where the directional book earns +12.36 bps at t 3.07,
+the beta-neutral book earns **−0.30 bps at t −0.08** — zero to two decimal places
+of t-stat. Over the full five years it is **−7.55 at t −2.44**, and out-of-sample
+**−24.07 at t −5.24**.
+
+So the finding is stronger than "no alpha". **The ICT sweep fade has NEGATIVE
+cross-sectional alpha: the coins it selects underperform the universe.** Its
+entire apparent edge was market beta, and its actual coin-selection content is
+worse than picking at random. Checked in all three windows, so this is not a
+single-window artifact.
+
+This single number explains every earlier result at once:
+
+- why the sign flips by regime (the sign *is* the regime: 2022 and 2025 down,
+  2023/24/26 up);
+- why I25-g and I26 both looked excellent IS and inverted OOS (they were fitting
+  which way the market went in the fitting window);
+- why beating a random-entry null at z 9.74 was not evidence of skill — the null
+  randomises *entry timing* but the real book and the null both carry beta, so
+  the comparison rewards market timing, which does not persist;
+- why the walk-forward in §41b lands at break-even (timing beta with a lag);
+- why no cost model or timeframe could rescue it: there was never an alpha to pay
+  costs out of, and the selection component was negative.
+
+**Methodology lesson, and the most transferable thing in §39–§41: a random-entry
+null does NOT establish alpha for a directional book.** It controls for entry
+timing, not for market exposure. The beta-neutral (cross-sectional) test is the
+one that separates skill from exposure, it costs one extra column of arithmetic,
+and it would have killed this idea before either OOS read was spent. Run it
+first, on any directional strategy, in any market.
+
+### 41d. Where this leaves the idea
+
+Nine mechanisms have now been tested on this one signal: the source FVG spec,
+risk scaling, conditioned market entry, timeframe escalation, realized-depth
+filtering, side selection, regime-conditional side, adaptive switching, and
+cross-sectional neutralisation. Two earned pre-registered OOS reads and both
+failed.
+
+The idea is closed, and §41c says why rather than merely that: **the sweep fade
+carries no cross-sectional alpha at all.** What looked like a signal was market
+exposure, timed. You cannot build a strategy out of it because there is nothing
+in it to build with. A tenth slice of the same information is pointless; a new
+information source is the only way forward.
