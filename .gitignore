@@ -38,6 +38,9 @@ backtest/data/crypto_perp_1h/
 backtest/data/crypto_quarterly_1h/
 backtest/data/crypto_spot_1h/
 backtest/data/crypto_spot_1h_wide/
+backtest/data/crypto_daily_majors/
+backtest/data/nas100_1h.csv.gz
+backtest/data/_cache_i25/
 
 # Dhan token lives in ~/.dhan_token.txt — never in repo
 dhan_token.txt
@@ -49,3 +52,6 @@ out/
 .claude/
 .codegraph/
 CLAUDE.local.md
+
+# Generated panels (rebuilt by backtest/i16_panel.py)
+backtest/data/*.parquet

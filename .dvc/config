@@ -1,0 +1,4 @@
+[core]
+    remote = ulozto
+['remote "ulozto"']
+    url = ulozto:trading-data
