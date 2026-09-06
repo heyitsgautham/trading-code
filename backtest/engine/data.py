@@ -5,6 +5,13 @@ load_1m(defaults) / resample are EXACT ports of backtest.py (parity-critical —
 do not "improve"). session_filter=True adds the 09:15-15:25 keep filter the
 st_* scripts used.
 
+Index spot fallback (opt-in by data presence, 2026-08-24): if a symbol has no
+data/1m/<SYM>.csv.gz but data/idx_1m/<SYM>.parquet exists (DATA-INVENTORY §7,
+NIFTY/BANKNIFTY/FINNIFTY/INDIAVIX), load_1m serves it on the SAME normalized
+frame as stocks: epoch-seconds UTC -> naive IST via +19800 (identical to the
+dhan options loader), sorted. Indices have no CA events; muhurat/cache flags
+behave exactly as for stocks.
+
 Phase-2 loader hardening (all opt-in flags; runner defaults them ON for new
 configs, parity configs pin them off):
   cache=True          parquet mirror of the gz (22x faster read, benchmarked
@@ -40,6 +47,9 @@ SEC_BHAVDATA_DIR = HERE / "data" / "sec_bhavdata"      # [not in git] re-derivab
 FO_SECBAN_DIR = HERE / "data" / "fo_secban"            # [not in git] re-derivable
 IND_CLOSE_DIR = HERE / "data" / "ind_close"            # [not in git] re-derivable
 
+IDX_DIR = HERE / "data" / "idx_1m"                     # [not in git] index spot 1m
+IST_OFFSET = 19800          # epoch s UTC -> naive IST (same convention as options)
+
 MUHURAT_GLITCH_DATE = ddate(2024, 11, 1)
 
 # alert-system indicators importable for signal fns (backtest-live parity)
@@ -58,21 +68,35 @@ def ca_events(sym):
     return list(zip(rows["date"], rows["factor"]))
 
 
+def _load_idx(sym):
+    """idx_1m parquet -> the exact frame shape load_1m returns for stocks:
+    naive IST `datetime` + open/high/low/close/volume, sorted. The source is
+    already parquet, so the cache layer does not apply."""
+    df = pd.read_parquet(IDX_DIR / f"{sym}.parquet")
+    df["datetime"] = pd.to_datetime(df["timestamp"] + IST_OFFSET, unit="s")
+    df = df[["datetime", "open", "high", "low", "close", "volume"]]
+    return df.sort_values("datetime").reset_index(drop=True)
+
+
 def _load_raw(sym, cache):
     gz = DATA_DIR / f"{sym}.csv.gz"
-    if cache:
-        CACHE_DIR.mkdir(parents=True, exist_ok=True)
-        pq = CACHE_DIR / f"{sym}.parquet"
-        if pq.exists() and pq.stat().st_mtime >= gz.stat().st_mtime:
-            return pd.read_parquet(pq)
-        df = pd.read_csv(gz, parse_dates=["datetime"]).sort_values("datetime") \
-               .reset_index(drop=True)
-        tmp = pq.with_suffix(f".tmp{os.getpid()}")     # atomic publish — concurrent
-        df.to_parquet(tmp)                             # runs must never read a
-        os.replace(tmp, pq)                            # half-written cache file
-        return df
-    return pd.read_csv(gz, parse_dates=["datetime"]).sort_values("datetime") \
-             .reset_index(drop=True)
+    if gz.exists():
+        if cache:
+            CACHE_DIR.mkdir(parents=True, exist_ok=True)
+            pq = CACHE_DIR / f"{sym}.parquet"
+            if pq.exists() and pq.stat().st_mtime >= gz.stat().st_mtime:
+                return pd.read_parquet(pq)
+            df = pd.read_csv(gz, parse_dates=["datetime"]).sort_values("datetime") \
+                   .reset_index(drop=True)
+            tmp = pq.with_suffix(f".tmp{os.getpid()}")     # atomic publish — concurrent
+            df.to_parquet(tmp)                             # runs must never read a
+            os.replace(tmp, pq)                            # half-written cache file
+            return df
+        return pd.read_csv(gz, parse_dates=["datetime"]).sort_values("datetime") \
+                 .reset_index(drop=True)
+    if (IDX_DIR / f"{sym}.parquet").exists():              # index spot fallback
+        return _load_idx(sym)
+    raise FileNotFoundError(f"no 1m data for {sym} (neither data/1m nor idx_1m)")
 
 
 def load_1m(sym, ca_adjust=False, muhurat_filter=False, cache=True):

@@ -111,13 +111,18 @@ def execute(cfg, config_dir, log=print):
         from .options import simulate_option_intraday
         if cfg["costs"]["route"] != "options_premium":
             raise ValueError("instrument=option needs costs route options_premium")
+        if exit_type not in ("prem_sl_tp", "eod", "next_open"):
+            raise ValueError(f"instrument=option: unknown exit type {exit_type}")
         p = {"side": instrument.get("side", "CALL"),
              "flag": instrument.get("flag", "MONTH"),
              "exit_type": exit_type,
              "sl": cfg["exit"].get("sl", 0.40), "tp": cfg["exit"].get("tp", 1.00),
              "min_premium": instrument.get("min_premium", 0.5),
              "sq_time": _t(cfg["entry"].get("squareoff", "15:15")),
-             "rt_costs": route["fn"], "log": log}
+             "rt_costs": route["fn"], "log": log,
+             # premium slippage is opt-in: slippage_bp>0 makes option buys pay
+             # (1+slip) and sells receive (1-slip); 0 reproduces legacy numbers
+             "slip": slip if cfg["slippage_bp"] > 0 else 0.0}
         sim = simulate_option_intraday
     elif exit_type == "next_open":
         if route["style"] != "roundtrip":

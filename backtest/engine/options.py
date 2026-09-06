@@ -43,7 +43,7 @@ _bhav_cache = OrderedDict()
 
 
 def bhav_day(date):
-    """Stock-options frame for a date (or None on holiday/missing)."""
+    """Stock+index-options frame for a date (or None on holiday/missing)."""
     key = str(date)
     if key in _bhav_cache:
         _bhav_cache.move_to_end(key)
@@ -53,7 +53,7 @@ def bhav_day(date):
     if f.exists():
         df = pd.read_csv(f, usecols=["FinInstrmTp", "TckrSymb", "XpryDt",
                                      "StrkPric", "OptnTp", "ClsPric"])
-        df = df[df["FinInstrmTp"] == "STO"]
+        df = df[df["FinInstrmTp"].isin(["STO", "IDO"])]
     _bhav_cache[key] = df
     if len(_bhav_cache) > 40:
         _bhav_cache.popitem(last=False)
@@ -132,14 +132,61 @@ class SymbolOptions:
 
 
 # ---------------- intraday option simulation ----------------
+NEXT_OPEN_CUTOFF = pd.Timestamp("09:16").time()   # exit print must be >= 09:16 IST
+LATE_EXIT_LIMIT = pd.Timestamp("15:15").time()
+OVERNIGHT_HORIZON_DAYS = 10   # calendar days to search for the next session
+
+
+def _overnight_exit(sym, opts, strike, side, entry_date, day_path):
+    """Exit fill for instrument=option + exit=next_open. The contract
+    (strike+side fixed at entry) is tracked across all offset files into the
+    NEXT session; exit at the FIRST real print >= 09:16 IST of that session.
+    Degraded fills (never synthesized):
+      - prints exist next session but none between 09:16 and 15:15 ->
+        that day's LAST print, flag late_exit=True
+      - no prints at all after entry day, or the contract's front expiry has
+        passed (rolling series would otherwise serve a SUCCESSOR contract's
+        prints) -> entry-day last print, flag stuck=True
+    Returns (premium, ts, reason, late_exit, stuck).
+    """
+    def _stuck():
+        last = day_path.iloc[-1]
+        return float(last["close"]), pd.Timestamp(last["ist"]), "stuck", False, True
+
+    after = opts.contract_rows(
+        strike, side,
+        pd.Timestamp(str(entry_date)) + pd.Timedelta(days=1),
+        pd.Timestamp(str(entry_date)) + pd.Timedelta(days=OVERNIGHT_HORIZON_DAYS))
+    if after.empty:
+        return _stuck()
+    nd = after["ist"].iloc[0].date()
+    expiry = front_expiry(sym, entry_date)
+    if expiry is not None and pd.Timestamp(nd) > pd.Timestamp(expiry).normalize():
+        return _stuck()
+    day2 = after[after["ist"].dt.date == nd]
+    early = day2[(day2["ist"].dt.time >= NEXT_OPEN_CUTOFF)
+                 & (day2["ist"].dt.time <= LATE_EXIT_LIMIT)]
+    if len(early):
+        r = early.iloc[0]
+        return float(r["open"]), pd.Timestamp(r["ist"]), "next_open", False, False
+    r = day2.iloc[-1]
+    return float(r["close"]), pd.Timestamp(r["ist"]), "late_exit", True, False
+
+
 def simulate_option_intraday(sym, df, p):
     """Spot esig on closed 15m bar i -> buy the option at bar i+1's first
     minute (real 1m open), exit on premium sl/tp checked at 15m closes of the
     tracked contract, square off at the 15:15 bar (first trade >= 15:15, else
     the day's last print). One trade per day (first signal).
 
-    p: side ("CALL"/"PUT"), exit_type ("prem_sl_tp"|"eod"), sl, tp,
-       rt_costs(bv, sv), sq_time (pd time), opts (SymbolOptions), log(fn).
+    exit_type "next_open" instead holds PAST the square-off and exits at the
+    first print >= 09:16 IST of the contract's next session (see
+    _overnight_exit for degraded-fill flags). Entries stay intraday-signal-
+    driven; one trade per symbol-day and no overlapping positions.
+
+    p: side ("CALL"/"PUT"), exit_type ("prem_sl_tp"|"eod"|"next_open"), sl, tp,
+       slip (premium slippage fraction; 0 = legacy fills), rt_costs(bv, sv),
+       sq_time (pd time), opts (SymbolOptions), log(fn).
     """
     esig = df["esig"].to_numpy()
     dt = df["datetime"]
@@ -147,10 +194,14 @@ def simulate_option_intraday(sym, df, p):
     times = dt.dt.time.to_numpy()
     opts, side = p["opts"], p["side"]
     sq_time = p["sq_time"]
+    slip = float(p.get("slip") or 0.0)
 
     trades, used, skipped = [], set(), 0
+    busy_until = None          # date a held overnight position blocks re-entry
     for i in range(1, len(df)):
         if esig[i - 1] != 1 or dates[i] != dates[i - 1] or dates[i] in used:
+            continue
+        if busy_until is not None and dates[i] <= busy_until:
             continue
         if times[i] >= sq_time:
             continue
@@ -174,6 +225,7 @@ def simulate_option_intraday(sym, df, p):
         sq_ts = pd.Timestamp(str(dates[i])) + pd.Timedelta(hours=sq_time.hour,
                                                            minutes=sq_time.minute)
         exit_prem, exit_ts, reason = None, None, "eod"
+        late_exit = stuck = False
         if p["exit_type"] == "prem_sl_tp":
             for b, c in closes.items():
                 if b < ts.floor("15min") or b >= sq_ts:
@@ -183,6 +235,9 @@ def simulate_option_intraday(sym, df, p):
                     exit_prem, exit_ts = float(c), b + pd.Timedelta(minutes=15)
                     reason = "stop" if pct <= -p["sl"] else "target"
                     break
+        elif p["exit_type"] == "next_open":
+            exit_prem, exit_ts, reason, late_exit, stuck = _overnight_exit(
+                sym, opts, K, side, dates[i], path)
         if exit_prem is None:                       # square off
             after = path[path["ist"] >= sq_ts]
             if len(after):
@@ -190,17 +245,26 @@ def simulate_option_intraday(sym, df, p):
             else:                                   # thin series: last print
                 exit_prem, exit_ts = float(path["close"].iloc[-1]), path["ist"].iloc[-1]
             reason = "squareoff" if reason == "eod" else reason
-        bv, sv = entry_prem * lot, exit_prem * lot
+        entry_fill, exit_fill = entry_prem * (1 + slip), exit_prem * (1 - slip)
+        bv, sv = entry_fill * lot, exit_fill * lot
         gross = sv - bv
         costs = p["rt_costs"](bv, sv)
-        trades.append({
+        trade = {
             "symbol": sym, "dir": "LONG", "opt_side": side, "strike": K,
             "entry_time": str(ts), "exit_time": str(exit_ts),
-            "entry_px": entry_prem, "exit_px": exit_prem, "qty": lot,
+            "entry_px": entry_fill, "exit_px": exit_fill, "qty": lot,
             "gross": gross, "costs": costs, "net": gross - costs,
             "net_bps": 1e4 * (gross - costs) / bv,
             "pct_prem": 100 * (gross - costs) / bv, "exit_reason": reason,
-        })
+        }
+        if p["exit_type"] == "next_open":
+            trade.update({
+                "hold_days": (pd.Timestamp(exit_ts.date())
+                              - pd.Timestamp(str(dates[i]))).days,
+                "late_exit": late_exit, "stuck": stuck,
+            })
+            busy_until = exit_ts.date()
+        trades.append(trade)
         used.add(dates[i])
     if skipped:
         p["log"](f"  {sym}: {skipped} signals skipped (no real premium at entry "
