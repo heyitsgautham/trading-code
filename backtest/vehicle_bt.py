@@ -31,6 +31,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import i6_costs as ic
 from engine.costs import futures_rt, delivery_btst_rt, intraday_equity_fill
+from engine.data import load_1m, resample
 
 ROOT = Path(__file__).resolve().parent
 DATA, RES = ROOT / "data", ROOT / "results"
@@ -42,6 +43,63 @@ def load_stream(tiers):
     ev = json.loads(gzip.open(RAW).read())["baseline"]
     tr, _ = ic.reprice(ev, ic.pit_ranks(), base_bp=3.0, max_rank=MAXRANK, tiers=tiers)
     return sorted(tr, key=lambda t: t["entry_time"])
+
+
+# ---------------------------------------------------------- cash-intraday ---
+def intraday_rt(buy_val, sell_val):
+    """Roundtrip adapter over the per-fill cash-intraday cost fn, same call
+    shape as futures_rt/delivery_btst_rt so it drops into priced() unchanged."""
+    return intraday_equity_fill(buy_val, True) + intraday_equity_fill(sell_val, False)
+
+
+_bar1515_cache = {}
+
+
+def bar_1515(sym):
+    """{'YYYY-MM-DD': open px of that day's 15:15 15m bar}, cached per symbol.
+
+    ponytail: reuses engine.data's own load_1m/resample (the exact functions
+    smc_bt.prep uses) instead of re-deriving 15m bars a second way -- one
+    session_filter=True resample gives every day's last full bar for free.
+    """
+    if sym not in _bar1515_cache:
+        df = resample(load_1m(sym, ca_adjust=True, muhurat_filter=True, cache=True),
+                      15, session_filter=True)
+        r = df[df["datetime"].dt.time == datetime.strptime("15:15", "%H:%M").time()]
+        _bar1515_cache[sym] = dict(zip(r["datetime"].dt.strftime("%Y-%m-%d"), r["open"]))
+    return _bar1515_cache[sym]
+
+
+def squareoff_1515(trades):
+    """I6-family trades hold overnight to next-day open ('time' exits, ~96% of
+    the stream) or hit SL/TP intraday on the entry day itself (bracket_walk in
+    smc_bt.simulate never looks past that day's close, so those exits are
+    already <=15:15 and pass through untouched). This forces every 'time' exit
+    to the ENTRY day's 15:15 bar instead of the next day's open -- the cash-
+    intraday route's decisive re-pricing. Same 3bp-embedded-price convention
+    the source dumps use, so i6_costs.reprice's back-out/reapply step still
+    works unmodified on the result.
+
+    ponytail: fill = that bar's OPEN (the price prevailing AT 15:15), exactly
+    the convention smc_bt already uses for its own next-day-open time exits --
+    not a real order-book match, but the same approximation as everywhere else
+    in this repo's clock exits.
+    Returns (transformed_trades, n_dropped_missing_1515_bar).
+    """
+    out, dropped = [], 0
+    for t in trades:
+        if t.get("reason") != "time":
+            out.append(t)
+            continue
+        date = t["entry_time"][:10]
+        px = bar_1515(t["sym"]).get(date)
+        if px is None:
+            dropped += 1
+            continue
+        d = t["dir"]
+        out.append(dict(t, exit=px * (1 - d * 3e-4), exit_time=f"{date} 15:15:00",
+                         reason="sqoff1515"))
+    return out, dropped
 
 
 def lot_sizes():
@@ -102,6 +160,38 @@ def cmd_cmp():
     c = intraday_equity_fill(1e5, True) + intraday_equity_fill(1e5, False)
     print(f"  {'cash intraday':22s} Rs{c:7.2f} = {c/1e5*1e4:6.2f} bps  (not reachable: "
           "I6 holds overnight)")
+
+
+# ------------------------------------------------------------ intraday -----
+def cmd_intraday():
+    """I6 alone, forced 15:15 same-day square-off vs the registered overnight
+    hold -- the family-wide version (I2/I4/I5 too) is equity_route_cmp.py,
+    which reuses squareoff_1515/intraday_rt defined above."""
+    ev = json.loads(gzip.open(RAW).read())["baseline"]
+    sq, dropped = squareoff_1515(ev)
+    print(f"I6: {len(ev)} raw trades, {dropped} dropped (no 15:15 bar) before PIT-160/tier repricing.\n")
+
+    pit, one = ic.pit_ranks(), lambda t: 100_000
+    hdr = (f"{'route':20s} | {'IS n':>5s} {'IS gr':>6s} {'IS net':>7s} {'IS t':>6s}"
+           f" | {'OOS n':>5s} {'OOS gr':>7s} {'OOS net':>8s} {'OOS t':>6s}")
+    print(hdr); print("-" * len(hdr))
+    for lbl, src, tiers, cf in [
+        ("stock futures", ev, ic.TIERS, futures_rt),
+        ("cash delivery/BTST", ev, ic.TIERS_CASH, delivery_btst_rt),
+        ("cash intraday@15:15", sq, ic.TIERS_CASH, intraday_rt),
+    ]:
+        tr, _ = ic.reprice(src, pit, base_bp=3.0, max_rank=MAXRANK, tiers=tiers)
+        net_rows, gross_rows = [], []
+        for t in tr:
+            n = one(t); qty, d = n / t["entry"], t["dir"]
+            bv, sv = ((t["entry"] * qty, t["exit"] * qty) if d > 0
+                      else (t["exit"] * qty, t["entry"] * qty))
+            gross = d * (t["exit"] - t["entry"]) * qty
+            net_rows.append(((gross - cf(bv, sv)) / n * 1e4, t["entry_time"][:4]))
+            gross_rows.append((gross / n * 1e4, t["entry_time"][:4]))
+        ni, no = split(net_rows); gi, go = split(gross_rows)
+        print(f"{lbl:20s} | {ni[0]:5d} {gi[1]:6.1f} {ni[1]:7.1f} {ni[2]:6.2f}"
+              f" | {no[0]:5d} {go[1]:7.1f} {no[1]:8.1f} {no[2]:6.2f}")
 
 
 # --------------------------------------------------------------- lots -------
@@ -233,12 +323,14 @@ def cmd_basis():
 def run_check():
     """cmp's futures/Rs1L arm must reproduce I6's registered figures."""
     i, o = split(priced(load_stream(ic.TIERS), futures_rt, lambda t: 100_000))
-    for got, want, name in [(i[1], 15.8, "IS net"), (i[2], 4.04, "IS t"),
-                            (o[1], 17.6, "OOS net"), (o[2], 3.32, "OOS t")]:
+    # Post-Budget-2026 STT (futures sell-side 0.02% -> 0.05%, eff. 2026-04-01).
+    # Pre-hike literals were IS 15.8/4.04, OOS 17.6/3.32; see STRATEGY-REGISTRY.md.
+    for got, want, name in [(i[1], 12.8, "IS net"), (i[2], 3.27, "IS t"),
+                            (o[1], 14.6, "OOS net"), (o[2], 2.75, "OOS t")]:
         assert abs(got - want) < 0.06, f"{name}: {got:.2f} != registry {want}"
     assert i[0] == 1886 and o[0] == 846, f"n drift: {i[0]}/{o[0]} != 1886/846"
     c = delivery_btst_rt(1e5, 1e5) - futures_rt(1e5, 1e5)
-    assert 19 < c / 1e5 * 1e4 < 21, "delivery-vs-futures gap should be ~20 bps (STT)"
+    assert 16 < c / 1e5 * 1e4 < 18, "delivery-vs-futures gap should be ~17 bps (STT, post-hike)"
     print(f"OK - reproduces I6 registry figures (IS {i[1]:.1f}/{i[2]:.2f}, "
           f"OOS {o[1]:.1f}/{o[2]:.2f}); delivery costs {c/1e5*1e4:.1f} bps more than futures")
 
@@ -246,10 +338,11 @@ def run_check():
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("cmd", nargs="?", choices=["cmp", "lots", "basis"])
+    p.add_argument("cmd", nargs="?", choices=["cmp", "lots", "basis", "intraday"])
     p.add_argument("--check", action="store_true")
     a = p.parse_args()
     if a.check or not a.cmd:
         run_check()
     else:
-        {"cmp": cmd_cmp, "lots": cmd_lots, "basis": cmd_basis}[a.cmd]()
+        {"cmp": cmd_cmp, "lots": cmd_lots, "basis": cmd_basis,
+         "intraday": cmd_intraday}[a.cmd]()
