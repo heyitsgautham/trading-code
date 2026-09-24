@@ -4791,3 +4791,283 @@ carries no cross-sectional alpha at all.** What looked like a signal was market
 exposure, timed. You cannot build a strategy out of it because there is nothing
 in it to build with. A tenth slice of the same information is pointless; a new
 information source is the only way forward.
+
+---
+
+## 42. Binance funding/basis carry, answering `ksi-plans/arbitrage-binance.md` (2026-09-21) — DEAD for capital, I15 CONSUMED at the IS gate
+
+Full write-ups: `docs/CRYPTO-CARRY-VERDICT.md` (synthesis) and
+`docs/CRYPTO-CARRY-REALITY.md` (measurements). Supporting numbers in
+`backtest/results/quarterly_perp_spread_study.md`, `i15_is_sweep.md`,
+`perm_hedge_is.md`, `funding_snipe_is.md`, `carry_capital_sweep.md`.
+No OOS read was spent anywhere in this work.
+
+The plan file describes I9 and I12, already DEAD for capital on capital
+efficiency rather than on signal. This session tested seven things those two
+runs did not, and the trade still does not pay.
+
+**Real Binance fees, bps of gross notional per round trip.** Spot+perp 15.0
+taker and 12.0 maker. Perp+quarterly 10.0 taker and 4.0 maker. Quarterly held
+to delivery 7.5-10.0, with no extra fee leg because settlement is the close.
+Fees turned out to matter far less than expected: on the I12 stream a fee-tier
+step moves excess return by 0.3 to 2 points a year while a leverage step moves
+it by 5 to 15. Breakeven round trip is 30.8 bps against 15 bps of real taker
+cost, so the result does not depend on maker fills. That matters because
+`crypto_costs.py` sets `MAKER_IS_UNVALIDATED = True` and this repo has no
+maker-fill model anywhere.
+
+**I15 is now CONSUMED, rejected at the IS gate, OOS never read.**
+`docs/PREREG-I15.md` proposed replacing the expensive spot leg with a quarterly
+futures leg. Two independent methods killed it and they agree. A descriptive
+measurement over 36 BTC/ETH contracts 2022Q1-2026Q2 at three entry horizons
+(108 observations) shows a futures-only book held to settlement earns exactly
+realised funding minus basis at entry, path independent, and the net median is
+NEGATIVE at every horizon: -0.93% at 90 DTE, -1.40% at 60, -0.98% at 30, with
+only 36-42% of observations positive. The locked 64-cell I15 grid then died at
+step 1 on trade count, best cell n=22 against a floor of 30. Binance lists
+quarterly contracts for BTCUSDT and ETHUSDT only, so even a real premium could
+never diversify past two correlated names.
+
+**The general result, and the only part worth remembering.** A delta-neutral
+crypto carry book is a synthetic dollar deposit. Compare the quarterly basis
+against SOFR over the same window and the difference is +1.69 points in 2022
+and -0.12 in 2023. The carry is the dollar risk-free rate wearing a crypto
+costume, which is why no fee tier, no structure and no leverage step rescues
+it. Exactly one configuration clears an Indian hurdle rate before tax, and it
+gets there through 3x leverage rather than through any edge. Under the most
+likely reading of Indian VDA tax law that configuration inverts into a large
+loss, because the realised leg is taxed while the unrealised hedge leg is not.
+
+**What survives as reusable knowledge.** The pooled cross-margined book's worst
+adverse mark across both the May 2022 LUNA collapse and the November 2022 FTX
+failure was 0.1133% of gross notional, giving a maximum safe leverage of 21.96x
+against the 3x actually used. So the structure is genuinely robust; it is the
+return that is absent, not the risk control.
+
+**Data defect found and still open:** `backtest/data/crypto_perp_1h/BANANAUSDT.csv.gz`
+is corrupted and breaks I12 replays, which is why a replay returned n=156
+against the published n=179.
+
+---
+
+## 43. The `ksi-plans/` sweep — seven plans, four markets, zero survivors (2026-09-21)
+
+Owner instruction: work through every plan in `ksi-plans/`, backtest each on
+every applicable market, register only profitable iterations. Seven plans ran
+(the eighth, `arbitrage-binance.md`, is §42). Six single-strategy plans plus
+the combinations file. Every one is DEAD. One OOS read was spent and failed.
+
+Markets available and their house round-trip costs, which decide most of what
+follows: nse_stock 26.35 bps, nse_index 14.35, crypto 16.0, fx ~1.0.
+
+### 43a. Verdict table
+
+| plan | markets tested | decisive number | killed by |
+|---|---|---|---|
+| `fvg.md` | 4 | best gross fill +1.16 to +1.32 bps; net -19.5 to -22.7 | no gross edge, then cost by ~20x |
+| `ifvg.md` | 4 | IS alpha real, overlap-adj t 0.6-1.0; **OOS -7.61 bps t -1.50** | overlap-inflated t, then OOS |
+| `opening-range-bracket.md` | 4 | NSE gross +7.74 vs 12-15 hurdle; FX best +0.29 t 1.03 | no gross edge anywhere |
+| `vwap-mean-reversion.md` | 4 | gross -0.85 to +1.64 across all 18 cells | no gross edge anywhere |
+| `vix-mean-reversion.md` | nse_index | excess over buy-and-hold +9.5 bps t 0.49, n 18-36 | 100% index beta |
+| `pead.md` | NSE equity | surprise proxy unbuildable; EAR version beta-neutral -26.11 t -1.26 | data, then beta |
+| `combinations.md` | see §43g | see §43g | parentage |
+
+### 43b. `fvg.md` — standalone FVG fill, and a control-bias trap worth recording
+
+The plan asked whether the gap fill adds or destroys edge when run as a fully
+standalone signal, the one arrangement §10, §39b and §12's `ab110` never tested.
+Answer: it destroys, a fourth independent confirmation.
+
+The trap is the part worth keeping. The first pass measured the no-wait control
+only over gaps that eventually FILLED, which made the control read -9.08 / -15.73
+/ -28.03 bps on nse_stock at t -39 / -42 / -35, and crypto at t -138. Those
+numbers said the fill entry beat the control by 10-40 bps in every market, which
+would have contradicted §10 and §39b. It was selection bias: a gap fills only when
+price moves back against the direction it points, so restricting the control to
+filled gaps conditions it on an adverse move and drives it negative by
+construction. **A control sample whose n equals the treatment sample's n is the
+tell.** The corrected control runs over every formed gap.
+
+Corrected, IS, gross, fill vs unconditioned control (fwd5/fwd15/fwd60 bps):
+
+| market | fill | control |
+|---|---|---|
+| nse_stock | +1.16 / +1.32 / -1.03 | **+2.97 / +5.11 / +4.54** |
+| nse_index | +1.07 / +0.18 / -0.76 | **+1.19 / +1.58 / +2.02** |
+| crypto | -0.14 / -0.07 / +0.04 | -1.65 / -0.01 / -1.04 |
+| fx | +0.15 / +0.07 / -0.16 | -0.17 / -0.23 / -0.55 |
+
+Base rate worth knowing: **87-90% of formed gaps trade back into their own zone
+within 40 bars** in every market. That high fill rate is why dropping the
+never-filled 10-13% cost almost no sample size while injecting a large bias.
+
+### 43c. `ifvg.md` — the one signal with real alpha, killed by overlap then by OOS
+
+§12's `ab001` prior reproduced cleanly standalone. On nse_stock liquid-50 long,
+gross forward return rises monotonically with horizon while cost stays fixed per
+trade, and the cross-sectional alpha rises with it:
+
+| hold (15m bars) | n | gross | net | alpha | alpha t |
+|---|---|---|---|---|---|
+| 26 | 16,314 | 13.9 | -12.46 | +6.40 | 3.67 |
+| 50 | 11,167 | 27.8 | +1.47 | +11.38 | 3.83 |
+| 100 | 6,764 | 44.8 | +18.49 | +23.43 | 4.51 |
+| 150 | 4,856 | 68.2 | +41.81 | +34.41 | 4.60 |
+| 200 | 3,785 | 86.9 | +60.50 | +44.83 | 4.68 |
+
+Alpha holds at ~50% of gross at every horizon, so half is market and half is
+selection. Removing the stop is what turns it positive: the same signal reads
+-20 to -24 net with the plan's gap-edge stop attached, and no stop width gets the
+fire rate under 20% (70.5% at 3x ATR, 56.2% at 5x, 40.0% at 8x). The plan's
+bracket is a clock exit wearing a stop-loss costume.
+
+**Two checks killed it.** Overlap-adjusted t (§23d method) sits at 0.6-1.0 at
+every horizon, never near the 2.0 selection bar: the IS window holds only 90-690
+effectively independent observations behind 3,785-16,314 nominal trades, a 5-6x
+deflation against I12's 3x. And per-year alpha t decays monotonically, 7.3-7.6 in
+2022 down to 1.3-1.6 in 2024, so the significance sits in the first year.
+
+The OOS read was then SPENT and FAILED: liquid-50 n 4,506, net **-7.61 bps
+t -1.50**, both OOS years negative (2025 -0.07, 2026 -22.22), drop-top-10 -18.64
+at t -3.67. Full-210 fails the same way at -5.24 t -1.88. Short side stays dead
+everywhere (OOS -17.93 t -3.85).
+
+**The most instructive number in the whole session:** OOS beta-neutral alpha is
+**+35.30 bps at naive t 7.15**, deflating to ~1.44 under the same §23d correction.
+So the signal really does carry universe-relative selection content, out of
+sample, and it still loses money, because gross directional return of +18.74
+cannot cover a 26.35 bps round trip. Real alpha is not the same as a tradeable
+edge when the alpha is smaller than the toll.
+
+### 43d. Crypto IFVG is the §41c signature again
+
+Crypto gross climbs with horizon to +34.97 bps at h400 and net reaches +18.97,
+which looks like a winner until the alpha column is read: **-11.5 / -23.9 / -44.3
+/ -93.2 / -184.4 bps at t -9 to -12**, getting worse with horizon. That is 100%
+market beta with actively NEGATIVE selection content, exactly what §41c found on
+I27. Same trigger, opposite sign of selection content on NSE and on crypto.
+
+### 43e. `opening-range-bracket.md` and `vwap-mean-reversion.md` — no gross edge to buy
+
+ORB: NSE full-210 N=15 no-buffer gross +7.74 bps at t 17.04 (short +9.98, long
++5.01) against a 12-15 bps all-in hurdle, and a stop-order entry fills into
+momentum so the real toll sits at the top of that range. nse_index gross -0.21.
+Crypto 00:00 UTC range, 0 of 27 cells positive. FX, the cheapest venue in the
+repo at ~1 bp, got the full sweep across London 07:00 and NY 13:00 opens, 54
+cells: best is +0.29 bps at t 1.03, and its beta-neutral decomposition reads raw
++1.66, dollar-basket-implied +0.64, **beta-neutral -0.48 at t -0.82**. The pooled
+positive was the dollar factor.
+
+VWAP fade: gross sits in a band of **-0.85 to +1.64 bps across all 18 cells** on
+both nse_stock and fx, on 61k-245k trades per cell. This is not the
+raise-k-and-starve-the-sample failure the plan predicted; the edge is flat at
+zero regardless of k, sigma window or stop width. Mechanism finding: **70-75% of
+fades hit the stop before ever touching VWAP** against 23-25% reaching target.
+The stretch does not revert inside the session, it keeps going. §5c reached the
+same conclusion from the opposite direction when it found the VWAP confirmation
+gate anti-predictive.
+
+### 43f. `vix-mean-reversion.md` and `pead.md`
+
+VIX: best IS cell nets 112.5 bps/trade at t 2.64 and is positive every year,
+which is entirely index beta. Excess over simply holding the future across the
+same windows is **+9.5 bps at t 0.49**, and 0 of 180 cells clear the gate set.
+Buy-and-hold NIFTY paid 4.8 bps/day over IS, BANKNIFTY 5.7, with no signal at
+all. Trade count is the other killer: the best cells fire 18-36 times in three
+years. Short side (fade a low-percentile VIX) is flat at -0.99 bps t -0.03.
+
+PEAD died twice. The plan's self-referential surprise proxy **cannot be built**:
+`backfill_announcements.py` keeps no attachment link and no XBRL, and
+`attchmntText` is a one-line human summary of the filing. Across 63,724
+results-tagged events a labelled PAT/EPS growth figure appears in **3**, and any
+decimal at all in 3.48%. An independent 40-day random sample found 240 results
+events with zero decimals. The consensus-free fallback from the literature, the
+earnings announcement return, was then built properly (EAR = session-R return
+minus the equal-weight universe over the identical session) and ranked
+cross-sectionally, which neither I20-b (fired on every event, no ranking) nor
+I20-c (a short fade on dividend/buyback pops, different event family) had tested.
+Best arm is n=428, +17.85 bps, t 1.41, below the t>=2 bar. Its beta-neutral read
+is **-26.11 bps at t -1.26**, and the combined book's cross-sectional alpha is
+0.11 bps at t 0.01. At a 10-day hold the long leg earns +78.66 (t 3.4) while the
+short leg loses -64.10 (t -2.83), which is a bull market, not a drift signal.
+
+### 43g. `combinations.md` — all five dead, and the mechanism that kills them
+
+Script `backtest/combinations_bt.py`, results `backtest/results/combinations_is.md`.
+IS only. The IFVG family's holdout was already spent by §43c, so nothing in this
+round could earn a registration and no OOS read was taken.
+
+Three combinations died on parentage without a sweep. Combos 1 and 3 gate or
+filter the VWAP fade, whose gross is flat at zero across all 18 cells and both
+markets (§43e), so there is no edge to condition. Combo 4 needs the PEAD surprise
+ranking, which cannot be built from this repo's data (§43f).
+
+Combos 2 and 5 ran against the one parent with measurable IS alpha:
+
+| cell | n | net bps | t nominal | eff_n | **t adj** |
+|---|---|---|---|---|---|
+| parent (IFVG long, h=200, 3.0x ATR) | 7,459 | +28.60 | 5.83 | 201.0 | **0.96** |
+| combo 2 (VIX side-switch) | 7,256 | -10.07 | -2.34 | 213.3 | **-0.40** |
+| combo 5 (ORB-context filter) | 3,071 | +40.49 | 5.02 | 197.8 | **1.27** |
+
+Beta-neutral alpha under the same correction: parent +32.59 bps, adj t 1.13;
+combo 2 +5.43, adj t 0.21; combo 5 +33.22, adj t 1.11. Nothing reaches t>=2.
+
+**The mechanism, and it generalises past this plan file.** Effective sample size
+under the §23d correction depends only on average HOLD TIME, not on trade count:
+`eff_n = window_hours / avg_hold_hours`. A filter removes trades but does not
+shorten the hold, so eff_n barely moves (201.0 to 197.8 while n falls 59%).
+Combo 5's bps/trade rose 42% on 41% of the parent's trades, which is exactly
+lesson 29's shape, and its small adjusted-t gain comes from the `sqrt(eff_n/n)`
+term rising as n falls rather than from any new information. **For an
+overlapping-hold strategy, no filter can raise the honest t-statistic. Only a
+shorter hold or a longer window can.** That is a stronger statement than lesson
+29 and it is arithmetic, not an empirical regularity.
+
+Combo 2 fails a second way, as its own plan text predicted. Switching to the
+short side on stressed days imports IFVG's measured negative short edge, and
+every year gets worse or flips: 2022 +12.29 to +0.02, 2023 +49.34 to -13.38,
+2024 +24.32 to -15.93.
+
+### 43h. Cross-cutting lessons from this sweep
+
+1. **A control sample whose n equals the treatment sample's n is a bias tell.**
+   §43b's first pass restricted the no-wait control to gaps that filled,
+   conditioning it on an adverse move, and produced a spurious result that would
+   have overturned §10 and §39b in the record. Check control n against treatment
+   n before reading any comparison.
+
+2. **Beta-neutral alpha can be real, significant and out-of-sample, and still not
+   be tradeable.** §43c's OOS alpha is +35.30 bps at naive t 7.15 while the same
+   trades net -7.61. Gross directional return of +18.74 cannot cover a 26.35 bps
+   round trip. Alpha smaller than the toll is a fact about the market, not an edge.
+
+3. **Filters cannot fix an overlap-limited t.** See §43g. Add this to lesson 29:
+   filters raise bps and not t, and for overlapping holds that is arithmetic.
+
+4. **Gross edge that rises with horizon is the expected shape, not a discovery.**
+   Cost is fixed per trade while bar ATR grows, so any signal's gross rises with
+   hold length. §43c and §43d both show it and both are dead. The question is
+   never whether gross rises, it is whether ALPHA rises and survives the overlap
+   correction.
+
+5. **The same trigger can carry opposite-signed selection content in two markets.**
+   IFVG alpha runs at +50% of gross on NSE and -11.5 to -184.4 bps at t -9 to -12
+   on crypto (§43d). Do not port a signal across markets on the strength of its
+   gross curve.
+
+6. **An intraday round trip of 26.35 bps on NSE stock futures is the binding
+   constraint on this entire plan family.** Four of the seven plans produced a
+   real but small gross edge (+1.2 to +7.7 bps) that no parameter choice could
+   grow past the toll. Cross-cutting lesson 1 is re-confirmed with four fresh
+   independent examples.
+
+### 43i. Process note — an OOS read was spent out of order
+
+The §43c OOS read was dispatched by a subagent while the coordinator's
+"hold the read, run the overlap and per-year checks first" instruction was in
+transit, and completed before that instruction arrived. The overlap check and the
+OOS read were then run in the wrong order and agree with each other, so no
+conclusion here depends on the sequencing. The read is spent regardless.
+**The 2025-26 holdout for the standalone IFVG signal family is now burned and
+must not be read again.**
