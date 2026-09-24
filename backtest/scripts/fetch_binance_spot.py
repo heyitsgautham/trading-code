@@ -84,13 +84,21 @@ def one(sym, ms):
     if not frames:
         print(f"{sym}: NO DATA", flush=True)
         return
+    out_path = os.path.join(OUT_DIR, f"{sym}.csv.gz")
+    # Merge with whatever is already on disk - a narrow --start/--end run
+    # (e.g. an incremental append) must never truncate history outside the
+    # requested month range. Without this, the write below would silently
+    # replace the full history with just the fetched months.
+    if os.path.exists(out_path):
+        old = pd.read_csv(out_path, parse_dates=["datetime"])
+        frames = [old] + frames
     full = (pd.concat(frames, ignore_index=True)
             .sort_values("datetime")
             .drop_duplicates("datetime", keep="first"))
     os.makedirs(OUT_DIR, exist_ok=True)
     w = full.copy()
     w["datetime"] = w["datetime"].dt.strftime("%Y-%m-%d %H:%M:%S")
-    w.to_csv(os.path.join(OUT_DIR, f"{sym}.csv.gz"), index=False, compression="gzip")
+    w.to_csv(out_path, index=False, compression="gzip")
     print(f"{sym}: {len(full)} rows | {full['datetime'].iloc[0]} -> "
           f"{full['datetime'].iloc[-1]}", flush=True)
 

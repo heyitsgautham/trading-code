@@ -147,6 +147,13 @@ def process_symbol(sym, months, raw_dir, out_path, workers):
         return None
 
     full = pd.concat(frames, ignore_index=True)
+    # Merge with whatever is already on disk - a narrow --start/--end run
+    # (e.g. an incremental append) must never truncate history outside the
+    # requested month range. Without this, out_path.to_csv() below would
+    # silently replace the full history with just the fetched months.
+    if out_path.exists():
+        old = pd.read_csv(out_path, parse_dates=["datetime"])
+        full = pd.concat([old, full], ignore_index=True)
     full = full.sort_values("datetime").drop_duplicates(subset="datetime", keep="first")
     full = full.reset_index(drop=True)
 
