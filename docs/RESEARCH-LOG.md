@@ -40,6 +40,7 @@ Conventions used everywhere:
 | 44 | **I14** = short-premium NIFTY weekly options (naked straddle, iron fly), intraday, PREREG-I14 | **DEAD, CONSUMED at the IS gate, OOS read NOT spent.** The committed script was fiction (rolling-ATM exit pricing, no slippage, wrong lots) and showed a 91% win rate; the corrected run passes zero cells | Iron fly -Rs 256/lot/trade (0 of 108 cells positive); naked -Rs 60; best IS t 1.31 |
 | 45 | Course-strategy search (owner's mother's SMC course): her 6 SMC setups as ATM option buys, VWAP 3rd-SD fade, expiry-day mean reversion, opening-range sweep reversal, hedged ATR-band iron condor to expiry | **ALL DEAD, no ID.** Intraday direction signals had no gross edge (gross about zero, costs Rs 190-900/trade); the condor passed IS narrowly and went flat OOS. Two holdouts SPENT (SMC setups, condor) | SMC V1 N+BN OOS -Rs 2.03L (n 779); condor IS +Rs 248/lot t 1.96 -> OOS +Rs 24 t 0.07 |
 | 46 | Owner's weekly NIFTY iron fly: day after expiry 09:30, sell ATM CE+PE, wings at ATM +- straddle premium, held to expiry (plus a daily-entry reading) | **DEAD, no ID.** Zero free parameters, so 2022-24 and 2025-26 were read together. Loses in every year but 2025; gross edge Rs 153/lot/week is below Rs 191 of costs | All 236 weeks -Rs 37/lot/week; IS -Rs 435 t -1.30, OOS +Rs 738 t 0.74; max DD about Rs 1.1L per lot |
+| 47 | Course follow-ups for the owner's mother (2026-10-10): SMC A+ exit/stop/filter variants (V5-V7), index futures holds, NASDAQ port, batch-142 ORB, YouTube @Mellow_Unfiltered ICT models (Silver Bullet, OTE) | **ALL DEAD or unproven, no ID.** Every exit changes only how a gross-zero entry loses. Only her own marked style (v7: next-swing target, >=2R, <=3/day) is positive in both splits, at t 0.47 / 0.30 | v7 NB IS +Rs 468/trade (n 329) -> 2025-26 +Rs 349 (n 214); a look-ahead in the first Silver Bullet run faked t 3.5 |
 
 Surviving candidates → `docs/STRATEGY-REGISTRY.md` (I1–I6). I7, I8, and I9 are also registered there (all DEAD).
 
@@ -5172,3 +5173,29 @@ Script and trades are in `put-ur-answers-here/work/search/ironfly_wk/` (`ifly.py
 
 This is the third short-premium NIFTY structure in a row to come out flat or negative after costs (§44 intraday, §45 condor held to expiry, this one).
 Wing placement and holding period don't fix it, because the gross premium edge is smaller than the round-trip toll.
+
+## 47. Course follow-ups for the owner's mother (2026-10-10) - exits, vehicles, other markets, a YouTube channel - no survivor, no ID
+
+Every test here reuses the §45 setup layer (`put-ur-answers-here/work/bt/signals.py`, frozen) through hooks (`v5.py`, `v6.py`) that assert every frozen column is unchanged.
+All rows are net of costs. NB = NIFTY + BANKNIFTY. IS 2022-24, OOS 2025-01-01..2026-07-08, the last day of the Dhan data.
+The 2025-26 window was already spent in §45, so every OOS figure below is a contaminated second look and cannot certify anything.
+Lots from mid-session on were 10 NIFTY / 5 BANKNIFTY / 20 SENSEX. Scripts and trade files live in `put-ur-answers-here/work/`.
+
+| Test | NB result | Where |
+|---|---|---|
+| V5: stop and target at the nearest confirmed 3-bar swing, no minimum R | IS -Rs 199/trade (n 5,812, t -10), today's lots; gross -Rs 13 | `bt/v5.py` |
+| 14 price stops (swing+ATR, ATR multiples, % of the way to the day extreme, day extreme, none) on the V5 A+ trades | every one loses IS, -Rs 559 to -710; the spread between stops is only Rs 150 | `bt/tune_stop.py` |
+| Time stops, 15 min to 5 h, no price stop | all lose both splits; 79% of no-stop trades hit the target, 56% inside 15 minutes, but misses average about -Rs 30k | `bt/timestop.py` |
+| India VIX at 09:15 as a day filter | VIX 15-18 is about break-even in both splits (IS -39, OOS -5); VIX > 20 is worst | `bt/vix_split.py` |
+| Half at 1R, stop to entry, rest at 2R | no better than holding to 2R | `bt/partial_be.py` |
+| Index futures, 1 lot, no stop: intraday, BTST, 7 days, to the monthly expiry | all lose (-Rs 860 to -1,750/trade); futures STT 0.05% (about Rs 800/lot) exceeds the median swing target of 19 NIFTY points | `bt/fut_hold.py` |
+| Her four refinements: MOR 50-pt skip, half at the first swing plus stop to entry, MOR stop below the whole band +5-10 pts, target >= 2x the swing stop | all four together with a stop: IS -Rs 64 (t -0.08, n 188), OOS -Rs 44 (n 105), i.e. break-even | `bt/v6.py`, `bt/v6_eval.py` |
+| v7, built from her two marked days (31 Jul, 3 Aug 2026): swing stop, target the next swing beyond the nearest, take only >= 2R, MOR 50-pt skip, at most 3 a day per index | IS +Rs 468 (t 0.47, n 329), OOS +Rs 349 (t 0.30, n 214); NIFTY +456 / +787, BANKNIFTY +484 / -49, SENSEX loses | `bt/v7_eval.py` |
+| SMC A+ without failed auctions on NASDAQ-100 (Dukascopy CFD 1m, NY session mapped minute-for-minute onto the NSE clock) | gross -0.8 pts IS, -7.5 pts OOS against a 0.7-pt toll | `nq/nq_bt.py` |
+| Batch-142 ORB breakout as lectured (09:15-09:30 range, 5m close, half-candle stop, 1:2), NB futures | gross under 1 bp in both splits | `orb142/orb142.py` |
+| YouTube @Mellow_Unfiltered (73 videos, 65 captioned, Silver Bullet transcribed by Whisper): Silver Bullet and OTE on NASDAQ; Silver Bullet on NB futures and options | about zero on NASDAQ; loses on NB in 2025-26 | `mellow/` |
+
+- **Look-ahead caught.** The first run of the channel's Silver Bullet showed +12.7 pts at t 3.5 IS and +20 pts OOS, because the limit order could fill before the market-structure shift that defines it had printed. Gating the order on both the FVG and the MSS bars dropped it to -2.0 pts (t -0.46). Any entry defined by a later confirmation needs that gate.
+- **v7 is the only rule set positive in both splits**, but its t is well under 1, it was shaped after dozens of looks, and its OOS window was already spent. It is a candidate for checking against her own marked days (TradingView 1m NIFTY 2026-07-27..10-09 is in `pine/tv-data/export_jul31_aug3.csv`), not a result.
+- The engine reproduced her two marked days closely: MOR bands within about 5 points, the same failed-auction and key-level entries, and her targets equal the engine's next-swing target.
+- The exit lesson repeats §15: on a gross-zero entry, stops, targets, partials, time limits and holding periods move losses between columns. Only the entry can create an edge.
