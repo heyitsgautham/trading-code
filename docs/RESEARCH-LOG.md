@@ -37,6 +37,9 @@ Conventions used everywhere:
 | 39 | **I25** = ICT liquidity-sweep fade, 1m-60m bars, all four markets (NSE stock / NSE index / crypto perps / G10 spot FX) | **DEAD, no row, OOS read SPENT** - the signal has large predictive power whose **sign flips with the regime** (\|z\| 7-13 both ways vs null), so no fixed-side rule survives. Also: the ICT displacement-FVG step is **edge-destroying**, not a neutral filter | Locked cell IS +25.88 bps t 5.46 (beat null z 10.68) -> **OOS -47.50 bps t -5.00, worse than random at z -4.46**; failed all 5 prereg criteria |
 | 40 | **I26** = regime-conditional sweep fade (side switched on trailing-return sign), crypto 15m | **DEAD, no row, OOS read SPENT** - the only cell in this line of work to pass ALL six house gates IS *and* beat its random-entry null in every individual year (z 3.2-7.2), and it still failed OOS. Proves passing every IS gate is not predictive of OOS survival | IS +30.26 bps t 5.01 -> **OOS -17.67 bps t -1.99**, inside the null band (z -0.51); failed 6 of 6 criteria |
 | 41 | **I27** = walk-forward config switching, then the cross-sectional (beta-neutral) test | **IDEA CLOSED, no OOS read taken.** The decisive result: measured net of the equal-weight universe move over each trade's own window, the edge is **-0.30 bps at t -0.08 (exactly zero)** where the directional book earns +12.36 at t 3.07. **100% beta, 0% alpha.** Explains the regime sign-flips and both OOS failures | Lesson: **a random-entry null does NOT establish alpha for a directional book** - it controls entry timing, not market exposure. Run the beta-neutral test FIRST |
+| 44 | **I14** = short-premium NIFTY weekly options (naked straddle, iron fly), intraday, PREREG-I14 | **DEAD, CONSUMED at the IS gate, OOS read NOT spent.** The committed script was fiction (rolling-ATM exit pricing, no slippage, wrong lots) and showed a 91% win rate; the corrected run passes zero cells | Iron fly -Rs 256/lot/trade (0 of 108 cells positive); naked -Rs 60; best IS t 1.31 |
+| 45 | Course-strategy search (owner's mother's SMC course): her 6 SMC setups as ATM option buys, VWAP 3rd-SD fade, expiry-day mean reversion, opening-range sweep reversal, hedged ATR-band iron condor to expiry | **ALL DEAD, no ID.** Intraday direction signals had no gross edge (gross about zero, costs Rs 190-900/trade); the condor passed IS narrowly and went flat OOS. Two holdouts SPENT (SMC setups, condor) | SMC V1 N+BN OOS -Rs 2.03L (n 779); condor IS +Rs 248/lot t 1.96 -> OOS +Rs 24 t 0.07 |
+| 46 | Owner's weekly NIFTY iron fly: day after expiry 09:30, sell ATM CE+PE, wings at ATM +- straddle premium, held to expiry (plus a daily-entry reading) | **DEAD, no ID.** Zero free parameters, so 2022-24 and 2025-26 were read together. Loses in every year but 2025; gross edge Rs 153/lot/week is below Rs 191 of costs | All 236 weeks -Rs 37/lot/week; IS -Rs 435 t -1.30, OOS +Rs 738 t 0.74; max DD about Rs 1.1L per lot |
 
 Surviving candidates → `docs/STRATEGY-REGISTRY.md` (I1–I6). I7, I8, and I9 are also registered there (all DEAD).
 
@@ -5071,3 +5074,101 @@ OOS read were then run in the wrong order and agree with each other, so no
 conclusion here depends on the sequencing. The read is spent regardless.
 **The 2025-26 holdout for the standalone IFVG signal family is now burned and
 must not be read again.**
+
+## 44. I14 - short-premium NIFTY weekly options, straddle and iron fly (2026-10-08) - CONSUMED at the IS gate, OOS read NOT spent
+
+Run against the locked `docs/PREREG-I14.md` (locked 2026-08-20), NIFTY weekly options only, IS 2022-01-01 to 2024-12-31, real Dhan 1-minute premiums.
+All 216 pre-registered cells were run (entry 09:30 / 10:15 / 11:00 / 12:15, DTE 0-2, SL and TP grid, naked straddle and iron fly with wings 5 strikes out), intraday with a 15:15 square-off.
+Costs: `options_premium_rt`-style fees plus Rs 0.25 per side slippage on every leg, at STT 0.10% (the prereg's rate) and 0.15% (today's).
+Full report: `put-ur-answers-here/work/search/i14/I14-REPORT.md`.
+
+### 44a. The committed script was fiction - do not reuse it
+
+`backtest/i14_shortprem_bt.py` had never been run end to end (its self-check failed 1 of 16, its cache directory never existed).
+Run as written it passes all 216 cells at a median 91% win rate, PF up to 106, t up to 29.5.
+Three bugs make that up.
+1. It prices every exit off the rolling ATM file, whose strike changes intraday on all 743 IS days, so the sold contract is never tracked and a big move never shows as a loss. This is exactly the DATA-INVENTORY section 3 trap.
+2. It charges no slippage, where the prereg prices Rs 0.25 per side per leg.
+3. Its lot table is wrong (traded volume shows NIFTY lot 25 from 2024-04-26 to 2024-12-26; the script used 50, then 75).
+The corrected copy `put-ur-answers-here/work/search/i14/i14_fixed.py` tracks the sold strikes across all 21 ATM-offset files (parity pricing for strikes outside ATM+-10 on 2 days); 100 sampled trades, and a separate 25-trade sample re-run by the main session, match an independent recomputation from the raw files.
+
+### 44b. Verdict
+
+REJECTED AT THE IS GATE at both STT rates, under every reading of P3's sizing (1 lot on Rs 5L, or the lots Rs 5L of margin funds at low, mid and high margin).
+The cascade ends at zero: 216 cells pass n>=50, 2-4 pass the P3 tail test, 0-1 pass P5 (every IS year positive), 0 pass Benjamini-Hochberg at q 0.05 (needs |t| about 2.4; best IS t is 1.31).
+The 81-82 cells that do clear BH all have NEGATIVE means.
+The verdict holds at zero slippage (best t 1.55) and at Rs 1 per side (no cell passes P3).
+The OOS split and BANKNIFTY were never read.
+
+| structure (all 108 cells pooled, STT 0.15%) | win % | avg net / lot / trade | before costs | slippage | fees and taxes |
+|---|---|---|---|---|---|
+| naked straddle | 60.4 | -Rs 60 | +Rs 71 | Rs 44 | Rs 87 |
+| iron fly | 46.4 | -Rs 256 | -Rs 8 | Rs 87 | Rs 160 |
+
+- The iron fly is worse than the naked straddle in all 108 matched pairs, and not one iron-fly cell is positive. The protection costs more on ordinary days than it saves on crash days.
+- The best naked cell (09:30, DTE 0, SL 1.3x, no TP) makes +Rs 227 per lot per trade, n 156, PF 1.30, t 1.30, and lost in 2023. It is the luckiest of 216 and nothing more.
+- Worst trade: the naked 10:15 / DTE 2 / SL 2.0 cell on election-result day 2024-06-04 lost Rs 20,239 on one 25-unit lot, about 30% of a Rs 5L account at full-margin sizing. The iron fly lost Rs 500 to 1,000 per lot that day.
+- Exit mix across the grid: SL 17.9%, TP 11.7%, 15:15 square-off 70.4%. Most trades end on the clock even in this "price-level exit" family.
+- BANKNIFTY weekly options ended in November 2024, so a weekly version cannot run on BANKNIFTY today.
+
+### 44c. What this closes, and what it does not
+
+This closes the pre-registered intraday short-premium design.
+It does not test holding to expiry, wider wings, strangles or overnight carry; each of those is a new family needing its own pre-registration and its own OOS read.
+The cross-cutting lesson is the same one section 4 learned for option buying, from the other side: on 1-minute NIFTY options, slippage plus fees (Rs 130 to 250 per lot per round trip) is larger than the gross premium edge of intraday structures.
+
+## 45. Course-strategy search for the owner's mother (2026-10-08) - seven families, zero survivors, no ID
+
+Owner instruction: find a profitable strategy for his mother (NIFTY / BANKNIFTY / SENSEX, Rs 3-5 lakh; option buying, hedged option selling, index futures; intraday or overnight), starting from her SMC course (60 lectures across batches 139 and 142, all transcribed).
+All work lives in `put-ur-answers-here/` (untracked): rules in `RULEBOOK.md` and `work/decisions.md`, tests in `work/bt/` and `work/search/*/`.
+Every test below was written down before it ran, tuned on 2022-24 only, and allowed one 2025-26 read only after passing its IS gate.
+
+| Family | Vehicle | Verdict | Key numbers | Folder |
+|---|---|---|---|---|
+| Her six SMC setups (MOR tap, MOR FA, base over base, strong base, KL tap, KL FA), four versions | ATM CE/PE buy, 1-minute real premiums | DEAD, OOS read SPENT | NIFTY+BANKNIFTY V1 IS -Rs 3.42L (n 1,417), OOS -Rs 2.03L (n 779); gross -Rs 57 to +16/trade vs costs Rs 187-204 | `work/bt/` (FINAL-REPORT.md, PREREG.md) |
+| VWAP 3rd-SD fade (her own script) | NIFTY1! futures, 1 lot, TradingView Deep Backtesting | DEAD before costs | 944 trades Oct 2023-Oct 2026, gross -2.5 pts/trade, costs about Rs 900/trade; as written her sizing bought up to 28 lots on Rs 25k | `work/vwap/` |
+| Expiry-day mean reversion (L26 1:52 onward) | ATM buy; hedged short spread | DEAD at IS gate, OOS unspent | 24 of 24 cells negative, best t -2.96; price reaches 1R before the stop about half the time | `work/search/expiry_mr/` |
+| Intraday straddle / iron fly | I14, see section 44 | DEAD at IS gate | Iron fly -Rs 256/lot/trade | `work/search/i14/` |
+| Opening-range sweep reversal (batch 139 "ORB day 1") | ATM buy; credit spread | DEAD at IS gate, OOS unspent | Spot gross -2.6 to +0.4 bps, net -14 to -17 bps; positive only in 2023 (section 39's regime pattern) | `work/search/or_sweep/` |
+| ATR-band iron condor held to expiry (the course's option-selling rule, hedged) | NIFTY weekly, 4 arms | DEAD, OOS read SPENT | W3-ADJ IS +Rs 248/lot (t 1.96), OOS +Rs 24/lot (t 0.07); negative at Rs 0.50 slippage | `work/search/condor/` |
+| I2/I6 CHoCH signal on the index, held overnight (the repo's only surviving family, ported) | NIFTY/BANKNIFTY futures proxy, 1 lot | DEAD at IS gate, OOS unspent | Registered signal fired 2 times in 3 years; without the volume filter n 47, +23.6 bps net, day-clustered t 1.59, 2022 negative. Plain buy-close/sell-next-open: NIFTY -2.0 bps, BANKNIFTY -4.1 bps net, the 0.05% STT eats the whole overnight drift (section 6 numbers, now persisted) | `work/search/choch_index/` |
+
+### 45a. What the search established
+
+- Intraday direction signals from this course pick direction no better than chance on NIFTY and BANKNIFTY. Gross per trade sits at about zero in every family, so any vehicle's costs (Rs 190 per option round trip, about Rs 900 per futures lot at today's STT) decide the result.
+- The rules version of the course's MOR matches the instructor's own chart marks on 16 of 28 held-out days (`work/mor/REPORT-mor.md`). The rest is discretion that cannot be backtested.
+- The course itself says Indian option selling tops out near 2% a month and that it does not recommend it (batch 139 induction 0:55:27-0:55:46); its large return claims are leveraged crypto option selling on one platform (batch 142 induction 0:28:41-0:29:01).
+- Holding hedged premium to expiry removes exit costs but not the problem. The edge left after wings and slippage is too small to survive one holdout read.
+
+### 45b. Data traps found on the way
+
+Both are now recorded in DATA-INVENTORY.md.
+1. `idx_1m` holds five NSE mock-trading Saturdays in 2022 with junk prints; drop any date not in `bhav_full`.
+2. Thinly traded far-OTM strikes in `bhav_full` carry stale closes; check volume before using a close as a price.
+
+## 46. Owner's weekly NIFTY iron fly held to expiry (2026-10-10) - DEAD, no ID
+
+Owner's rule, as stated: at 09:30 on the first trading day after an expiry (Wednesday under Tuesday expiries, Friday under the Thursday expiries before Sep 2025), sell the ATM CE and ATM PE, and buy the CE at ATM + P and the PE at ATM - P, where P is the ATM straddle premium.
+All four legs are held to expiry and settled at intrinsic.
+A second reading, "everyday morning", opens the same fly at 09:30 every trading day into the current weekly expiry.
+The rule has no free parameters and nothing was tuned, so both splits were read in one pass.
+
+Method: reuses the §45 condor engine (`put-ur-answers-here/work/search/condor/`), meaning strike tracking across all 21 ATM-offset files, the out-of-window estimator, and the same cost model (Rs 20/order, exchange charges, STT 0.15% on sells and on ITM settlement, GST).
+P is read from the 09:29 bar closes and fills come at the 09:30 open with Rs 0.25 slippage per leg per side.
+Only 1.4% of legs needed the estimator.
+Script and trades are in `put-ur-answers-here/work/search/ironfly_wk/` (`ifly.py`, `analyse.py`, `results/trades_slip*.parquet`).
+
+| weekly arm, per lot | n | win % | avg net | total | PF | t |
+|---|---|---|---|---|---|---|
+| IS 2022-24 | 156 | 36.5 | -Rs 435 | -Rs 67,805 | 0.78 | -1.30 |
+| OOS 2025-26 | 80 | 48.8 | +Rs 738 | +Rs 59,003 | 1.20 | 0.74 |
+
+- Per year, avg net per lot per week: 2022 -394, 2023 -572, 2024 -337, 2025 +1,271, 2026 (to July) -310. All of the OOS profit comes from 2025.
+- Gross before costs averages +Rs 153 per lot per week over all 236 weeks, and costs average Rs 191, so the net is -Rs 37.
+- Slippage stress over all weeks: Rs 0.50 gives -Rs 91 per week, and Rs 1.00 gives -Rs 197.
+- NIFTY settled beyond a wing in 41.9% of weeks. The straddle breakeven is close to the move the market actually delivers.
+- Max drawdown is about Rs 1.1 lakh per lot, against a median margin of about Rs 52,500 per fly. The worst week was the 2025-05-15 expiry at -Rs 14,354 per lot, after a 980-point move.
+- Daily-entry reading: IS -Rs 168 per lot per trade (n 737, t -1.40), OOS +Rs 186 (n 376, t 0.55), with 2026 at -Rs 558.
+
+This is the third short-premium NIFTY structure in a row to come out flat or negative after costs (§44 intraday, §45 condor held to expiry, this one).
+Wing placement and holding period don't fix it, because the gross premium edge is smaller than the round-trip toll.

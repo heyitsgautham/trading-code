@@ -135,6 +135,7 @@ backtests — but to compare vs raw NSE (`bhav_full`) multiply by the
 - Rebuild: `scripts/backfill_bhav_full.py` (UDiFF, 2024+) +
   `scripts/backfill_bhav_legacy.py` (2022-23 legacy format, mapped to same
   schema). Both resumable; NSE needs no auth, ~0.3s/day throttle.
+- ⚠ **Stale closes on thin strikes (found 2026-10-08).** Far-OTM strikes that barely trade carry the last traded close for days, so a price curve built across strikes from `ClsPric` shows cliffs. Check `TtlTradgVol` before using a close as a price, especially for wings outside the Dhan ATM±10 window.
 
 ## 5. `fut_oi.csv` — stock futures OI daily
 
@@ -161,6 +162,7 @@ backtests — but to compare vs raw NSE (`bhav_full`) multiply by the
   ~520k rows each. Columns: `open,high,low,close,volume,timestamp` (epoch s).
 - INDIAVIX_daily: `date,open,high,low,close`, 1,238 rows.
 - Rebuild: `scripts/fetch_index_vix.py`.
+- ⚠ **Mock-trading Saturdays (found 2026-10-08).** NIFTY/BANKNIFTY hold NSE mock-session days with junk prints: 2022-01-08, 2022-01-22, 2022-02-05, 2022-04-09, 2022-04-30. They create fake breaches, skew ATR, and fed a 3,000-point BANKNIFTY "previous day" target in one study. Drop any date not present in `bhav_full`. One weekday bad tick also exists, NIFTY 2022-03-07 10:07.
 
 ## 8. `nifty_options_1m/` — HuggingFace third-party **[not in git, grey license]**
 
