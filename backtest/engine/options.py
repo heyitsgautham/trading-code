@@ -39,7 +39,7 @@ def lot_size(spot):
 
 
 # ---------------- bhav_full expiry calendar ----------------
-_bhav_cache = OrderedDict()
+_bhav_cache: OrderedDict = OrderedDict()
 
 
 def bhav_day(date):

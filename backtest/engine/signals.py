@@ -13,8 +13,9 @@ fills at bar i+1's open. sig = raw un-filtered signal, needed for flip exits.
 
 import importlib.util
 from pathlib import Path
+from types import ModuleType
 
-_cache = {}
+_cache: dict[str, ModuleType] = {}
 
 
 def load_signal(spec, base_dir):

@@ -179,7 +179,7 @@ def oos_lockout(cfg):
 # Same access pattern as engine/options.py::bhav_day -- one file per date,
 # small LRU-ish cache. None on holiday/missing (see each dataset's known
 # holes in docs/DATA-INVENTORY.md).
-_day_caches = {}
+_day_caches: dict[str, OrderedDict] = {}
 
 
 def _day_frame(dir_, ext, date, read_kw=None):

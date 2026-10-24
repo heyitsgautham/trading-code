@@ -310,7 +310,7 @@ def build_universe():
 
 # ---- background scanner ----------------------------------------------------
 _snap_lock = threading.Lock()
-SNAPSHOT = {}
+SNAPSHOT: dict[str, dict] = {}
 STATE = {
     "cycle": 0,
     "scanned": 0,
@@ -337,13 +337,13 @@ STATE = {
 }
 
 # Supertrend flip feed: key "SYM|tf|isotime" -> event (guarded by _snap_lock)
-SIGNALS = {}
+SIGNALS: dict[str, dict] = {}
 
 # Append-only history of every flip we ever see, for outcome analysis / paper
 # validation (the "data flywheel" — OI/confluence edges have no backtest data,
 # so they must be measured forward from a persisted log). One JSON per line.
 HISTORY_FILE = HERE / "signals_history.jsonl"
-_logged = set()  # keys already persisted, to survive restarts
+_logged: set[str] = set()  # keys already persisted, to survive restarts
 
 
 def _load_logged_keys():

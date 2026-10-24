@@ -134,7 +134,7 @@ def classify(spot_chg, oi_chg):
 
 
 # ---- Prev close (daily bhavcopy, cached per day) --------------------------
-_prev = {"day": None, "map": {}, "asof": None}
+_prev: dict = {"day": None, "map": {}, "asof": None}
 
 
 def load_prev_close():
@@ -182,7 +182,7 @@ def fetch_oi_spurts():
 
 # ---- Background scanner (fills the shared snapshot) ------------------------
 _snap_lock = threading.Lock()
-SNAPSHOT = []  # list of row dicts
+SNAPSHOT: list[dict] = []  # list of row dicts
 STATE = {"cycle": 0, "count": 0, "updated": None, "prevAsOf": None, "error": None}
 
 
@@ -191,7 +191,7 @@ STATE = {"cycle": 0, "count": 0, "updated": None, "prevAsOf": None, "error": Non
 # snapshots to a daily JSONL and serve the one at/just-before a requested time.
 HIST_DIR = HERE / "history"
 _hist_lock = threading.Lock()
-HISTORY = []  # [{"ts": float, "rows": [...]}] for the current day
+HISTORY: list[dict] = []  # [{"ts": float, "rows": [...]}] for the current day
 _hist_day = None  # "YYYY-MM-DD" the in-memory HISTORY belongs to
 
 
@@ -272,7 +272,7 @@ def history_at(hhmm):
 # above open then rolled over (SELL) -- CONFIRMED by OI building + volume
 # expanding. Built from our own 30s series (NSE has no intraday OHL feed).
 _series_lock = threading.Lock()
-SERIES = {}  # symbol -> [{"ts","spot","vol","oi"}, ...] for the day
+SERIES: dict[str, list[dict]] = {}  # symbol -> [{"ts","spot","vol","oi"}, ...] for the day
 SERIES_CAP = 1500
 
 

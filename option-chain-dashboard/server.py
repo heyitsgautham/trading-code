@@ -100,7 +100,7 @@ def nse_get(url, referer=OC_REF):
 
 
 # ---- TTL cache with stale fallback ----------------------------------------
-_cache = {}  # key -> (fetched_at, data_dict)
+_cache: dict[str, tuple[float, dict]] = {}  # key -> (fetched_at, data_dict)
 _cache_lock = threading.Lock()
 
 

@@ -80,3 +80,17 @@ ignore = [
 
 [tool.ruff.lint.isort]
 known-first-party = ["engine", "indicators", "news_alert", "calendar_events"]
+
+[tool.mypy]
+python_version = "3.11"
+ignore_missing_imports = true
+mypy_path = ["backtest", "alert-system", "news-alerts"]
+files = [
+    "backtest/engine",
+    "alert-system/indicators.py",
+    "alert-system/server.py",
+    "news-alerts/news_alert.py",
+    "news-alerts/calendar_events.py",
+]
+warn_unused_ignores = true
+warn_redundant_casts = true

@@ -33,7 +33,7 @@ PAGE = Path(__file__).parent / "web.html"
 PORT = 9100
 
 app = FastAPI(title="backtest engine")
-JOBS = {}
+JOBS: dict[str, dict] = {}
 
 
 def _safe_config(f):
