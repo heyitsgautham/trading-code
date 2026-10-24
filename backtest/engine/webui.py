@@ -21,8 +21,10 @@ import uuid
 from pathlib import Path
 
 import uvicorn
+import yaml
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
+from pydantic import BaseModel, Field
 
 from . import registry
 from .data import HERE, RUNS_DIR
@@ -36,10 +38,23 @@ app = FastAPI(title="backtest engine")
 JOBS: dict[str, dict] = {}
 
 
+class LaunchRequest(BaseModel):
+    """Body of POST /api/launch, as sent by web.html."""
+
+    file: str = Field(min_length=1, max_length=255)
+    content: str | None = Field(default=None, max_length=200_000)
+    force: bool = False
+
+
 def _safe_config(f):
-    """Resolve a config filename inside strategies/ only."""
+    """Resolve a config filename inside strategies/ only.
+
+    is_relative_to, not a string-prefix check: "../strategies_old/x.yaml"
+    resolves to a sibling whose path starts with the same characters.
+    """
+    root = STRAT_DIR.resolve()
     p = (STRAT_DIR / f).resolve()
-    if not str(p).startswith(str(STRAT_DIR.resolve())) or p.suffix != ".yaml":
+    if not p.is_relative_to(root) or p.suffix != ".yaml":
         raise HTTPException(400, "config must be a .yaml under strategies/")
     return p
 
@@ -100,16 +115,19 @@ def config(f: str):
 
 
 @app.post("/api/launch")
-def launch(body: dict):
-    p = _safe_config(body["file"])
-    content = body.get("content")
-    if content:
-        p.write_text(content)  # the browser-edited yaml
+def launch(body: LaunchRequest):
+    p = _safe_config(body.file)
+    if body.content:
+        try:
+            yaml.safe_load(body.content)
+        except yaml.YAMLError as e:
+            raise HTTPException(400, f"config is not valid YAML: {e}") from e
+        p.write_text(body.content)  # the browser-edited yaml
     mode = "wf" if "\nbase:" in p.read_text() or p.read_text().startswith("base:") else "run"
     job = uuid.uuid4().hex[:8]
     WEBLOG_DIR.mkdir(parents=True, exist_ok=True)
     logf = WEBLOG_DIR / f"{job}.log"
-    cmd = [str(HERE / "bt"), mode, str(p)] + (["--force"] if body.get("force") else [])
+    cmd = [str(HERE / "bt"), mode, str(p)] + (["--force"] if body.force else [])
     proc = subprocess.Popen(cmd, stdout=open(logf, "w"), stderr=subprocess.STDOUT, cwd=str(HERE))
     JOBS[job] = {"proc": proc, "log": logf, "config": str(p), "t0": time.time()}
     return {"job": job}
