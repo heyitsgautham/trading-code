@@ -43,12 +43,10 @@ IS 2022-01-01..2024-12-31 ONLY in this session. The OOS split
 the IS gate has not been passed and no OOS read is authorised.
 """
 import argparse
-import glob
 import json
 import os
 import sys
 import time
-import warnings
 
 import numpy as np
 import pandas as pd
@@ -57,386 +55,44 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE)
 sys.path.insert(0, os.path.join(BASE, "scripts"))
 
-from fetch_binance_spot_wide import load_perp_symbols, resolve_universe
 
-import crypto_funding as _cf
 import i11_core
-from i11_tsmom_bt import build_universe_by_year
-
-SPOT_WIDE_DIR = os.path.join(BASE, "data", "crypto_spot_1h_wide")
-SPOT_FALLBACK_DIR = os.path.join(BASE, "data", "crypto_spot_1h")
-PERP_DIR = os.path.join(BASE, "data", "crypto_perp_1h")
-FUND_WIDE_DIR = os.path.join(BASE, "data", "crypto_funding_wide")
-FUND_FALLBACK_DIR = os.path.join(BASE, "data", "crypto_funding")
-RESULTS_DIR = os.path.join(BASE, "results")
-
-IS_START, IS_END = "2022-01-01", "2024-12-31"
-OOS_START, OOS_END = "2025-01-01", "2026-07-31"
-
-COST_PER_LEG_DEFAULT = 8.0   # bps per leg, one way
-LEGS_ROUND_TRIP = 4          # spot in, perp in, spot out, perp out
-T_EXIT = 0.0                 # fixed, not swept (PREREG section 4)
-MIN_DAYS = 200                # fixed, not swept - matches i11_core/i11 house default
-LIQUID_N_DEFAULT = 250        # fixed, not swept - effectively "all eligible symbols";
-                               # PIT machinery still applies (no lookahead, min_days).
-
-# locked grid, PREREG section 4 - 48 cells
-T_GRID = [0.5, 2.0, 5.0, 10.0]         # bps per 8h, trailing mean
-MAXH_GRID = [720, 2160, 4320]          # hours
-L_GRID = [21, 63]                      # settlements
-N_GRID = [10, 25]                      # max concurrent pairs
-
-# I9's original 49-symbol static universe, for the P5 replication control
-# ONLY (docs/PREREG-I12.md section 4: "T=0.5/MAXH=720/L=21 is the I9
-# replication cell... restrict to I9's original 49-symbol spot universe").
-LEGACY_LOOKBACK, LEGACY_MAXH, LEGACY_NPAIRS = 21, 720, 10
-
-
-# --------------------------------------------------------------------------
-# symbol resolution (reuses fetch_binance_spot_wide's exact matching logic,
-# no network call - the local spot_usdt set is whatever files already exist)
-# --------------------------------------------------------------------------
-
-def _local_symbols(directory):
-    out = set()
-    for p in glob.glob(os.path.join(directory, "*.csv.gz")):
-        try:
-            if os.path.getsize(p) == 0:
-                continue
-        except OSError:
-            continue
-        out.add(os.path.basename(p)[:-len(".csv.gz")])
-    return out
-
-
-def resolve_symbol_map(legacy=False):
-    """perp_symbol -> {spot_symbol, multiplier}, via
-    fetch_binance_spot_wide.resolve_universe() reused unchanged, fed a LOCAL
-    (no-network) spot_usdt set. legacy=True restricts the spot_usdt set to
-    ONLY the legacy crypto_spot_1h/ directory (I9's original 49 symbols) -
-    used solely for the P5 replication control."""
-    if legacy:
-        spot_usdt = _local_symbols(SPOT_FALLBACK_DIR)
-    else:
-        spot_usdt = _local_symbols(SPOT_WIDE_DIR) | _local_symbols(SPOT_FALLBACK_DIR)
-    eligible, ineligible = resolve_universe(PERP_DIR, spot_usdt=spot_usdt)
-    return eligible, ineligible
-
-
-def _find_spot_file(spot_symbol, legacy=False):
-    dirs = (SPOT_FALLBACK_DIR,) if legacy else (SPOT_WIDE_DIR, SPOT_FALLBACK_DIR)
-    for d in dirs:
-        p = os.path.join(d, f"{spot_symbol}.csv.gz")
-        if os.path.exists(p) and os.path.getsize(p) > 0:
-            return p, d
-    return None, None
-
-
-def _find_funding_dir(perp_symbol):
-    for d in (FUND_WIDE_DIR, FUND_FALLBACK_DIR):
-        p = os.path.join(d, f"{perp_symbol}.csv.gz")
-        if os.path.exists(p) and os.path.getsize(p) > 0:
-            return d
-    return None
-
-
-# --------------------------------------------------------------------------
-# data loading
-# --------------------------------------------------------------------------
-
-def load_all(legacy=False):
-    """Return (spot_wide, perp_wide, fund_wide, eligible_map, meta).
-
-    spot_wide / perp_wide: DataFrame, columns = PERP symbol, hourly close.
-    spot_wide values are the resolved spot close ALIGNED to perp scale
-    (raw_close * multiplier) - a no-op for multiplier==1 symbols, and scale
-    -invariant for the return math either way (see module docstring).
-    fund_wide: DataFrame, columns = PERP symbol, decimal rate per settlement.
-    eligible_map: perp_symbol -> {spot_symbol, multiplier} for symbols that
-    actually loaded (spot + perp + funding all readable).
-    meta: dict of provenance / skip counters for the report.
-    """
-    eligible, ineligible = resolve_symbol_map(legacy=legacy)
-    perp_symbols = load_perp_symbols(PERP_DIR)
-
-    spot_cols, perp_cols, fund_cols = {}, {}, {}
-    used_map = {}
-    n_skipped_perp_read = 0
-    n_skipped_spot_read = 0
-    n_skipped_no_funding = 0
-    n_skipped_no_spot_map = 0
-    spot_source_counts = {"wide": 0, "fallback": 0}
-    fund_source_counts = {"wide": 0, "fallback": 0}
-
-    for p in perp_symbols:
-        if p not in eligible:
-            n_skipped_no_spot_map += 1
-            continue
-        info = eligible[p]
-        spath, sdir = _find_spot_file(info["spot_symbol"], legacy=legacy)
-        if spath is None:
-            n_skipped_spot_read += 1
-            continue
-        fdir = _find_funding_dir(p)
-        if fdir is None:
-            n_skipped_no_funding += 1
-            continue
-        ppath = os.path.join(PERP_DIR, f"{p}.csv.gz")
-        try:
-            pdf = pd.read_csv(ppath, usecols=["datetime", "close"], parse_dates=["datetime"])
-            if pdf.empty:
-                raise ValueError("empty")
-        except Exception:
-            n_skipped_perp_read += 1
-            continue
-        try:
-            sdf = pd.read_csv(spath, usecols=["datetime", "close"], parse_dates=["datetime"])
-            if sdf.empty:
-                raise ValueError("empty")
-        except Exception:
-            n_skipped_spot_read += 1
-            continue
-        fdf = _cf.load(p, data_dir=fdir)
-        if fdf.empty:
-            n_skipped_no_funding += 1
-            continue
-
-        perp_cols[p] = pdf.set_index("datetime")["close"].sort_index()
-        perp_cols[p] = perp_cols[p][~perp_cols[p].index.duplicated(keep="first")]
-        spot_close = sdf.set_index("datetime")["close"].sort_index()
-        spot_close = spot_close[~spot_close.index.duplicated(keep="first")]
-        spot_cols[p] = spot_close * info["multiplier"]
-        fund_cols[p] = fdf.set_index("datetime")["rate"].sort_index()
-        used_map[p] = info
-        spot_source_counts["wide" if sdir == SPOT_WIDE_DIR else "fallback"] += 1
-        fund_source_counts["wide" if fdir == FUND_WIDE_DIR else "fallback"] += 1
-
-    spot_wide = pd.DataFrame(spot_cols).sort_index()
-    perp_wide = pd.DataFrame(perp_cols).sort_index()
-    fund_wide = pd.DataFrame(fund_cols).sort_index()
-
-    meta = dict(
-        n_perp_symbols_seen=len(perp_symbols),
-        n_eligible=len(used_map),
-        n_skipped_no_spot_map=n_skipped_no_spot_map,
-        n_skipped_spot_read=n_skipped_spot_read,
-        n_skipped_perp_read=n_skipped_perp_read,
-        n_skipped_no_funding=n_skipped_no_funding,
-        spot_source_counts=spot_source_counts,
-        fund_source_counts=fund_source_counts,
-        ineligible_perp_no_spot=len(ineligible),
-    )
-    print(f"i12: legacy={legacy} eligible={len(used_map)}/{len(perp_symbols)} perp symbols "
-          f"(spot_map skip={n_skipped_no_spot_map} spot_read skip={n_skipped_spot_read} "
-          f"perp_read skip={n_skipped_perp_read} no_funding skip={n_skipped_no_funding}) "
-          f"spot_source={spot_source_counts} fund_source={fund_source_counts}", flush=True)
-    return spot_wide, perp_wide, fund_wide, used_map, meta
-
-
-# --------------------------------------------------------------------------
-# point-in-time universe
-# --------------------------------------------------------------------------
-
-def build_universe(eligible_perp_syms, years, liquid_n, legacy=False):
-    """{year: [perp symbols]}. legacy=True: I9's original static 49-symbol
-    universe, unchanged across all years (no PIT filtering - I9 has none;
-    this mode exists solely for the P5 replication control). Otherwise: PIT
-    liquid-N via i11_core.pit_universe(), through
-    i11_tsmom_bt.build_universe_by_year() for the disclosed year-1 bootstrap
-    exception (crypto data starts exactly 2022-01-01, so 2022 has no prior-
-    year data anywhere in the archive - same house convention as I11/I11b)."""
-    if legacy:
-        return {y: sorted(eligible_perp_syms) for y in years}
-    daily = i11_core.load_daily(symbols=eligible_perp_syms)
-    return build_universe_by_year(daily, years, liquid_n, MIN_DAYS)
-
-
-# --------------------------------------------------------------------------
-# pair simulation - ported from i9_basis_bt.run() / pair_pnl(), extended
-# with entry_sig_bps / n_settlements / exit_reason for the P1 mechanism study
-# and self-checks 1, 3, 4, 7, 8.
-# --------------------------------------------------------------------------
-
-def pair_pnl(sp0, sp1, pp0, pp1, fsum):
-    """Return of one equal-notional (1.0 unit each leg) long-spot/short-perp
-    pair, in decimal, per unit of GROSS (2 units: one long, one short).
-
-    Long spot leg  : +(sp1/sp0 - 1)   [notional 1.0]
-    Short perp leg : -(pp1/pp0 - 1)   [notional 1.0]  -> delta neutrality:
-    the two leg notionals are identically 1.0, to floating point, by
-    construction (self-check 3).
-    Funding        : short perp RECEIVES the settlement sum when rates are
-    positive (fsum is already signed for the short side by the caller, see
-    run() - identical sign convention to crypto_funding.funding_bps(side=-1)).
-    """
-    spot_ret = sp1 / sp0 - 1.0
-    perp_ret = pp1 / pp0 - 1.0
-    basis = (spot_ret - perp_ret) / 2.0
-    funding = fsum / 2.0
-    return basis + funding, basis, funding
-
-
-def run(spot, perp, fund, lookback, thresh_bps, max_hold_h, n_pairs,
-        start, end, universe_by_year, mode="real", seed=7,
-        cost_per_leg=COST_PER_LEG_DEFAULT, t_exit_bps=T_EXIT):
-    """Hourly sweep, evaluated every 8h (the funding cadence), exactly as
-    i9_basis_bt.run() does. Open pairs when the carry signal fires
-    (trailing mean funding over `lookback` settlements STRICTLY BEFORE the
-    decision point >= thresh_bps), ranked richest-first, capped at
-    n_pairs concurrent. Close on trailing mean < t_exit_bps or hold >=
-    max_hold_h, whichever first (exit precedence documented below and
-    covered by self-check 7)."""
-    rng = np.random.default_rng(seed)
-    idx = spot.index[(spot.index >= pd.Timestamp(start)) & (spot.index <= pd.Timestamp(end))]
-    syms = list(spot.columns)
-    f_idx = fund.index.values
-    f_col = {c: i for i, c in enumerate(fund.columns)}
-    f_val = fund.values
-    thresh = thresh_bps / 1e4
-    t_exit = t_exit_bps / 1e4
-    cost_frac = LEGS_ROUND_TRIP * cost_per_leg / 1e4 / 2.0  # per unit of gross
-
-    open_pos = {}
-    trades = []
-    with warnings.catch_warnings():
-        warnings.filterwarnings("ignore", message="Mean of empty slice")
-        for t in idx[::8]:
-            hi = np.searchsorted(f_idx, np.datetime64(t), side="left")
-            lo = hi - lookback
-            if lo < 0 or hi - lo < lookback:
-                continue
-            sig = np.nanmean(f_val[lo:hi, :], axis=0)  # strictly before t - no lookahead
-            sig = pd.Series(sig, index=fund.columns)
-
-            sp_now, pp_now = spot.loc[t], perp.loc[t]
-            elig_year = universe_by_year.get(int(t.year), [])
-            elig_set = set(elig_year)
-
-            # ---- exits first, so a closing slot frees up for a new entry
-            for s in list(open_pos):
-                p = open_pos[s]
-                held_h = (t - p["t0"]) / pd.Timedelta(hours=1)
-                sig_s = sig.get(s, np.nan)
-                expired = held_h >= max_hold_h
-                turned = (not np.isnan(sig_s)) and sig_s < t_exit
-                if not (expired or turned):
-                    continue
-                if np.isnan(sp_now.get(s, np.nan)) or np.isnan(pp_now.get(s, np.nan)):
-                    continue
-                # funding accrues from settlements strictly AFTER entry up to
-                # and including the exit decision point (self-check 1)
-                fa = np.searchsorted(f_idx, np.datetime64(p["t0"]), side="right")
-                fb = np.searchsorted(f_idx, np.datetime64(t), side="right")
-                col = f_col.get(s)
-                if col is not None:
-                    window = f_val[fa:fb, col]
-                    valid = ~np.isnan(window)
-                    fsum = float(np.nansum(window))
-                    n_settle = int(valid.sum())
-                else:
-                    fsum, n_settle = 0.0, 0
-                gross, basis, funding = pair_pnl(p["sp0"], sp_now[s], p["pp0"], pp_now[s], fsum)
-                cost = cost_frac
-                # exit-precedence label (self-check 7): both conditions can
-                # legitimately be true on the same settlement; only ONE exit
-                # transaction ever happens (this loop body runs once per
-                # open position per evaluation step) - the label documents
-                # which rule(s) fired, MAXH-cap named first when both do.
-                if expired and turned:
-                    exit_reason = "both_maxh_priority"
-                elif expired:
-                    exit_reason = "maxh"
-                else:
-                    exit_reason = "threshold"
-                trades.append(dict(
-                    sym=s, t0=p["t0"], t1=t, hold_h=held_h,
-                    gross=gross, funding=funding, basis=basis, cost=cost,
-                    net=gross - cost, entry_sig_bps=p["entry_sig_bps"],
-                    n_settlements=n_settle, exit_reason=exit_reason,
-                ))
-                del open_pos[s]
-
-            # ---- entries
-            room = n_pairs - len(open_pos)
-            if room <= 0:
-                continue
-            elig = [s for s in syms
-                    if s not in open_pos and s in elig_set
-                    and not np.isnan(sig.get(s, np.nan))
-                    and not np.isnan(sp_now.get(s, np.nan))
-                    and not np.isnan(pp_now.get(s, np.nan))]
-            if mode == "null_random":
-                cand = list(rng.permutation(elig))[:room]
-            elif mode == "null_flip":
-                cand = sorted([s for s in elig if sig[s] <= -thresh],
-                               key=lambda s: sig[s])[:room]
-            else:
-                cand = sorted([s for s in elig if sig[s] >= thresh],
-                               key=lambda s: -sig[s])[:room]
-            for s in cand:
-                # delta neutrality (self-check 3): both legs open at
-                # notional 1.0, identically - see pair_pnl() docstring.
-                open_pos[s] = dict(t0=t, sp0=sp_now[s], pp0=pp_now[s],
-                                    entry_sig_bps=float(sig[s]) * 1e4)
-
-    return pd.DataFrame(trades)
-
-
-# --------------------------------------------------------------------------
-# metrics - ported unchanged from i9_basis_bt.metrics() (field names kept
-# identical for direct comparability, PREREG section 4/P5)
-# --------------------------------------------------------------------------
-
-def metrics(tr, n_pairs, start, end):
-    if tr.empty:
-        return dict(n=0)
-    yrs = (pd.Timestamp(end) - pd.Timestamp(start)) / pd.Timedelta(days=365.25)
-    net = tr["net"].values
-    sd = net.std(ddof=1)
-    tot = net.sum() / n_pairs
-    out = dict(
-        n=int(len(tr)),
-        years=round(float(yrs), 2),
-        net_bps_per_trade=round(float(net.mean() * 1e4), 2),
-        gross_bps_per_trade=round(float(tr["gross"].mean() * 1e4), 2),
-        funding_bps_per_trade=round(float(tr["funding"].mean() * 1e4), 2),
-        basis_bps_per_trade=round(float(tr["basis"].mean() * 1e4), 2),
-        cost_bps_per_trade=round(float(tr["cost"].mean() * 1e4), 2),
-        tstat=round(float(net.mean() / (sd / np.sqrt(len(net)))), 2) if sd > 0 else None,
-        frac_pos=round(float((net > 0).mean()), 3),
-        avg_hold_h=round(float(tr["hold_h"].mean()), 1),
-        simple_return_pct=round(float(tot * 100), 2),
-        simple_cagr_pct=round(float(tot / yrs * 100), 2) if yrs > 0 else None,
-        pf=round(float(net[net > 0].sum() / -net[net < 0].sum()), 3)
-        if (net < 0).any() else None,
-        n_symbols_pos=int(sum(1 for _, g in tr.groupby("sym") if g["net"].mean() > 0)),
-        n_symbols=int(tr["sym"].nunique()),
-    )
-    yr = tr.assign(y=tr["t1"].dt.year).groupby("y")["net"]
-    out["per_year_bps"] = {int(k): round(float(v.mean() * 1e4), 2) for k, v in yr}
-    out["per_year_n"] = {int(k): int(len(v)) for k, v in yr}
-    return out
-
-
-def p1_bucket(tr, thresh_bps):
-    """PREREG section 5, P1 - the mechanism test. For one threshold's
-    trades: n, mean realised funding bps/trade, mean realised funding
-    bps/settlement held, mean trailing funding at entry (bps)."""
-    if tr.empty:
-        return dict(threshold_bps=thresh_bps, n=0)
-    fund_bps = tr["funding"] * 1e4
-    with_settle = tr[tr["n_settlements"] > 0]
-    per_settle = (with_settle["funding"] * 1e4) / with_settle["n_settlements"]
-    return dict(
-        threshold_bps=thresh_bps,
-        n=int(len(tr)),
-        mean_funding_bps_per_trade=round(float(fund_bps.mean()), 3),
-        mean_funding_bps_per_settlement=round(float(per_settle.mean()), 4) if len(per_settle) else None,
-        n_trades_with_settlements=int(len(with_settle)),
-        mean_trailing_funding_at_entry_bps=round(float(tr["entry_sig_bps"].mean()), 3),
-        mean_hold_h=round(float(tr["hold_h"].mean()), 1),
-    )
-
+from i12_data import (  # noqa: F401  (moved out, re-exported for importers)
+    COST_PER_LEG_DEFAULT,
+    FUND_FALLBACK_DIR,
+    FUND_WIDE_DIR,
+    IS_END,
+    IS_START,
+    L_GRID,
+    LEGACY_LOOKBACK,
+    LEGACY_MAXH,
+    LEGACY_NPAIRS,
+    LEGS_ROUND_TRIP,
+    LIQUID_N_DEFAULT,
+    MAXH_GRID,
+    MIN_DAYS,
+    N_GRID,
+    OOS_END,
+    OOS_START,
+    PERP_DIR,
+    RESULTS_DIR,
+    SPOT_FALLBACK_DIR,
+    SPOT_WIDE_DIR,
+    T_EXIT,
+    T_GRID,
+    _find_funding_dir,
+    _find_spot_file,
+    _local_symbols,
+    build_universe,
+    load_all,
+    resolve_symbol_map,
+)
+from i12_engine import (  # noqa: F401  (moved out, re-exported for importers)
+    metrics,
+    p1_bucket,
+    pair_pnl,
+    run,
+)
 
 # --------------------------------------------------------------------------
 # self-checks
