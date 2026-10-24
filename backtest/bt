@@ -1,4 +1,6 @@
 #!/bin/sh
 # bt — backtest engine CLI (see engine/cli.py)
+# Uses the active interpreter, so `uv run backtest/bt ...` picks the project venv.
+# Set PYTHON to override.
 DIR="$(cd "$(dirname "$0")" && pwd)"
-PYTHONPATH="$DIR" exec /usr/local/bin/python3.11 -m engine.cli "$@"
+PYTHONPATH="$DIR" exec "${PYTHON:-python3}" -m engine.cli "$@"
