@@ -102,7 +102,7 @@ def _raw(market, sym):
         d = pd.read_csv(p)
         dt = pd.to_datetime(d["datetime"])
     if m["tz"] == "UTC->IST":
-        dt = dt + pd.Timedelta(hours=5, minutes=30)
+        dt = dt + pd.Timedelta(5 * 60 + 30, unit="min")
     d = d.assign(_dt=dt).sort_values("_dt").drop_duplicates("_dt")
     if m["session"]:
         # idx_1m carries a block of bogus 24h bars; the cash session is the only

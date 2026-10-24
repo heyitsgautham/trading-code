@@ -161,8 +161,8 @@ def _overnight_exit(sym, opts, strike, side, entry_date, day_path):
     after = opts.contract_rows(
         strike,
         side,
-        pd.Timestamp(str(entry_date)) + pd.Timedelta(days=1),
-        pd.Timestamp(str(entry_date)) + pd.Timedelta(days=OVERNIGHT_HORIZON_DAYS),
+        pd.Timestamp(str(entry_date)) + pd.Timedelta(1, unit="D"),
+        pd.Timestamp(str(entry_date)) + pd.Timedelta(OVERNIGHT_HORIZON_DAYS, unit="D"),
     )
     if after.empty:
         return _stuck()
@@ -219,7 +219,7 @@ def simulate_option_intraday(sym, df, p):
             skipped += 1  # near-zero premium prints are unfillable at size
             continue  # (iv_calibration2 skipped <=0.5 the same way)
         K, entry_prem, spot = float(row["strike"]), float(row["open"]), float(row["spot"])
-        day_end = pd.Timestamp(str(dates[i])) + pd.Timedelta(hours=15, minutes=29)
+        day_end = pd.Timestamp(str(dates[i])) + pd.Timedelta(15 * 60 + 29, unit="min")
         path = opts.contract_rows(K, side, ts, day_end)
         if path.empty:
             skipped += 1
@@ -231,7 +231,7 @@ def simulate_option_intraday(sym, df, p):
         path["bin"] = path["ist"].dt.floor("15min")
         closes = path.groupby("bin")["close"].last()
         sq_ts = pd.Timestamp(str(dates[i])) + pd.Timedelta(
-            hours=sq_time.hour, minutes=sq_time.minute
+            sq_time.hour * 60 + sq_time.minute, unit="min"
         )
         exit_prem, exit_ts, reason = None, None, "eod"
         late_exit = stuck = False

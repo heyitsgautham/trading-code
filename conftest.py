@@ -141,7 +141,7 @@ def synthetic_archive(tmp_path, monkeypatch):
     idx_dir = tmp_path / "idx_1m"
     idx_dir.mkdir()
     nifty = random_walk_ohlc(idx, start=24000.0, seed=3)
-    epoch = (nifty["datetime"] - pd.Timestamp("1970-01-01")) // pd.Timedelta(seconds=1)
+    epoch = (nifty["datetime"] - pd.Timestamp("1970-01-01")) // pd.Timedelta(1, unit="s")
     nifty = nifty.assign(timestamp=epoch - edata.IST_OFFSET).drop(columns="datetime")
     nifty.sample(frac=1.0, random_state=0).to_parquet(idx_dir / "NIFTY.parquet")
 

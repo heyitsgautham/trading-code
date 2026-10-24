@@ -117,7 +117,7 @@ def run_wf(wf_path, force=False, log=print):
     while t + pd.DateOffset(months=train_m) < end:
         tr0, tr1 = t, t + pd.DateOffset(months=train_m)
         te1 = tr1 + pd.DateOffset(months=test_m)
-        windows.append((tr0, tr1, min(te1, end + pd.Timedelta(days=1))))
+        windows.append((tr0, tr1, min(te1, end + pd.Timedelta(1, unit="D"))))
         t = t + pd.DateOffset(months=test_m)
 
     stitched, rows, prev_winner = [], [], None

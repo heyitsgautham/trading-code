@@ -90,7 +90,7 @@ def _prepare(df, sigs, cfg):
 
     start = None
     if wu.get("days"):
-        start = df["datetime"].min() + pd.Timedelta(days=int(wu["days"]))
+        start = df["datetime"].min() + pd.Timedelta(int(wu["days"]), unit="D")
     if cfg.get("date_from"):
         df_from = pd.Timestamp(cfg["date_from"])
         start = df_from if start is None else max(start, df_from)

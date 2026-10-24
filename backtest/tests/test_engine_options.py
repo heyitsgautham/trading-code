@@ -45,7 +45,7 @@ def write_series(root, sym, offset, side, rows, flag="MONTH"):
     d.mkdir(parents=True, exist_ok=True)
     df = pd.DataFrame(rows)
     df["ts"] = (pd.to_datetime(df.pop("ist")) - pd.Timestamp("1970-01-01")) // pd.Timedelta(
-        seconds=1
+        1, unit="s"
     ) - om.IST_OFFSET
     df.to_parquet(d / om.SymbolOptions._fname(offset, side))
 
