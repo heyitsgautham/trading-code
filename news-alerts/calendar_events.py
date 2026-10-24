@@ -24,14 +24,20 @@ REFERER = "https://www.nseindia.com/companies-listing/corporate-filings-event-ca
 
 
 def load_universe():
+    """F&O symbols from the 1m archive, else the liquid-universe list.
+
+    Neither file ships with the repo. Without them the calendar still lists
+    macro events, and corporate events are skipped instead of crashing.
+    """
     d1m = BASE.parent / "backtest" / "data" / "1m"
     if d1m.is_dir():
         syms = {p.name.split(".")[0] for p in d1m.glob("*.csv.gz")}
         if syms:
             return syms
-    return set(
-        json.loads((BASE.parent / "backtest" / "results" / "liquid_universe.json").read_text())
-    )
+    liq = BASE.parent / "backtest" / "results" / "liquid_universe.json"
+    if liq.exists():
+        return set(json.loads(liq.read_text()))
+    return set()
 
 
 def fetch_corporate():
@@ -46,6 +52,7 @@ def upcoming(days=14):
     """[{date, kind, symbol|None, name, company, detail, liquid}] for the next
     `days` days, sorted. `liquid` = in the top-50 tradeable universe."""
     universe = load_universe()
+    corporate = fetch_corporate() if universe else []
     try:
         liq50 = set(
             json.loads((BASE.parent / "backtest" / "results" / "liquid_universe.json").read_text())[
@@ -57,7 +64,7 @@ def upcoming(days=14):
     today = date.today()
     horizon = today + timedelta(days=days)
     out = []
-    for e in fetch_corporate():
+    for e in corporate:
         try:
             d = datetime.strptime(e["date"], "%d-%b-%Y").date()
         except (ValueError, KeyError):
