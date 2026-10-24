@@ -29,9 +29,9 @@ import pandas as pd
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from engine.costs import route          # noqa: E402
-from engine.data import RESULTS_DIR     # noqa: E402
-from smc_bt import OOS_START            # noqa: E402  (house convention: import, never redefine)
+from engine.costs import route  # noqa: E402
+from engine.data import RESULTS_DIR  # noqa: E402
+from smc_bt import OOS_START  # noqa: E402  (house convention: import, never redefine)
 
 FUT = route("futures")["fn"]
 CAPITAL = 50_00_000
@@ -411,7 +411,7 @@ def _demo():
     # multi-term expression, and must name the field.
     try:
         parse_rank_expr("c3*1,net_bps*0.5")
-        assert False, "should have rejected net_bps (outcome field)"
+        raise AssertionError("should have rejected net_bps (outcome field)")
     except ValueError as e:
         assert "net_bps" in str(e)
 
@@ -425,7 +425,7 @@ def _demo():
     # missing field -> hard error naming it
     try:
         compute_score(df, [("nope", 1.0)])
-        assert False, "should have raised on missing field"
+        raise AssertionError("should have raised on missing field")
     except ValueError as e:
         assert "nope" in str(e)
 

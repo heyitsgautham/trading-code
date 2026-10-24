@@ -29,9 +29,9 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from engine.costs import route          # noqa: E402
-from engine.data import load_1m, resample, universe, RESULTS_DIR   # noqa: E402
-import ict_core as ic                   # noqa: E402
+import ict_core as ic  # noqa: E402
+from engine.costs import route  # noqa: E402
+from engine.data import RESULTS_DIR, load_1m, resample, universe  # noqa: E402
 
 RT = route("futures")["fn"]
 NOTIONAL = 100_000.0

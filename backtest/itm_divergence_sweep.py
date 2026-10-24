@@ -12,7 +12,9 @@ Protocol: sweep on IS 2021-24 only; top-N by IS total then OOS-validated
 Run from backtest/:  python3.11 itm_divergence_sweep.py [--validate]
 """
 
-import argparse, glob, itertools
+import argparse
+import glob
+import itertools
 from pathlib import Path
 
 import numpy as np

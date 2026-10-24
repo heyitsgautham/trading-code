@@ -36,7 +36,7 @@ Usage:
 import argparse
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pandas as pd
@@ -203,7 +203,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--pairs", default="EURUSD", help="comma-separated, e.g. EURUSD,GBPUSD")
     ap.add_argument("--start", default="2022-01-01")
-    ap.add_argument("--end", default=datetime.now(timezone.utc).strftime("%Y-%m-%d"))
+    ap.add_argument("--end", default=datetime.now(UTC).strftime("%Y-%m-%d"))
     ap.add_argument("--out-dir", default=str(DEFAULT_OUT_DIR))
     ap.add_argument("--selftest", action="store_true")
     args = ap.parse_args()

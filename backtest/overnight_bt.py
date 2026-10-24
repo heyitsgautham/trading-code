@@ -22,8 +22,15 @@ from datetime import time as dtime
 import numpy as np
 import pandas as pd
 
-from backtest import (DATA_DIR, RESULTS_DIR, WARMUP_DAYS, components,
-                      build_signals, load_1m, resample)
+from backtest import (
+    DATA_DIR,
+    RESULTS_DIR,
+    WARMUP_DAYS,
+    build_signals,
+    components,
+    load_1m,
+    resample,
+)
 from portfolio import replay
 
 IS_END = "2025-01-01"

@@ -54,7 +54,7 @@ import numpy as np
 import pandas as pd
 
 import i11_core
-from i11_tsmom_bt import build_universe_by_year, build_close_panel
+from i11_tsmom_bt import build_close_panel, build_universe_by_year
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 RESULTS_DIR = os.path.join(BASE, "results")
@@ -337,7 +337,8 @@ def self_check():
     # Cross-validated against crypto_funding.funding_bps() directly on real
     # BTCUSDT data, and against our own vectorised simulate_book() - this
     # exercises i11_core, shared unchanged with Family A.
-    from crypto_funding import load as _fund_load, funding_bps as _funding_bps
+    from crypto_funding import funding_bps as _funding_bps
+    from crypto_funding import load as _fund_load
     fdf = _fund_load("BTCUSDT")
     assert not fdf.empty, "self-check needs real BTCUSDT funding data"
     pos = fdf[fdf["rate"] > 0]

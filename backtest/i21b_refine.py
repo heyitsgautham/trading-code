@@ -1,7 +1,9 @@
 """I21-b refinement: next-series contract pricing, per-config IS stats +
 random-window null. Writes results/i21b_next_trades.parquet and prints the
 locked-candidate table."""
-import sys, time, collections
+import collections
+import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))

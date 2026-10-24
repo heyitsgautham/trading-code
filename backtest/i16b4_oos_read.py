@@ -34,9 +34,8 @@ import argparse
 import gzip
 import json
 import math
-import os
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -359,7 +358,7 @@ def main(parity_only=False):
         label="I20-d",
         lineage="I16-Family-B arm B4 (top-10 by relative volume, overnight, stock futures)",
         locked_rule="docs/PREREG-I20-B4.md section 5 (locked 2026-08-24, pre-read)",
-        executed_at=datetime.now(timezone.utc).isoformat(),
+        executed_at=datetime.now(UTC).isoformat(),
         one_pass=True,
         selection=dict(arm=ARM, M=M, N=N),
         data=dict(panel=str(EQ_PATH.name),

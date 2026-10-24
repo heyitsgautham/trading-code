@@ -10,4 +10,7 @@ exclude = ["*.py"]
 
 [lint]
 # Unformatted research code keeps one-line `if x: continue` and `a; b` forms.
-extend-ignore = ["E701", "E702", "E703"]
+# Research scripts also keep intermediate variables and loop indices that a
+# finished run no longer reads (F841, B007); they document the experiment and
+# deleting them is churn on a frozen record.
+extend-ignore = ["E701", "E702", "E703", "F841", "B007"]

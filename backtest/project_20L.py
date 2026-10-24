@@ -12,9 +12,9 @@ is slightly more efficient). Slippage 2bps/side (+ 5bps variant for B).
 """
 import pandas as pd
 
+from backtest import RESULTS_DIR
 from overnight_bt import fut_costs
 from portfolio import replay
-from backtest import RESULTS_DIR
 
 CAPITAL = 2_000_000
 

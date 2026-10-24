@@ -23,7 +23,7 @@ import socketserver
 import threading
 import time
 from pathlib import Path
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import parse_qs, urlparse
 
 try:
     from curl_cffi import requests as creq

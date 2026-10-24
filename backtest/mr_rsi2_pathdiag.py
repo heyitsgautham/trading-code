@@ -29,7 +29,11 @@ import numpy as np
 
 from engine.data import RESULTS_DIR, universe
 from mr_rsi2_final_bt import (
-    ARMS, build_sym_data, build_vix_regime, load_listing_gate, run_arm,
+    ARMS,
+    build_sym_data,
+    build_vix_regime,
+    load_listing_gate,
+    run_arm,
 )
 
 HORIZON = 15

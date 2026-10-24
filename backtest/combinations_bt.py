@@ -46,9 +46,9 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "i25_core"))
 
 
-import ifvg_bt as I             # noqa: E402  (trigger + i25 plumbing, reused)
-import vix_mr_bt as V           # noqa: E402  (VIX/SMA20 regime, reused)
-import orb_bracket_bt as O      # noqa: E402  (opening-range anchors, reused)
+import ifvg_bt as I  # noqa: E402  (trigger + i25 plumbing, reused)
+import orb_bracket_bt as O  # noqa: E402  (opening-range anchors, reused)
+import vix_mr_bt as V  # noqa: E402  (VIX/SMA20 regime, reused)
 
 RESULTS = os.path.join(HERE, "results")
 os.makedirs(RESULTS, exist_ok=True)
@@ -254,20 +254,20 @@ def _demo():
 
 def run():
     syms = liquid50()
-    print(f"[combinations] building parent frame (long-only, disaster-stop 3.0xATR, h=200)", flush=True)
+    print("[combinations] building parent frame (long-only, disaster-stop 3.0xATR, h=200)", flush=True)
     parent = parent_frame(syms)
     parent_s = cell_stats(parent, "parent (IFVG long, unfiltered)", syms)
     print(f"  parent: n={parent_s['n']} net={parent_s['net_bps']} "
           f"t_nom={parent_s['t_nominal']} t_adj={parent_s['t_adj']}", flush=True)
 
-    print(f"[combinations] combo 2: VIX side-switch", flush=True)
+    print("[combinations] combo 2: VIX side-switch", flush=True)
     combo2, c2_long, c2_short = combo2_vix_switch(syms)
     combo2_s = cell_stats(combo2, "combo2 (VIX side-switch)", syms)
     always_long_s = parent_s  # combo2's long leg is filtered to calm days; parent = always-long baseline
     print(f"  combo2: n={combo2_s['n']} net={combo2_s['net_bps']} "
           f"t_nom={combo2_s['t_nominal']} t_adj={combo2_s['t_adj']}", flush=True)
 
-    print(f"[combinations] combo 5: opening-range context filter", flush=True)
+    print("[combinations] combo 5: opening-range context filter", flush=True)
     combo5 = combo5_orb_context(syms)
     combo5_s = cell_stats(combo5, "combo5 (ORB-context filter)", syms)
     print(f"  combo5: n={combo5_s['n']} net={combo5_s['net_bps']} "

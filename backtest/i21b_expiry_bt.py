@@ -20,7 +20,10 @@ TIERS tiered slip, engine.costs.futures_rt). Live-execution note recorded in
 PREREG-I21.md: holds crossing E are executed on the NEXT-month series (no
 roll), near-month used only for windows ending at/before E-close.
 """
-import gzip, json, sys, time
+import gzip
+import json
+import sys
+import time
 from collections import defaultdict
 from pathlib import Path
 

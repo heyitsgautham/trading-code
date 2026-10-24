@@ -20,8 +20,8 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from engine.costs import route          # noqa: E402
-from engine.data import RESULTS_DIR     # noqa: E402
+from engine.costs import route  # noqa: E402
+from engine.data import RESULTS_DIR  # noqa: E402
 
 FUT = route("futures")["fn"]
 CAPITAL = 50_00_000

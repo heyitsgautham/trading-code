@@ -4,11 +4,12 @@ Run from the repo root: `uv run pytest news-alerts`
 """
 
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
-import news_alert as na
 import pytest
+
+import news_alert as na
 
 RSS = b"""<?xml version="1.0"?><rss version="2.0"><channel><title>t</title>
 <item><title>RBI hikes repo rate by 50bps</title>
@@ -88,7 +89,7 @@ def test_fetch_entries_drops_empty_titles(monkeypatch):
     assert len(entries) == 1
     e = entries[0]
     assert e["guid"] == "g1" and e["source"] == "test"
-    assert e["published"] == datetime(2026, 7, 9, 4, 30, tzinfo=timezone.utc)
+    assert e["published"] == datetime(2026, 7, 9, 4, 30, tzinfo=UTC)
 
 
 def test_classify_batches_and_keeps_global_ids():
@@ -129,7 +130,7 @@ def test_format_alert_shape():
         "title": "Fed hawkish, dollar up",
         "link": "http://x",
         "source": "MC-economy",
-        "published": datetime(2026, 7, 9, 4, 30, tzinfo=timezone.utc),
+        "published": datetime(2026, 7, 9, 4, 30, tzinfo=UTC),
     }
     msg = na.format_alert(entry, ALERTABLE)
     assert msg.startswith("📰 News — Fed hawkish")
@@ -138,7 +139,7 @@ def test_format_alert_shape():
 
 
 def test_save_seen_prunes_old_guids(state_dir):
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     seen = {
         "fresh": now.isoformat(),
         "stale": (now - timedelta(days=na.SEEN_RETENTION_DAYS + 1)).isoformat(),
@@ -176,13 +177,13 @@ def test_fetch_nse_filings_filters_universe_and_noise(monkeypatch):
     monkeypatch.setattr(na, "_nse_session", None)
     out = na.fetch_nse_filings({"TCS", "INFY"})
     assert [e["guid"] for e in out] == ["nse-1", "nse-4"]
-    assert out[0]["published"] == datetime(2026, 7, 9, 4, 30, tzinfo=timezone.utc)
+    assert out[0]["published"] == datetime(2026, 7, 9, 4, 30, tzinfo=UTC)
     assert out[1]["published"] is None
     assert out[0]["title"].startswith("TCS: Outcome of Board Meeting")
 
 
 def test_run_cycle_logs_everything_and_alerts_only_high_confidence(state_dir, monkeypatch):
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     entries = [
         {"guid": f"g{i}", "title": f"headline {i}", "link": "", "published": now, "source": "s"}
         for i in range(4)
@@ -214,7 +215,7 @@ def test_run_cycle_logs_everything_and_alerts_only_high_confidence(state_dir, mo
 
 
 def test_run_cycle_caps_telegram_flood(state_dir, monkeypatch):
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     n = na.MAX_ALERTS_PER_CYCLE + 3
     entries = [
         {"guid": f"g{i}", "title": f"h{i}", "link": "", "published": now, "source": "s"}

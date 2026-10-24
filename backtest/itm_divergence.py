@@ -25,7 +25,7 @@ died on real premiums (§4), chase-extended entry filters refuted (§5d,
 §10), trailing exits refuted (§8b). Backtest before paper.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import time
 
 

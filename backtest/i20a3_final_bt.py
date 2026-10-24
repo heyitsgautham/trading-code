@@ -19,8 +19,8 @@ import json
 import os
 import re
 import sys
-from pathlib import Path
 from multiprocessing import Pool
+from pathlib import Path
 
 import numpy as np
 import pandas as pd

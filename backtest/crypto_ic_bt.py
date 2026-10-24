@@ -29,8 +29,8 @@ import pandas as pd
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "alert-system"))
-from engine.data import resample, RESULTS_DIR   # noqa: E402
-from indicators import supertrend               # noqa: E402
+from engine.data import RESULTS_DIR, resample  # noqa: E402
+from indicators import supertrend  # noqa: E402
 
 DATA_DIR = HERE / "data" / "crypto_1m"
 SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "DOGEUSDT"]

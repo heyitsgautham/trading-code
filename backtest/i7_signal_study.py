@@ -57,11 +57,11 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "alert-system"))
 
-from engine.data import resample, RESULTS_DIR            # noqa: E402
-from smc_core import detect_structure                    # noqa: E402
-from smc_bt import adx_fn                                 # noqa: E402
-from crypto_ic_bt import load_crypto_1m                  # noqa: E402
-from i7_core import list_symbols                         # noqa: E402
+from crypto_ic_bt import load_crypto_1m  # noqa: E402
+from engine.data import RESULTS_DIR, resample  # noqa: E402
+from i7_core import list_symbols  # noqa: E402
+from smc_bt import adx_fn  # noqa: E402
+from smc_core import detect_structure  # noqa: E402
 
 IS_START = pd.Timestamp("2022-01-01")
 OOS_START = pd.Timestamp("2025-01-01")

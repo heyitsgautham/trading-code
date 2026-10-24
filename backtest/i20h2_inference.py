@@ -11,7 +11,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 from engine.data import RESULTS_DIR
-from i20g2_inference import build_universe_daily, block_boot
+from i20g2_inference import block_boot, build_universe_daily
 
 
 def main():

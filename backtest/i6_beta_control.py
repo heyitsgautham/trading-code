@@ -39,10 +39,10 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from engine.data import load_1m, resample                      # noqa: E402
-from engine.costs import route                                  # noqa: E402
-from i6_costs import slip_bps, pit_ranks, TIERS, TIERS_CASH     # noqa: E402
-from smc_bt import OOS_START, NOTIONAL, stats, split            # noqa: E402
+from engine.costs import route  # noqa: E402
+from engine.data import load_1m, resample  # noqa: E402
+from i6_costs import TIERS, pit_ranks, slip_bps  # noqa: E402
+from smc_bt import NOTIONAL, OOS_START, split, stats  # noqa: E402
 
 FUT = route("futures")["fn"]
 RESULTS = Path(__file__).resolve().parent / "results"
@@ -337,10 +337,10 @@ def main():
          f"session in that symbol's own archive within [{DATE_LO}, {DATE_HI}]")
     print(f"  NAIVE-MATCHED: {sum(drop_reasons.values())} of {len(i6_trades)} I6 trades dropped: "
          f"{dict(drop_reasons)}")
-    print(f"\nEntry bar used for naive arms: the LAST complete 15m session bar each day "
-         f"(resample(df,15,session_filter=True) label 'left' -> 15:15-15:29:59, i.e. the "
-         f"final regular bucket before the 15:30 close), its CLOSE price. Exit: the next "
-         f"session's first 15m bar (09:15) OPEN, in that symbol's own archive.")
+    print("\nEntry bar used for naive arms: the LAST complete 15m session bar each day "
+         "(resample(df,15,session_filter=True) label 'left' -> 15:15-15:29:59, i.e. the "
+         "final regular bucket before the 15:30 close), its CLOSE price. Exit: the next "
+         "session's first 15m bar (09:15) OPEN, in that symbol's own archive.")
 
 
 if __name__ == "__main__":

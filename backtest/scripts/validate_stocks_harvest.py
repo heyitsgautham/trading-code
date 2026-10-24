@@ -2,6 +2,7 @@
 """Validate dhan_options_1m STOCKS vs bhav_full (STO rows). Sample syms x days,
 last-1m close vs ClsPric, OI vs OpnIntrst, expiry = nearest monthly >= date."""
 from pathlib import Path
+
 DATA = Path(__file__).resolve().parents[1] / "data"
 TOKEN_FILE = Path.home() / ".dhan_token.txt"   # Dhan access token, chmod 600, NEVER commit
 SCRIP = DATA / "dhan_scrip_master.csv"
@@ -11,7 +12,10 @@ def _ensure_scrip():
         import requests
         SCRIP.write_bytes(requests.get(
             "https://images.dhan.co/api-data/api-scrip-master.csv", timeout=120).content)
-import glob, os, random
+import glob
+import os
+import random
+
 import pandas as pd
 
 HARV = str(DATA / "dhan_options_1m")

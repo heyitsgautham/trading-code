@@ -29,9 +29,9 @@ import pandas as pd
 
 HERE = Path(__file__).resolve().parent.parent          # backtest/
 sys.path.insert(0, str(HERE))
-from engine.options import SymbolOptions, simulate_option_intraday     # noqa: E402
-from engine.costs import options_premium_rt                            # noqa: E402
-from engine.data import load_1m, resample, LIQUID_UNIVERSE             # noqa: E402
+from engine.costs import options_premium_rt  # noqa: E402
+from engine.data import LIQUID_UNIVERSE, load_1m, resample  # noqa: E402
+from engine.options import SymbolOptions, simulate_option_intraday  # noqa: E402
 
 OUT = HERE / "results" / "i22d_trades_is.csv.gz"
 IS_END = pd.Timestamp("2025-01-01")                    # entries strictly before

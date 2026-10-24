@@ -14,10 +14,6 @@ downstream (the old scripts rounded at record time — the parity harness
 replicates that).
 """
 
-from datetime import time as dtime
-
-import numpy as np
-
 
 def simulate_intraday(sym, df, p):
     """Port of backtest.py simulate_symbol. p keys:

@@ -6,7 +6,7 @@ Run from backtest/:  python3.11 itm_div_decompose.py
 
 import pandas as pd
 
-from itm_divergence_sweep import prep_days, run_config, WIN2
+from itm_divergence_sweep import WIN2, prep_days, run_config
 
 days = prep_days()
 cfg = dict(div=8.0, move=0.0, exit=dict(mode="fixed", sl_pct=25, tp_pct=75),

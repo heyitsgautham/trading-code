@@ -72,9 +72,9 @@ import pandas as pd
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import i6_costs as ic                                    # noqa: E402
-import i21_bt as ib                                      # noqa: E402
-from engine.costs import futures_rt                      # noqa: E402
+import i6_costs as ic  # noqa: E402
+import i21_bt as ib  # noqa: E402
+from engine.costs import futures_rt  # noqa: E402
 from engine.data import RESULTS_DIR, sec_bhavdata_day, universe  # noqa: E402
 
 R_CARRY = 0.065                 # annualized carry assumption (documented)

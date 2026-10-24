@@ -10,17 +10,21 @@ Protocol: arms evaluated on IS 2022-24; OOS 2025-26 computed only for arms
 passing IS gates (never tuned on OOS). Futures costs, 3bp/side slip.
 Goal metric: WR>=60% with realized RR>=1.5 (avg win / avg loss), net.
 """
-import argparse, json, sys, itertools, time
+import argparse
+import itertools
+import json
+import sys
+import time
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).parent))
-from engine.data import load_1m, resample, universe, RESULTS_DIR
 from engine.costs import ROUTES
-from smc_core import (detect_structure, atr as atr_fn, order_block,
-                      fvg_events, equal_pivots, BULLISH, BEARISH)
+from engine.data import RESULTS_DIR, load_1m, resample, universe
+from smc_core import BEARISH, BULLISH, detect_structure, equal_pivots, fvg_events, order_block
+from smc_core import atr as atr_fn
 
 NOTIONAL = 100_000
 OOS_START = "2025-01-01"

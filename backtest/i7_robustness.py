@@ -36,13 +36,20 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "alert-system"))
 
-from engine.data import resample, RESULTS_DIR                      # noqa: E402
-from i7_signal_study import (                                       # noqa: E402
-    load_df15, tf_arrays, raw_events, event_fields, build_master,
-    edges_for_events, daily_sigma_bps, IS_START, OOS_START, GRID_MIN,
+from engine.data import RESULTS_DIR, resample  # noqa: E402
+from i7_core import list_symbols  # noqa: E402
+from i7_signal_study import (  # noqa: E402
+    GRID_MIN,
+    IS_START,
+    OOS_START,
+    build_master,
+    daily_sigma_bps,
+    edges_for_events,
+    event_fields,
+    load_df15,
+    raw_events,
+    tf_arrays,
 )
-from i7_core import list_symbols                                    # noqa: E402
-from crypto_ic_bt import load_crypto_1m                              # noqa: E402
 
 TF, SIZE = 60, 96
 HORIZONS = [4, 12, 24, 48, 72]
@@ -470,7 +477,7 @@ def section2_survivorship_recheck(base_symbols):
         print("survivorship recheck: SKIPPED (scratch downloads not present)")
         return dict(skipped=True)
 
-    from i7_signal_study import LOAD_START, LOAD_END
+    from i7_signal_study import LOAD_END, LOAD_START
 
     def load_extra(path):
         df1 = pd.read_csv(path, parse_dates=["datetime"]).sort_values("datetime").reset_index(drop=True)

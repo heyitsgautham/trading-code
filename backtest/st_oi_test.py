@@ -3,6 +3,7 @@ interest, prev-day EOD, no look-ahead) as an extra gate on the long-only 15m
 signal, OOS 2025-26 (where we have OI). Daily OI only (intraday not free)."""
 import sys
 from pathlib import Path
+
 import numpy as np
 import pandas as pd
 

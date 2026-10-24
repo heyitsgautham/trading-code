@@ -15,12 +15,11 @@ Grid (pre-declared):
 Universe: PIT-160 (prior-calendar-year median daily turnover from sec_bhavdata).
 Costs: futures_rt (post-STT-hike) + 3bp/side slippage. Notional Rs 1L.
 """
-import gzip
 import json
 import os
 import sys
-from pathlib import Path
 from multiprocessing import Pool
+from pathlib import Path
 
 import numpy as np
 import pandas as pd

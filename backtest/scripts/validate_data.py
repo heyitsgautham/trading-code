@@ -1,6 +1,7 @@
 #!/usr/bin/env python3.11
 """Validate trading repo datasets: 1m archive, idx, bhav, fut_oi. Report JSON + human summary."""
 from pathlib import Path
+
 DATA = Path(__file__).resolve().parents[1] / "data"
 TOKEN_FILE = Path.home() / ".dhan_token.txt"   # Dhan access token, chmod 600, NEVER commit
 SCRIP = DATA / "dhan_scrip_master.csv"
@@ -10,8 +11,10 @@ def _ensure_scrip():
         import requests
         SCRIP.write_bytes(requests.get(
             "https://images.dhan.co/api-data/api-scrip-master.csv", timeout=120).content)
-import gzip, json, os, sys
-from collections import defaultdict
+import gzip
+import json
+import os
+
 import pandas as pd
 
 ROOT = str(DATA)

@@ -16,12 +16,11 @@ import sys
 from multiprocessing import Pool
 
 import numpy as np
-import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from engine.data import load_1m, resample, universe, RESULTS_DIR   # noqa: E402
-from smc_bt import prep, build_events, simulate, stats, split      # noqa: E402
-import ict_core as ic                                              # noqa: E402
+import ict_core as ic  # noqa: E402
+from engine.data import RESULTS_DIR, load_1m, resample, universe  # noqa: E402
+from smc_bt import build_events, prep, simulate, split, stats  # noqa: E402
 
 # recovered programmatically from make_grid(3, "15") via arm_key() ==
 # "s25_CHoCH_L_mkt_swing_rr1.5_o1_vr1.5_adx20"  (registry I2)
@@ -193,10 +192,10 @@ def three_cond(masks, tfm, w_trig, w_mtf):
         f"C1dol+C3_t{w_trig}": lambda e: c1d(e) and c3(e),
         f"C1s+C2+C3_t{w_trig}m{w_mtf}": lambda e: bool(tfm["htf_strict"][e["i"]]) and c2(e) and c3(e),
         f"C1s+C3_t{w_trig}": lambda e: bool(tfm["htf_strict"][e["i"]]) and c3(e),
-        f"C1strictonly": lambda e: bool(tfm["htf_strict"][e["i"]]),
-        f"C1only": c1,
-        f"C1fvgonly": c1f,
-        f"C1dolonly": c1d,
+        "C1strictonly": lambda e: bool(tfm["htf_strict"][e["i"]]),
+        "C1only": c1,
+        "C1fvgonly": c1f,
+        "C1dolonly": c1d,
         f"C2only_m{w_mtf}": c2,
     }
 

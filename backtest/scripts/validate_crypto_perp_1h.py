@@ -20,7 +20,6 @@ Usage: validate_crypto_perp_1h.py [--data-dir backtest/data/crypto_perp_1h]
 """
 import argparse
 import json
-import os
 from pathlib import Path
 
 import pandas as pd
@@ -133,7 +132,7 @@ def main():
         for g in v["gaps_gt_6h"]:
             print(f"  {v['symbol']}: {g['from']} -> {g['to']} ({g['hours']:.1f}h)")
 
-    row_counts = sorted(((v["rows"], v["symbol"]) for v in validations))
+    row_counts = sorted((v["rows"], v["symbol"]) for v in validations)
     print(f"\nrow count range: min {row_counts[0]}  max {row_counts[-1]}")
 
     # ---- liquidity ranking JSON ----

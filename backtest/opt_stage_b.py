@@ -22,7 +22,7 @@ import json
 import numpy as np
 import pandas as pd
 
-from backtest import DATA_DIR, RESULTS_DIR, load_1m, resample
+from backtest import RESULTS_DIR, load_1m, resample
 from opt_engine import OptionTrade, realized_iv
 
 IS_END = "2025-01-01"

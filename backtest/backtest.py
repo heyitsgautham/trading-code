@@ -41,7 +41,7 @@ import pandas as pd
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "alert-system"))
-from indicators import IndicatorConfig, session_vwap, macd, mac_channel  # noqa: E402
+from indicators import IndicatorConfig, mac_channel, macd, session_vwap  # noqa: E402
 
 DATA_DIR = HERE / "data" / "1m"
 RESULTS_DIR = HERE / "results"

@@ -4,7 +4,7 @@
 import numpy as np
 import pandas as pd
 
-from indicators import IndicatorConfig, adx, analyze, session_vwap, supertrend, supertrend_flips
+from indicators import adx, analyze, session_vwap, supertrend, supertrend_flips
 
 
 def _frame(closes, highs=None, lows=None, vols=None, start="2026-07-03 09:15"):

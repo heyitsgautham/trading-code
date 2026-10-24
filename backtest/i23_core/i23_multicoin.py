@@ -1,6 +1,5 @@
 """I23-h multicoin outcome sweep: ~297 perps x 5 families x long/short arms.
 Costs 3.6 bp RT (1.8 bp/side) + real funding. Outcome-ranked, no t-gating."""
-import json
 import sys
 from pathlib import Path
 

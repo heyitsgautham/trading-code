@@ -7,8 +7,16 @@ from pathlib import Path
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from i23_lib import (FAMILIES, RES, bh_baseline, load_daily,
-                     load_funding_daily, metrics, random_null, simulate)
+from i23_lib import (
+    FAMILIES,
+    RES,
+    bh_baseline,
+    load_daily,
+    load_funding_daily,
+    metrics,
+    random_null,
+    simulate,
+)
 
 IS_END = pd.Timestamp("2024-12-31")
 SYMS = ["BTCUSDT", "ETHUSDT"]

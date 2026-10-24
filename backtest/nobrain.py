@@ -14,12 +14,8 @@ Costs per round trip: brokerage 2xRs.15, STT 0.02% sell, exchange txn
 0.00173%+SEBI, stamp 0.002% buy, 18% GST, slippage 1bp/side (index futures
 spreads are razor thin; 2bp variant printed too).
 """
-import json
-import time as _time
-from datetime import datetime, timedelta
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 import requests
 

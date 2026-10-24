@@ -8,9 +8,9 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from i23_lib import RES, bh_baseline, load_daily, load_funding_daily, simulate
+from i23_oos import ANCHOR, OOS, oos_stats
 from i23_run_ab import load_funding_settlements  # noqa: F401 (unused, kept symmetrical)
-from i23_oos import ANCHOR, END, OOS, oos_stats
-from i23_run_cd import UNI, load_universe, rotation_positions
+from i23_run_cd import UNI, rotation_positions
 
 IS_START = pd.Timestamp("2022-01-01")
 

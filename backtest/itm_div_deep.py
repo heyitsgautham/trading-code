@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from itm_divergence_sweep import (prep_days, run_config, stats, WIN2)
+from itm_divergence_sweep import WIN2, prep_days, run_config, stats
 
 ALL_YEARS = {2021, 2022, 2023, 2024, 2025, 2026}
 

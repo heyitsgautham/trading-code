@@ -12,8 +12,9 @@ require both entry and exit dates present for that series.
 Costs: engine.costs.futures_rt statutory + PIT-tiered slip (house tiers).
 IS-only: rows filtered to entry_time < OOS_START before any stat.
 """
-import json, sys, time
-from collections import defaultdict
+import json
+import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))

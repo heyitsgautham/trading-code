@@ -32,9 +32,7 @@ or any other pre-existing file. Never touches docs/PREREG-I18.md.
 """
 import gzip
 import json
-import math
 import os
-import statistics as st
 import sys
 import time
 
@@ -44,15 +42,14 @@ import pandas as pd
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from engine.data import RESULTS_DIR                                    # noqa: E402
-from engine.costs import futures_rt                                     # noqa: E402
-from smc_bt import prep, build_events, bracket_walk, FUT, OOS_START     # noqa: E402
-from i6_bt import I2                                                     # noqa: E402
-import i6_costs as ic                                                    # noqa: E402
-import i6_alloc                                                          # noqa: E402
-from i18_relax_bt import (tstat_stats, per_year_stats, drop_top10_stats,  # noqa: E402
-                          NOTIONAL, MAXRANK, SLIP)
-from scripts.regime_analysis import classify as regime_classify, nifty_daily  # noqa: E402
+import i6_alloc  # noqa: E402
+import i6_costs as ic  # noqa: E402
+from engine.costs import futures_rt  # noqa: E402
+from i6_bt import I2  # noqa: E402
+from i18_relax_bt import MAXRANK, NOTIONAL, SLIP, drop_top10_stats, per_year_stats, tstat_stats  # noqa: E402
+from scripts.regime_analysis import classify as regime_classify  # noqa: E402
+from scripts.regime_analysis import nifty_daily
+from smc_bt import FUT, OOS_START, bracket_walk, build_events, prep  # noqa: E402
 
 RESULTS = os.path.join(HERE, "results")
 RAW_SRC = os.path.join(RESULTS, "i18_events_all210_slip3.json.gz")

@@ -49,12 +49,20 @@ import pandas as pd
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from mr_rsi2_final_bt import (                                   # noqa: E402
-    ARMS as F4_ARMS, build_sym_data, build_vix_regime,
-    load_listing_gate, simulate as f4_simulate, NOTIONAL, SLIP, CFG, OOS_START,
+from engine.costs import ROUTES  # noqa: E402
+from engine.data import RESULTS_DIR, universe  # noqa: E402
+from mr_rsi2_final_bt import (  # noqa: E402
+    ARMS as F4_ARMS,
 )
-from engine.costs import ROUTES                                   # noqa: E402
-from engine.data import RESULTS_DIR, universe                     # noqa: E402
+from mr_rsi2_final_bt import (
+    CFG,
+    NOTIONAL,
+    OOS_START,
+    SLIP,
+    build_sym_data,
+    build_vix_regime,
+    load_listing_gate,
+)
 
 futures_rt = ROUTES["futures"]["fn"]
 F4_SPEC = F4_ARMS["F4_refined_alt"]

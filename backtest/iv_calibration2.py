@@ -24,7 +24,7 @@ from curl_cffi import requests as creq
 
 from backtest import RESULTS_DIR, load_1m, resample
 from opt_engine import OptionTrade, realized_iv
-from opt_stage_b import MOVE_MIN, RVOL_MIN, CHECKPOINTS, liquid_universe
+from opt_stage_b import CHECKPOINTS, MOVE_MIN, RVOL_MIN, liquid_universe
 
 IS_END = "2025-01-01"
 N_DATES = 90

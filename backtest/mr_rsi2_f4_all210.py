@@ -15,7 +15,12 @@ from pathlib import Path
 from engine import metrics
 from engine.data import RESULTS_DIR, universe
 from mr_rsi2_final_bt import (
-    ARMS, CFG, build_sym_data, build_vix_regime, load_listing_gate, run_arm,
+    ARMS,
+    CFG,
+    build_sym_data,
+    build_vix_regime,
+    load_listing_gate,
+    run_arm,
 )
 
 HERE = Path(__file__).resolve().parent
@@ -86,8 +91,8 @@ def main():
 
     # ---- sanity check against known liquid50 numbers (final_report.json) ----
     is50, oos50 = summary_liquid50.get("is", {}), summary_liquid50.get("oos", {})
-    print(f"\nliquid50-subset sanity check vs mr_rsi2_final_report.json "
-          f"(expect IS n=171 +95.49bps t=4.25 / OOS n=71 +50.54bps t=1.59):")
+    print("\nliquid50-subset sanity check vs mr_rsi2_final_report.json "
+          "(expect IS n=171 +95.49bps t=4.25 / OOS n=71 +50.54bps t=1.59):")
     print(f"  IS  n={is50.get('trades')} bps={is50.get('avg_net_bps')} t={is50.get('tstat')}")
     print(f"  OOS n={oos50.get('trades')} bps={oos50.get('avg_net_bps')} t={oos50.get('tstat')}")
 

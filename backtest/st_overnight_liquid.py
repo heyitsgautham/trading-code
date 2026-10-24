@@ -147,8 +147,8 @@ def main():
 
     print("\n" + "=" * 92)
     print(f"  ARM C on TOP-{TOP_N} LIQUID FUTURES  |  slippage {REALISTIC_SLIP*1e4:.0f} bp/side (realistic)")
-    print(f"  long-only ST BUY flip, 10:00-14:30, vol>=1.5x -> overnight -> next-day open")
-    print(f"  PER-YEAR PURE PROFIT, INFINITE CAPITAL (every signal, Rs1,00,000 / trade)")
+    print("  long-only ST BUY flip, 10:00-14:30, vol>=1.5x -> overnight -> next-day open")
+    print("  PER-YEAR PURE PROFIT, INFINITE CAPITAL (every signal, Rs1,00,000 / trade)")
     print("=" * 92)
     print(f"  {'Year':<6}{'Trades':>8}{'Gross/tr':>11}{'Net/tr':>10}{'Total GROSS':>16}{'Total NET':>16}")
     print("  " + "-" * 88)

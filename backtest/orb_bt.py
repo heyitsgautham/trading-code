@@ -22,7 +22,6 @@ Usage: python3.11 orb_bt.py [--universe liquid50] [--tf 5] [--slip-bp 3]
 import argparse
 import json
 from datetime import time as dtime
-from pathlib import Path
 
 import numpy as np
 import pandas as pd

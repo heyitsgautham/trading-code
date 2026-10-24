@@ -59,7 +59,7 @@ import urllib.error
 import urllib.request
 import zipfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pandas as pd
@@ -261,7 +261,7 @@ def process_symbol(sym, months, raw_dir, out_path, workers):
             y, m, dest = futs[fut]
             monthly_status[(y, m)] = (fut.result(), dest)
 
-    today = datetime.now(timezone.utc).date()
+    today = datetime.now(UTC).date()
     monthly_df = {}
     need_backfill = set()
     for y, m in months:
@@ -405,7 +405,7 @@ def main():
         symbol_map = {p: eligible[p] for p in order}
         map_path = out_dir / "_symbol_map.json"
         map_path.write_text(json.dumps({
-            "generated": datetime.now(timezone.utc).isoformat(),
+            "generated": datetime.now(UTC).isoformat(),
             "eligible": symbol_map,
             "ineligible": ineligible,
         }, indent=2))

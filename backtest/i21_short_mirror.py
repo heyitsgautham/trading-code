@@ -4,12 +4,14 @@ Reuses i21_bt machinery verbatim (same events, exits, costing); runs every
 config with direc=-1. OOS never touched — recorded in PREREG-I21.md before
 any OOS read.
 """
-import gzip, json, sys, time
+import gzip
+import json
+import sys
+import time
 from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import numpy as np
 import i6_costs as ic
 import i21_bt as ib
 

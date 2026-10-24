@@ -47,7 +47,13 @@ sessions — has-bar + post-first_fut + PIT<160 that year; crc32-seeded).
     python3.11 backtest/i21c_pead_bt.py --quick 8  # smoke test
 Outputs: results/i21c_pead_is.json, results/i21c_pead_trades.json.gz
 """
-import argparse, gzip, json, math, sys, time, zlib
+import argparse
+import gzip
+import json
+import math
+import sys
+import time
+import zlib
 from collections import defaultdict
 from pathlib import Path
 
@@ -56,8 +62,8 @@ import pandas as pd
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import i6_costs as ic                                     # noqa: E402
-import i21_bt as ib                                       # noqa: E402
+import i6_costs as ic  # noqa: E402
+import i21_bt as ib  # noqa: E402
 
 OUT = ib.RESULTS_DIR / "i21c_pead_is.json"
 TRADES_OUT = ib.RESULTS_DIR / "i21c_pead_trades.json.gz"
@@ -240,7 +246,7 @@ def main():
 
     events = gen_events_pead(df)
     counts = {k: len(v) for k, v in events.items()}
-    print(f"[i21c] event counts per stream:\n" + "\n".join(
+    print("[i21c] event counts per stream:\n" + "\n".join(
         f"  {k}: {counts[k]}" for k in sorted(counts)), flush=True)
 
     # SELF-CHECK: no event before the symbol's first fut_oi.csv listing
@@ -326,7 +332,7 @@ def main():
             and v.get("n", 0) > 0]
     real.sort(key=lambda kv: (-(kv[1].get("score") or -9e9),
                               -(kv[1].get("net_bps") or -9e9)))
-    print(f"\n=== TOP-15 by composite (net_bps x n_pos_IS_years) ===")
+    print("\n=== TOP-15 by composite (net_bps x n_pos_IS_years) ===")
     print(f"{'config':26s} {'n':>6} {'net':>8} {'t':>7} {'pf':>5} {'wr':>5} "
           f"{'g0':>7} {'d10':>7} {'mcT':>6} {'hold':>5} | 22 23 24")
     for k, v in real[:15]:

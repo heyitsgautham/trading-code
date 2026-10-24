@@ -18,8 +18,8 @@ IS LOCKOUT: entries >= 2025-01-01 skipped.
 import json
 import os
 import sys
-from pathlib import Path
 from multiprocessing import Pool
+from pathlib import Path
 
 import numpy as np
 import pandas as pd

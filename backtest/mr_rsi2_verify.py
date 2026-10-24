@@ -22,8 +22,8 @@ import pandas as pd
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from engine.data import load_1m, universe          # noqa: E402
-from engine.costs import ROUTES                     # noqa: E402
+from engine.costs import ROUTES  # noqa: E402
+from engine.data import load_1m, universe  # noqa: E402
 
 futures_rt = ROUTES["futures"]["fn"]
 

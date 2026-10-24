@@ -7,6 +7,7 @@ Resumable: skips series whose parquet already exists. Token re-read every call
 (refresh dhan_token.txt mid-run when the 24h token expires).
 """
 from pathlib import Path
+
 DATA = Path(__file__).resolve().parents[1] / "data"
 TOKEN_FILE = Path.home() / ".dhan_token.txt"   # Dhan access token, chmod 600, NEVER commit
 SCRIP = DATA / "dhan_scrip_master.csv"
@@ -16,7 +17,8 @@ def _ensure_scrip():
         import requests
         SCRIP.write_bytes(requests.get(
             "https://images.dhan.co/api-data/api-scrip-master.csv", timeout=120).content)
-import sys, time
+import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from pathlib import Path
@@ -65,7 +67,7 @@ def fetch(sid, inst, flag, strike, side, frm, to, seg="NSE_FNO", code=1):
             if "DH-901" in err or "Invalid" in err and "token" in err.lower():
                 log(f"TOKEN PROBLEM — refresh {TOKEN_FILE}"); time.sleep(60); continue
             log(f"ERR {err[:120]}"); return None
-        except Exception as e:
+        except Exception:
             time.sleep(3 * (attempt + 1))
     return None
 

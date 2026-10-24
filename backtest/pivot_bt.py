@@ -16,7 +16,6 @@ Usage: python3.11 pivot_bt.py [--universe liquid50 | --index NIFTY,BANKNIFTY]
 import argparse
 import json
 from datetime import time as dtime
-from pathlib import Path
 
 import numpy as np
 import pandas as pd

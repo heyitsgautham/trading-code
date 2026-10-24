@@ -24,9 +24,9 @@ from multiprocessing import Pool
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from engine.data import load_1m, resample, universe, RESULTS_DIR   # noqa: E402
-from smc_bt import prep, build_events, simulate, stats, split      # noqa: E402
-import ict_core as ic                                              # noqa: E402
+import ict_core as ic  # noqa: E402
+from engine.data import RESULTS_DIR, load_1m, resample, universe  # noqa: E402
+from smc_bt import build_events, prep, simulate, split, stats  # noqa: E402
 
 I2 = {"adx": 20, "align": False, "dir": 1, "entry": "mkt", "hor": "o1", "rr": 1.5,
       "size": 25, "stop": "swing", "tag": "CHoCH", "val": 16, "vr": 1.5,

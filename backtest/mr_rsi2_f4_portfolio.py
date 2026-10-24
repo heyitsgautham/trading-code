@@ -351,8 +351,8 @@ def main():
 def write_markdown(out, path):
     L = []
     L.append("# F4 portfolio replay — Rs 50,00,000 capital, 1% risk/trade\n")
-    L.append(f"Source: `backtest/mr_rsi2_final_bt.py` ARMS['F4_refined_alt'], "
-             f"`backtest/results/mr_rsi2_final_report.json`.\n")
+    L.append("Source: `backtest/mr_rsi2_final_bt.py` ARMS['F4_refined_alt'], "
+             "`backtest/results/mr_rsi2_final_report.json`.\n")
     L.append("## Spec\n")
     for k, v in out["spec"].items():
         L.append(f"- **{k}**: {v}")

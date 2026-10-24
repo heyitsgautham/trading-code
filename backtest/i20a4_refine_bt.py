@@ -17,12 +17,11 @@ day-block bootstrap CI (9-day blocks) beside day-clustered CI.
 IS LOCKOUT: entries >= 2025-01-01 skipped.
 """
 import gzip
-import json
 import os
 import re
 import sys
-from pathlib import Path
 from multiprocessing import Pool
+from pathlib import Path
 
 import numpy as np
 import pandas as pd

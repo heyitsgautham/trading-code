@@ -245,7 +245,7 @@ def load_funding_wide(symbols):
         df = _cf.load(s)
         if df.empty:
             if s not in _funding_warned:
-                warnings.warn(f"i11_core: no funding data for {s}, funding treated as 0")
+                warnings.warn(f"i11_core: no funding data for {s}, funding treated as 0", stacklevel=2)
                 _funding_warned.add(s)
             continue
         cols[s] = df.set_index("datetime")["rate"]

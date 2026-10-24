@@ -50,7 +50,6 @@ cheap given data is already loaded once):
 Usage: PYTHONPATH=backtest python3.11 mr_rsi2_final_bt.py
 """
 import json
-import sys
 import time as _time
 from pathlib import Path
 
@@ -59,7 +58,7 @@ import pandas as pd
 
 from engine import metrics
 from engine.costs import ROUTES
-from engine.data import RESULTS_DIR, DATA_DIR, load_1m, universe
+from engine.data import DATA_DIR, RESULTS_DIR, load_1m, universe
 
 futures_rt = ROUTES["futures"]["fn"]
 

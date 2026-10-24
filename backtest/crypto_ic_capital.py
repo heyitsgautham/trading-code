@@ -23,10 +23,12 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ict_capital import run, metrics, CAPITAL, RISK_PCT, OOS_START  # noqa: E402
-from engine.data import RESULTS_DIR                                 # noqa: E402
 import gzip
+
 import pandas as pd
+
+from engine.data import RESULTS_DIR  # noqa: E402
+from ict_capital import CAPITAL, OOS_START, RISK_PCT, metrics, run  # noqa: E402
 
 # baseline (C1, the build spec's registered arm) + the single IS-ablation
 # variant chosen and OOS-read per protocol (breakout_full: least-bad IS arm,

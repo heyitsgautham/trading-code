@@ -14,7 +14,13 @@ matching the "1 futures lot (real)" row of `vehicle_bt.py cmp`.
 
     python3.11 i20_basisfilter_bt.py
 """
-import bisect, gzip, json, math, random, statistics as st, sys
+import bisect
+import gzip
+import json
+import math
+import random
+import statistics as st
+import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))

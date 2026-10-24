@@ -15,7 +15,6 @@ Gates (§4e, all must hold): n>=100; day-clustered t>=3.0; PF>=1.10;
 bootstrap 95% CI low > 0; net mean > 0 at -100bps (BINDING).
 """
 import glob
-import json
 import os
 
 import numpy as np

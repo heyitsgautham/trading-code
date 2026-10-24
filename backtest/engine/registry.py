@@ -1,8 +1,6 @@
 """Results registry — SQLite, one row per run, config-hash dedup (house rule 6)."""
 
-import json
 import sqlite3
-from pathlib import Path
 
 from .data import RESULTS_DIR
 

@@ -22,7 +22,7 @@ Parameters are configurable (env-driven from the server) so the values can be
 tuned to match the indicator settings on the user's Alice Blue chart.
 """
 
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd

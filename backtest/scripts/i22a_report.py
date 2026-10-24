@@ -12,7 +12,6 @@ BOTH rows are CE+PE pools of a cell pair (two yamls per lock).
 import glob
 import json
 import os
-import re
 
 import numpy as np
 import pandas as pd

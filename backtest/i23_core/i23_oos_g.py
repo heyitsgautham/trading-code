@@ -8,7 +8,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from i23_lib import RES, bh_baseline, load_daily, load_funding_daily
 from i23_lib2 import random_null2, simulate2
-from i23_oos import ANCHOR, END, OOS, oos_stats
+from i23_oos import ANCHOR, OOS, oos_stats
 from i23_run_g import btc_signal, qqq_daily
 
 ANCHOR_QQ = ANCHOR - pd.Timedelta(days=5)

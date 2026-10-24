@@ -9,8 +9,15 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from i23_lib import (FAMILIES, RES, bh_baseline, load_daily,
-                     load_funding_daily, random_null, simulate)
+from i23_lib import (
+    FAMILIES,
+    RES,
+    bh_baseline,
+    load_daily,
+    load_funding_daily,
+    random_null,
+    simulate,
+)
 
 ANCHOR = pd.Timestamp("2024-12-25")
 OOS = pd.Timestamp("2025-01-01")

@@ -21,7 +21,6 @@ in every report as lot_approx).
 """
 
 from collections import OrderedDict
-from pathlib import Path
 
 import pandas as pd
 

@@ -35,7 +35,6 @@ Usage: PYTHONPATH=backtest python3.11 mr_rsi2_bt.py
 import json
 import time as _time
 
-import numpy as np
 import pandas as pd
 
 from engine import metrics

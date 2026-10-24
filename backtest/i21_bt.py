@@ -61,7 +61,13 @@ strictly after signal date; every statistic computed on IS-only rows
     python3.11 backtest/i21_bt.py --rebuild-cache
 Outputs: results/i21_is_sweep.json, results/i21_trades_all.json.gz
 """
-import argparse, gzip, json, math, sys, time, zlib
+import argparse
+import gzip
+import json
+import math
+import sys
+import time
+import zlib
 from collections import defaultdict
 from pathlib import Path
 
@@ -70,9 +76,9 @@ import pandas as pd
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from engine.data import load_1m, universe, sec_bhavdata_day, RESULTS_DIR  # noqa: E402
-from engine.costs import ROUTES, futures_rt                              # noqa: E402
-import i6_costs as ic                                                    # noqa: E402
+import i6_costs as ic  # noqa: E402
+from engine.costs import ROUTES, futures_rt  # noqa: E402
+from engine.data import RESULTS_DIR, load_1m, sec_bhavdata_day, universe  # noqa: E402
 
 OOS_START = "2025-01-01"
 NOTIONAL = 100_000
@@ -720,7 +726,7 @@ def main():
         n_configs=len(configs), elapsed_s=round(time.time() - t0, 1)),
         cells=sweep), indent=1, default=str))
     print(f"[i21] wrote {out}", flush=True)
-    print(f"[i21] wrote trades dump (full period, priced)", flush=True)
+    print("[i21] wrote trades dump (full period, priced)", flush=True)
 
     for fam in ("A", "B", "C"):
         cells = [(k, v) for k, v in sweep.items()

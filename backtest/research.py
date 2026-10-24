@@ -23,11 +23,19 @@ import time
 from datetime import time as dtime
 from itertools import product
 
-import numpy as np
 import pandas as pd
 
-from backtest import (DATA_DIR, RESULTS_DIR, components, build_signals, load_1m,
-                      resample, simulate_symbol, summarize, WARMUP_DAYS)
+from backtest import (
+    DATA_DIR,
+    RESULTS_DIR,
+    WARMUP_DAYS,
+    build_signals,
+    components,
+    load_1m,
+    resample,
+    simulate_symbol,
+    summarize,
+)
 
 IS_END = "2025-01-01"          # tune before this date, judge after it
 TIMEFRAME = 15
@@ -53,7 +61,7 @@ MIN_TRADES_IS = 400              # below this a config is statistical noise
 def ekey(e):
     k = f"fresh={int(e['fresh'])} vmult={e['vol_mult']} hist={int(e['hist'])} win={e['window'][0]}-{e['window'][1]}"
     if e.get("max_per_day"):
-        k += f" 1pd" if e["max_per_day"] == 1 else f" {e['max_per_day']}pd"
+        k += " 1pd" if e["max_per_day"] == 1 else f" {e['max_per_day']}pd"
     if e.get("direction", "both") != "both":
         k += f" {e['direction']}"
     if e.get("fade"):

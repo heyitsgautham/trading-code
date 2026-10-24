@@ -13,11 +13,10 @@ Universe: PIT top-160 by prior-year median traded qty (sec_bhavdata panel).
 Costs: futures_rt + 3bp/side slip adverse both legs.
 IS LOCKOUT: entries >= 2025-01-01 skipped. Day-bootstrap CIs reported.
 """
-import json
 import os
 import sys
-from pathlib import Path
 from multiprocessing import Pool
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -26,7 +25,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 from engine.costs import ROUTES
-from engine.data import RESULTS_DIR, DATA_DIR, universe
+from engine.data import DATA_DIR, RESULTS_DIR, universe
 
 FUTURES_RT = ROUTES["futures"]["fn"]
 NOTIONAL, SLIP = 100_000, 0.0003

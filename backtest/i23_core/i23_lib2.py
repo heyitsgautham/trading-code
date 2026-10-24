@@ -2,8 +2,7 @@
 funding-z contrarian signal. Same cost/non-repaint conventions as i23_lib."""
 import numpy as np
 import pandas as pd
-
-from i23_lib import DATA, donchian_high, donchian_low, load_daily, wilder_rsi
+from i23_lib import donchian_high, donchian_low, wilder_rsi
 
 
 def sig_donchian2(df, n, m):

@@ -30,7 +30,7 @@ import urllib.error
 import urllib.request
 import zipfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pandas as pd
@@ -155,7 +155,7 @@ def process_symbol(sym, months, raw_dir, out_path, workers):
     # ponytail: "materially short" is a flat 95%-of-expected-minutes check,
     # not gap-aware -- enough to catch a truncated archive, not meant to
     # detect a handful of missing minutes.
-    today = datetime.now(timezone.utc).date()
+    today = datetime.now(UTC).date()
     monthly_df = {}
     need_backfill = set()
     for y, m in months:
@@ -270,7 +270,7 @@ def selftest():
     try:
         sym, y, m = "SELFTEST", 2023, 1
         last_day = calendar.monthrange(y, m)[1]
-        base_ms = int(datetime(y, m, 1, tzinfo=timezone.utc).timestamp() * 1000)
+        base_ms = int(datetime(y, m, 1, tzinfo=UTC).timestamp() * 1000)
         raw_dir = tmp / "_raw" / sym
 
         # Truncated monthly zip: only the first 100 minutes of the month.

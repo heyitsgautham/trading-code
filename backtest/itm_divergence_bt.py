@@ -12,15 +12,16 @@ the SL check — conservative intrabar ordering. Costs: options_premium_rt.
 Run from backtest/:  python3.11 itm_divergence_bt.py [--tick 1.0 ...]
 """
 
-import argparse, glob
+import argparse
+import glob
 from datetime import time
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from itm_divergence import Params, TrailingStop, pct
 from engine.costs import options_premium_rt
+from itm_divergence import Params, TrailingStop, pct
 
 DATA = Path("data/dhan_options_1m/NIFTY/WEEK")
 

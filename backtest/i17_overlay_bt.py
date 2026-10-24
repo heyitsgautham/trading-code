@@ -531,7 +531,7 @@ def render_markdown(r):
         return "\n".join(L)
 
     p0 = r["p0"]
-    L.append(f"## P0 harness check")
+    L.append("## P0 harness check")
     L.append(f"- Arm B k=0: n={p0['b0']['n']} net={p0['b0']['net_bps']} t={p0['b0']['tstat']}")
     L.append(f"- Arm A q=0: n={p0['a0']['n']} net={p0['a0']['net_bps']} t={p0['a0']['tstat']}")
     L.append(f"- I6 registered: n={p0['i6_ref']['n']} net={p0['i6_ref']['net_bps']} t={p0['i6_ref']['tstat']}")
@@ -554,7 +554,7 @@ def render_markdown(r):
     L.append(f"- I6 ref: net={r['i6_reference']['net_bps']} t={r['i6_reference']['tstat']}")
     L.append("")
     L.append(f"## P2 (tilt beats veto): **{'PASS' if r['p2']['passed'] else 'FAIL'}**")
-    L.append(f"## P3 (dose-response): " + ", ".join(
+    L.append("## P3 (dose-response): " + ", ".join(
         f"{a}={'PASS' if v['passed'] else 'FAIL'}" for a, v in r["p3"].items()))
     L.append(f"## P4 (beats null): **{'PASS' if r['p4']['passed'] else 'FAIL'}**")
     L.append("")

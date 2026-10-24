@@ -4,9 +4,10 @@ Conventions locked in docs/PREREG-I23.md: signals on closed bars, fills at
 next open, 16 bp RT default (8 bp per leg), real funding paid daily while
 held, no leverage. All statistics functions take an already-sliced DataFrame.
 """
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
-from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 DATA = REPO / "backtest" / "data"

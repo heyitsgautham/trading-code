@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2].parent / "alert-system"))
-from indicators import IndicatorConfig, session_vwap, macd, mac_channel  # noqa: E402
+from indicators import IndicatorConfig, mac_channel, macd, session_vwap  # noqa: E402
 
 
 def entries(df, params):

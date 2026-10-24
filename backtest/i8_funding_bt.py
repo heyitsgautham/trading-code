@@ -197,7 +197,7 @@ def self_check(closes, fund):
     fb = np.searchsorted(fund.index.values, np.datetime64(b), side="right")
     fsum = np.nansum(fund[sym].values[fa:fb])
     assert abs(fsum * 1e4 - long_cost) < 1e-6, (fsum * 1e4, long_cost)
-    assert -(-0.1) * fsum > 0, "short must gain when fsum>0"
+    assert 0.1 * fsum > 0, "short must gain when fsum>0"  # -(-0.1): short side, negated cost
     print(f"  funding sign (long pays {long_cost:.4f}bps, short gets "
           f"{-short_cost:.4f}bps; vectorized matches): PASS")
 

@@ -13,13 +13,23 @@ import time
 from multiprocessing import Pool
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from engine.data import universe                                       # noqa: E402
-from i18_relax_bt import (make_arms, run_symbol_one, run_symbol_multi,  # noqa: E402
-                          price_is_trades, tstat_stats, per_year_stats,
-                          drop_top10_stats, build_superset_and_excluded,
-                          cell_key, REFERENCE_KEY, ADX_VALUES, VR_VALUES,
-                          OOS_START)
-from i6_bt import I2                                                     # noqa: E402
+from engine.data import universe  # noqa: E402
+from i6_bt import I2  # noqa: E402
+from i18_relax_bt import (  # noqa: E402
+    ADX_VALUES,
+    OOS_START,
+    REFERENCE_KEY,
+    VR_VALUES,
+    build_superset_and_excluded,
+    cell_key,
+    drop_top10_stats,
+    make_arms,
+    per_year_stats,
+    price_is_trades,
+    run_symbol_multi,
+    run_symbol_one,
+    tstat_stats,
+)
 
 RESULTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results")
 RAW_OUT = os.path.join(RESULTS, "i18_events_all210_slip3.json.gz")   # NEW file, not i6's

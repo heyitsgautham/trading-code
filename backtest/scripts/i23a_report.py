@@ -10,7 +10,6 @@ entry null by >= the null's own SE, survives -50bp with mean > 0.
 Selection among passers: highest t on the -50bp view (tie-break higher n).
 """
 import glob
-import json
 import os
 
 import pandas as pd

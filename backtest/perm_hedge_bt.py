@@ -46,7 +46,6 @@ import json
 import os
 import sys
 import time
-import warnings
 
 import numpy as np
 import pandas as pd
@@ -57,8 +56,7 @@ sys.path.insert(0, os.path.join(BASE, "scripts"))
 
 import crypto_costs as _costs
 import crypto_funding as _cf
-import i11_core
-from i12_carry_bt import load_all, build_universe, MIN_DAYS, LIQUID_N_DEFAULT
+from i12_carry_bt import LIQUID_N_DEFAULT, build_universe, load_all
 
 RESULTS_DIR = os.path.join(BASE, "results")
 META_PATH = os.path.join(BASE, "data", "crypto_symbol_meta.json")

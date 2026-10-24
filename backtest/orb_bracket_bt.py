@@ -27,8 +27,8 @@ import pandas as pd
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "i25_core"))
-import i25_core.i25_costs as C   # noqa: E402
-import i25_core.i25_data as D    # noqa: E402
+import i25_core.i25_costs as C  # noqa: E402
+import i25_core.i25_data as D  # noqa: E402
 import i25_core.i25_engine as E  # noqa: E402
 
 RESULTS = os.path.join(HERE, "results")

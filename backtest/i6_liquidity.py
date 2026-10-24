@@ -29,7 +29,7 @@ from pathlib import Path
 import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from engine.data import load_1m, ca_events, MUHURAT_GLITCH_DATE, DATA_DIR  # noqa: E402
+from engine.data import DATA_DIR, MUHURAT_GLITCH_DATE, ca_events, load_1m  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent
 RESULTS = ROOT / "results"

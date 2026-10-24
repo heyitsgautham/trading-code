@@ -3,6 +3,7 @@
 Output: backtest/data/1m_ext2021/{SYM}.csv.gz (same schema as 1m/), kept
 separate from the canonical Alice Blue archive; merge at loader level."""
 from pathlib import Path
+
 DATA = Path(__file__).resolve().parents[1] / "data"
 TOKEN_FILE = Path.home() / ".dhan_token.txt"   # Dhan access token, chmod 600, NEVER commit
 SCRIP = DATA / "dhan_scrip_master.csv"
@@ -13,8 +14,8 @@ def _ensure_scrip():
         SCRIP.write_bytes(requests.get(
             "https://images.dhan.co/api-data/api-scrip-master.csv", timeout=120).content)
 import time
-from datetime import date, timedelta
 from pathlib import Path
+
 import pandas as pd
 import requests
 

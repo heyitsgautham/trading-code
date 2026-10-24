@@ -10,7 +10,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from i23_lib import RES, bh_baseline, load_daily, load_funding_daily, simulate
-from i23_oos import ANCHOR, END, OOS, oos_stats
+from i23_oos import ANCHOR, OOS, oos_stats
 from i23_run_cd import consensus_positions
 from i23_run_e import pair_positions_with_cap, simulate_pair, spread_z
 
@@ -68,7 +68,7 @@ def main():
     passed_d = (st_d["cagr"] > 0 and st_d["mar"] is not None
                 and st_d["mar"] >= bh_mar_d and st_d["t_stat"] >= 1.5
                 and st24_d["cagr"] > 0 and st_d["cagr"] > nul_d["q95"])
-    print(f"I23-d L=100 book")
+    print("I23-d L=100 book")
     print(f"  OOS: {st_d}\n  24bp={st24_d['cagr']:+.2%} bh_mar={bh_mar_d} null={nul_d}")
     print(f"  -> {'SURVIVED' if passed_d else 'DEAD'}\n")
     results["d"] = {"cell": {"L": 100}, "oos": st_d, "oos_24bp_cagr": st24_d["cagr"],
@@ -104,7 +104,7 @@ def main():
     passed_e = (st_e["cagr"] > 0 and st_e["mar"] is not None
                 and st_e["mar"] >= bh_mar_e and st_e["t_stat"] >= 1.5
                 and st24_e["cagr"] > 0 and st_e["cagr"] > nul_e["q95"])
-    print(f"I23-e pair W=60 Z=2.0 MAXH=40")
+    print("I23-e pair W=60 Z=2.0 MAXH=40")
     print(f"  OOS: {st_e}\n  48bp-pair={st24_e['cagr']:+.2%} bh_mar={bh_mar_e} null={nul_e}")
     print(f"  -> {'SURVIVED' if passed_e else 'DEAD'}")
     results["e"] = {"cell": {"W": 60, "Z": 2.0, "MAXH": 40}, "oos": st_e,

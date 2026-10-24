@@ -42,7 +42,7 @@ def funding_bps(symbol, entry_ts, exit_ts, side, data_dir=None):
     df = load(symbol, data_dir)
     if df.empty:
         if symbol not in _warned:
-            warnings.warn(f"crypto_funding: no funding data for {symbol}, treating funding cost as 0")
+            warnings.warn(f"crypto_funding: no funding data for {symbol}, treating funding cost as 0", stacklevel=2)
             _warned.add(symbol)
         return 0.0
     ts = df["datetime"].to_numpy()

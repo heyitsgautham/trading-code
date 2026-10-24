@@ -35,7 +35,7 @@ Usage:
 import argparse
 import json
 import urllib.request
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 EXCHANGE_INFO_URL = "https://fapi.binance.com/fapi/v1/exchangeInfo"
@@ -78,7 +78,7 @@ def build_meta():
         tick_size = extract_filter(s["filters"], "PRICE_FILTER", "tickSize")
         min_notional = extract_filter(s["filters"], "MIN_NOTIONAL", "notional")
         onboard_ms = s.get("onboardDate")
-        onboard_iso = (datetime.fromtimestamp(onboard_ms / 1000, tz=timezone.utc)
+        onboard_iso = (datetime.fromtimestamp(onboard_ms / 1000, tz=UTC)
                         .strftime("%Y-%m-%d %H:%M:%S")) if onboard_ms else None
 
         fi = funding_by_symbol.get(sym)
@@ -125,7 +125,7 @@ def main():
                           if m["funding_interval_hours"] != DEFAULT_FUNDING_INTERVAL_HOURS)
     payload = {
         "_meta": {
-            "fetched_at": datetime.now(timezone.utc).isoformat(),
+            "fetched_at": datetime.now(UTC).isoformat(),
             "sources": [EXCHANGE_INFO_URL, FUNDING_INFO_URL],
             "n_symbols": len(meta),
             "n_non_default_funding_interval": len(non_default),

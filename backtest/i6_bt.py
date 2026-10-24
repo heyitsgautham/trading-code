@@ -34,10 +34,10 @@ from multiprocessing import Pool
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from engine.data import load_1m, universe, RESULTS_DIR             # noqa: E402
-from smc_bt import prep, build_events, simulate, split, stats      # noqa: E402
-from ict_i2_bt import trigger_masks, tf_masks, _any_in             # noqa: E402
-import ict_core as ic                                               # noqa: E402
+import ict_core as ic  # noqa: E402
+from engine.data import RESULTS_DIR, load_1m, universe  # noqa: E402
+from ict_i2_bt import _any_in, tf_masks, trigger_masks  # noqa: E402
+from smc_bt import build_events, prep, simulate, split, stats  # noqa: E402
 
 # recovered programmatically from make_grid(3, "15") via arm_key() ==
 # "s25_CHoCH_L_mkt_swing_rr1.5_o1_vr1.5_adx20"  (registry I2)

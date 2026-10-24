@@ -52,11 +52,10 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pandas as pd
-
 from fetch_binance_perp_1h import INTERVAL_MINUTES, monthly_url, process_symbol
 
 LISTING_BASE = "https://s3-ap-northeast-1.amazonaws.com/data.binance.vision"
@@ -389,7 +388,7 @@ def main():
 
     inv_path = out_dir / "_inventory.json"
     inv_path.write_text(json.dumps({
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": datetime.now(UTC).isoformat(),
         "start": args.start, "end": args.end, "interval": args.interval,
         "fetch_symbols": fetch_symbols,
         "discovery": inventory,

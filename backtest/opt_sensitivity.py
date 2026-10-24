@@ -11,15 +11,13 @@ Grid: entry_iv_markup x half_spread on the CE-only sl40_tp100 config,
 IS/OOS split. If the edge dies at plausible markups, the strategy is a model
 artifact; if it survives, it's worth paper-validating.
 """
-import json
 
 import numpy as np
 import pandas as pd
 
-from backtest import RESULTS_DIR, load_1m, resample
+from backtest import load_1m, resample
 from opt_engine import OptionTrade, realized_iv
-from opt_stage_b import (IS_END, MOVE_MIN, RVOL_MIN, CHECKPOINTS, SQ,
-                         liquid_universe)
+from opt_stage_b import CHECKPOINTS, IS_END, MOVE_MIN, RVOL_MIN, SQ, liquid_universe
 
 VARIANT_SL, VARIANT_TP = -0.40, 1.00
 

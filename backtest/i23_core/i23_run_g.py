@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from i23_lib import RES, bh_baseline, load_daily, load_funding_daily, simulate
+from i23_lib import RES, bh_baseline, load_daily, load_funding_daily
 from i23_lib2 import metrics2, random_null2, simulate2
 
 IS_START = pd.Timestamp("2022-01-01")

@@ -10,7 +10,6 @@ Rs 1L notional. Symbols intersected with local 1m library (+ rename map).
 Report per-event rows + pooled stats split IS (announce<=2024) / OOS.
 NOTE: event-count is small; treat as descriptive event study, not t-bar proof.
 """
-import json
 import sys
 from pathlib import Path
 

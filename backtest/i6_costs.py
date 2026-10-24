@@ -22,7 +22,10 @@ re-applied. Costs are recomputed downstream at real size by i6_alloc.
     python i6_costs.py --src results/i6_events_all210_slip3.json.gz \
         --max-rank 150 --out results/i6_pit150_trades.json.gz
 """
-import argparse, gzip, json, statistics
+import argparse
+import gzip
+import json
+import statistics
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent

@@ -34,11 +34,12 @@ from joblib import Parallel, delayed
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "i25_core"))
-import ict_core as ic          # noqa: E402
-import i25_costs as C          # noqa: E402
-import i25_data as D           # noqa: E402
-import i25_engine as E         # noqa: E402
-import i25_run as R            # noqa: E402
+import i25_costs as C  # noqa: E402
+import i25_data as D  # noqa: E402
+import i25_engine as E  # noqa: E402
+import i25_run as R  # noqa: E402
+
+import ict_core as ic  # noqa: E402
 
 RESULTS = os.path.join(HERE, "results")
 os.makedirs(RESULTS, exist_ok=True)
@@ -220,7 +221,7 @@ def cheapest_first_test(tf=15, horizons=(4, 16, 26), min_gap_atr=0.10, max_age=2
     parts = [p for p in parts if p is not None]
     df = pd.concat(parts, ignore_index=True)
 
-    print(f"[cheapest] building equal-weight liquid-50 index for the cross-sectional check",
+    print("[cheapest] building equal-weight liquid-50 index for the cross-sectional check",
           flush=True)
     idx = _universe_index(market, syms, start, end, tf)
     idx_ret = idx.pct_change().fillna(0.0)

@@ -19,7 +19,7 @@ import json
 import os
 import sys
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
 import anthropic
@@ -201,7 +201,7 @@ def fetch_nse_filings(universe):
                 "guid": f"nse-{x.get('seq_id')}",
                 "title": f"{sym}: {x.get('desc') or ''} — {(x.get('attchmntText') or '')[:250]}",
                 "link": x.get("attchmntFile", ""),
-                "published": pub.astimezone(timezone.utc) if pub else None,
+                "published": pub.astimezone(UTC) if pub else None,
                 "source": "NSE-filing",
             }
         )
@@ -221,7 +221,7 @@ def fetch_entries(name, url):
         pub = None
         t = e.get("published_parsed") or e.get("updated_parsed")
         if t:
-            pub = datetime(*t[:6], tzinfo=timezone.utc)
+            pub = datetime(*t[:6], tzinfo=UTC)
         out.append(
             {
                 "guid": e.get("id") or e.get("link") or title,
@@ -241,7 +241,7 @@ def load_seen():
 
 
 def save_seen(seen):
-    cutoff = (datetime.now(timezone.utc) - timedelta(days=SEEN_RETENTION_DAYS)).isoformat()
+    cutoff = (datetime.now(UTC) - timedelta(days=SEEN_RETENTION_DAYS)).isoformat()
     seen = {k: v for k, v in seen.items() if v >= cutoff}
     SEEN_PATH.write_text(json.dumps(seen))
     return seen
@@ -328,7 +328,7 @@ def append_history(record):
 
 def run_cycle(client, system_prompt, cfg, universe, do_rss=True):
     seen = load_seen()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     now_iso = now.isoformat()
 
     batches = []

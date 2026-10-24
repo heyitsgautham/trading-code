@@ -44,15 +44,14 @@ import csv
 import gzip
 import json
 import math
-import os
 import sys
 from collections import Counter
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import i6_costs as ic                                                  # noqa: E402
-from engine.costs import delivery_btst_rt                              # noqa: E402
+import i6_costs as ic  # noqa: E402
+from engine.costs import delivery_btst_rt  # noqa: E402
 
 SRC = HERE / "results" / "i6_horizon_all210_slip3.json.gz"
 REF_BASELINE = HERE / "results" / "i6_events_all210_slip3.json.gz"
@@ -201,8 +200,8 @@ def main():
               f" -> locked '{locked}' (highest IS t = {results[locked]['t']})")
     else:
         locked = None
-        print(f"\n[LOCKED] NO QUALIFYING CELL -- no oN variant is net-positive in "
-              f"every IS year. Valid Stage-1 outcome; do not proceed to Stage 2.")
+        print("\n[LOCKED] NO QUALIFYING CELL -- no oN variant is net-positive in "
+              "every IS year. Valid Stage-1 outcome; do not proceed to Stage 2.")
 
     if not ok:
         print("\nCONTROL FAILED -- cost/slippage wiring is wrong; fix before "

@@ -4,6 +4,7 @@ verify against existing on overlap before swapping (backup kept).
 (2) Derive corporate-action adjustment factors from >15% overnight gaps in 1m data;
 clean-ratio match -> auto, else review. Output: backtest/data/ca_factors.csv"""
 from pathlib import Path
+
 DATA = Path(__file__).resolve().parents[1] / "data"
 TOKEN_FILE = Path.home() / ".dhan_token.txt"   # Dhan access token, chmod 600, NEVER commit
 SCRIP = DATA / "dhan_scrip_master.csv"
@@ -13,7 +14,9 @@ def _ensure_scrip():
         import requests
         SCRIP.write_bytes(requests.get(
             "https://images.dhan.co/api-data/api-scrip-master.csv", timeout=120).content)
-import glob, os
+import glob
+import os
+
 import pandas as pd
 
 DATA = str(DATA)

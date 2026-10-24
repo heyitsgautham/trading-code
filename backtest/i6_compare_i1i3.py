@@ -29,11 +29,11 @@ import pandas as pd
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from engine.data import universe          # noqa: E402
-from smc_bt import OOS_START               # noqa: E402  (house convention: import, never redefine)
-import mr_rsi2_final_bt as i1              # noqa: E402  (I1's own engine, unmodified)
-import i6_costs                            # noqa: E402
-import i6_alloc                            # noqa: E402
+import i6_alloc  # noqa: E402
+import i6_costs  # noqa: E402
+import mr_rsi2_final_bt as i1  # noqa: E402  (I1's own engine, unmodified)
+from engine.data import universe  # noqa: E402
+from smc_bt import OOS_START  # noqa: E402  (house convention: import, never redefine)
 
 RESULTS = HERE / "results"
 OUT = RESULTS / "i6_compare_i1i3.json"

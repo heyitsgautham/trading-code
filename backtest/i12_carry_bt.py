@@ -57,9 +57,10 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE)
 sys.path.insert(0, os.path.join(BASE, "scripts"))
 
+from fetch_binance_spot_wide import load_perp_symbols, resolve_universe
+
 import crypto_funding as _cf
 import i11_core
-from fetch_binance_spot_wide import resolve_universe, load_perp_symbols
 from i11_tsmom_bt import build_universe_by_year
 
 SPOT_WIDE_DIR = os.path.join(BASE, "data", "crypto_spot_1h_wide")
@@ -540,7 +541,8 @@ def self_check():
     # 5. FUNDING SIGN. The SHORT perp leg RECEIVES funding when funding is
     # positive, cross-checked against crypto_funding.funding_bps() on real
     # BTCUSDT data.
-    from crypto_funding import load as _fund_load, funding_bps as _funding_bps
+    from crypto_funding import funding_bps as _funding_bps
+    from crypto_funding import load as _fund_load
     fdf = _fund_load("BTCUSDT")
     assert not fdf.empty, "self-check needs real BTCUSDT funding data"
     pos = fdf[fdf["rate"] > 0]
@@ -622,8 +624,8 @@ def self_check():
         "sanity: trade count accounting"
     dup_check = tr7.groupby(["sym", "t1"]).size()
     assert (dup_check == 1).all(), "a position must not be closed twice at the same t1"
-    print(f"  7. exit precedence (simultaneous maxh+threshold trigger labelled "
-          f"'both_maxh_priority', no double-exit): PASS")
+    print("  7. exit precedence (simultaneous maxh+threshold trigger labelled "
+          "'both_maxh_priority', no double-exit): PASS")
 
     # 8. RETURN IDENTITY. net == funding + basis - cost, to floating point,
     # on a real-data smoke run.

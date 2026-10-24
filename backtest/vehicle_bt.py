@@ -24,13 +24,19 @@ Three questions, one script:
     python vehicle_bt.py basis
     python vehicle_bt.py --check
 """
-import argparse, csv, gzip, json, math, statistics as st, sys
+import argparse
+import csv
+import gzip
+import json
+import math
+import statistics as st
+import sys
 from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import i6_costs as ic
-from engine.costs import futures_rt, delivery_btst_rt, intraday_equity_fill
+from engine.costs import delivery_btst_rt, futures_rt, intraday_equity_fill
 from engine.data import load_1m, resample
 
 ROOT = Path(__file__).resolve().parent
@@ -235,7 +241,7 @@ def cmd_lots():
 
     hdr = (f"{'cap k':>5s} {'vehicle':20s} {'taken':>6s} {'skip':>5s} {'ret %':>7s}"
            f" {'maxDD %':>8s} {'peak x':>7s}")
-    print(f"Rs50L, OOS 2025-26, both vehicles at the SAME peak notional")
+    print("Rs50L, OOS 2025-26, both vehicles at the SAME peak notional")
     print(hdr); print("-" * len(hdr))
     for k in (2, 4, 6, 10, 22):
         tk, sk, r, d, pg = _sim(fut, futures_rt, lotn, k, CAPITAL, True)

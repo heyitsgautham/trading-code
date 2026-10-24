@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from i23_intraday import btc_regime, ONE_M, DATA, S, E
+from i23_intraday import DATA, ONE_M, E, S, btc_regime
 
 LEG = 1.8 / 1e4
 K_ENT, K_EX = 3.0, 0.5

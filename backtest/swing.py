@@ -25,11 +25,9 @@ import argparse
 import json
 import time
 
-import numpy as np
 import pandas as pd
 
-from backtest import (DATA_DIR, RESULTS_DIR, components, build_signals,
-                      load_1m, summarize)
+from backtest import DATA_DIR, RESULTS_DIR, build_signals, components, load_1m, summarize
 
 IS_END = "2025-01-01"
 NOTIONAL = 100_000

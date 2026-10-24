@@ -2,6 +2,7 @@
 """Backfill NSE F&O bhavcopy 2022-2023 via legacy foDDMMMYYYYbhav.csv.zip into
 backtest/data/bhav_full/YYYYMMDD.csv.gz, same schema as UDiFF backfill."""
 from pathlib import Path
+
 DATA = Path(__file__).resolve().parents[1] / "data"
 TOKEN_FILE = Path.home() / ".dhan_token.txt"   # Dhan access token, chmod 600, NEVER commit
 SCRIP = DATA / "dhan_scrip_master.csv"
@@ -11,7 +12,9 @@ def _ensure_scrip():
         import requests
         SCRIP.write_bytes(requests.get(
             "https://images.dhan.co/api-data/api-scrip-master.csv", timeout=120).content)
-import io, time, zipfile
+import io
+import time
+import zipfile
 from datetime import date, timedelta
 from pathlib import Path
 

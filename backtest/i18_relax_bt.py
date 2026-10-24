@@ -31,23 +31,18 @@ computes a stat takes already-IS-filtered trade lists and asserts as much.
     python3.11 i18_relax_bt.py --full              # step 3: full 12-cell x 210-symbol grid
     python3.11 i18_relax_bt.py --self-check        # P0 + IS-only asserts, no re-run
 """
-import argparse
-import gzip
-import json
 import math
 import os
 import statistics as st
 import sys
-import time
 from collections import defaultdict
-from multiprocessing import Pool
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from engine.data import universe, RESULTS_DIR                       # noqa: E402
-from engine.costs import futures_rt                                  # noqa: E402
-from smc_bt import prep, build_events, simulate, split                # noqa: E402
-from i6_bt import I2                                                  # noqa: E402
-import i6_costs as ic                                                 # noqa: E402
+import i6_costs as ic  # noqa: E402
+from engine.costs import futures_rt  # noqa: E402
+from engine.data import RESULTS_DIR  # noqa: E402
+from i6_bt import I2  # noqa: E402
+from smc_bt import build_events, prep, simulate, split  # noqa: E402
 
 RESULTS_DIR = str(RESULTS_DIR)
 OOS_START = "2025-01-01"          # smc_bt.OOS_START, restated for the local assert

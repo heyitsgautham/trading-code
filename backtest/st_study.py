@@ -29,8 +29,8 @@ import pandas as pd
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "alert-system"))
-from indicators import supertrend, session_vwap  # noqa: E402
-from st_clean_bt import adx, charges_futures       # noqa: E402
+from indicators import session_vwap, supertrend  # noqa: E402
+from st_clean_bt import adx, charges_futures  # noqa: E402
 
 DATA_DIR = HERE / "data" / "1m"
 ST_LEN, ST_MULT, ST_SRC = 10, 3.0, "hl2"

@@ -346,7 +346,8 @@ def self_check():
     # 7. FUNDING SIGN. A long in positive funding LOSES; a short GAINS.
     # Cross-validated against crypto_funding.funding_bps() directly on real
     # BTCUSDT data, and against our own vectorised simulate_book().
-    from crypto_funding import load as _fund_load, funding_bps as _funding_bps
+    from crypto_funding import funding_bps as _funding_bps
+    from crypto_funding import load as _fund_load
     fdf = _fund_load("BTCUSDT")
     assert not fdf.empty, "self-check needs real BTCUSDT funding data"
     pos = fdf[fdf["rate"] > 0]

@@ -3,8 +3,6 @@ import json
 import sys
 from pathlib import Path
 
-import pandas as pd
-
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from i23_lib import RES, bh_baseline, load_daily, load_funding_daily
 from i23_lib2 import AFAMILIES, random_null2, simulate2

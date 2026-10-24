@@ -25,9 +25,9 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-import i6_costs as ic                                                      # noqa: E402
-from engine.costs import futures_rt, delivery_btst_rt                       # noqa: E402
-from vehicle_bt import stats, split, squareoff_1515, intraday_rt            # noqa: E402
+import i6_costs as ic  # noqa: E402
+from engine.costs import delivery_btst_rt, futures_rt  # noqa: E402
+from vehicle_bt import intraday_rt, squareoff_1515, stats  # noqa: E402
 
 RESULTS = os.path.join(HERE, "results")
 OUT = os.path.join(RESULTS, "equity_route_cmp.json")

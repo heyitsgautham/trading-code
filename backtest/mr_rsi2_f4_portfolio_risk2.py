@@ -35,7 +35,6 @@ Usage: python3.11 backtest/mr_rsi2_f4_portfolio_risk2.py
 import json
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 
 import mr_rsi2_f4_portfolio as base1

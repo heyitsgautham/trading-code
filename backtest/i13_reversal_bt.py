@@ -426,7 +426,7 @@ def build_funding_grid(symbols, full_idx):
     if misaligned:
         warnings.warn(f"i13: funding settlement alignment mismatch for "
                        f"{len(misaligned)} symbols (first 5: {misaligned[:5]}) - "
-                       f"these symbols' funding will undercount")
+                       f"these symbols' funding will undercount", stacklevel=2)
     if no_funding:
         print(f"i13: no funding data for {len(no_funding)}/{len(symbols)} symbols "
               f"(funding treated as 0): {no_funding[:10]}"

@@ -16,7 +16,6 @@ If median iv_lift > ~1.02 the OOS edge (+1.4%/trade at markup 1.0, breakeven
 ~1.02 per the sensitivity grid) is gone. NSE access via curl_cffi Chrome
 impersonation (same hardening as option-chain-dashboard).
 """
-import json
 import random
 import time
 
@@ -26,7 +25,7 @@ from curl_cffi import requests as creq
 
 from backtest import RESULTS_DIR, load_1m, resample
 from opt_engine import OptionTrade, realized_iv
-from opt_stage_b import MOVE_MIN, RVOL_MIN, CHECKPOINTS, liquid_universe
+from opt_stage_b import CHECKPOINTS, MOVE_MIN, RVOL_MIN, liquid_universe
 
 IS_END = "2025-01-01"
 SAMPLE = 250

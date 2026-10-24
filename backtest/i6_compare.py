@@ -35,10 +35,17 @@ import pandas as pd
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from i6_costs import static_ranks, pit_ranks, reprice, TIERS, TIERS_CASH   # noqa: E402
-from i6_alloc import (build_calibration, split_df, simulate, metrics,      # noqa: E402
-                       find_dd_match_risk, CAPITAL, RISK_PCT)
-from smc_bt import stats, split, OOS_START                                 # noqa: E402
+from i6_alloc import (  # noqa: E402
+    CAPITAL,
+    RISK_PCT,
+    build_calibration,
+    find_dd_match_risk,
+    metrics,
+    simulate,
+    split_df,
+)
+from i6_costs import TIERS, TIERS_CASH, pit_ranks, reprice, static_ranks  # noqa: E402
+from smc_bt import split, stats  # noqa: E402
 
 RESULTS_DIR = os.path.join(HERE, "results")
 OUT_PATH = os.path.join(RESULTS_DIR, "i6_compare_i2i4i5.json")
