@@ -33,7 +33,9 @@ import datetime as dt
 import http.server
 import io
 import json
+import logging
 import os
+import re
 import socketserver
 import threading
 import time
@@ -64,8 +66,11 @@ BHAV = "https://archives.nseindia.com/products/content/sec_bhavdata_full_{d}.csv
 INDICES = {"NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY", "NIFTYNXT50", "NIFTYIT"}
 
 
+logger = logging.getLogger("buildup-scanner")
+
+
 def log(*a):
-    print(time.strftime("%H:%M:%S"), *a, flush=True)
+    logger.info(" ".join(str(x) for x in a))
 
 
 # ---- NSE session (thread-safe prime + throttle) ---------------------------
@@ -333,50 +338,61 @@ def compute_reversal(sym):
     return "", 0
 
 
+def build_rows(prev, spurts):
+    """Join prev-close with the live OI-spurts feed into classified table rows."""
+    rows = []
+    for r in spurts:
+        sym = r["symbol"]
+        spot = r.get("underlyingValue")
+        oi_chg = r.get("changeInOI")
+        pc = prev.get(sym)
+        spot_chg = ((spot - pc) / pc * 100) if (pc and spot) else None
+        rows.append(
+            {
+                "symbol": sym,
+                "spot": spot,  # live LTP
+                "prevClose": pc,
+                "spotChg": round(spot_chg, 2) if spot_chg is not None else None,
+                "volume": r.get("volume"),  # F&O volume
+                "oiChg": oi_chg,
+                "signal": classify(spot_chg, oi_chg),
+            }
+        )
+    return rows
+
+
+def scan_once(now=None):
+    """One refresh: fetch, classify, score reversals, publish, record history."""
+    prev, asof = load_prev_close()
+    rows = build_rows(prev, fetch_oi_spurts())
+    now = time.time() if now is None else now
+    update_series(now, rows)  # extend per-stock price path
+    for row in rows:  # then read it for the reversal call
+        rev, stars = compute_reversal(row["symbol"])
+        row["reversal"], row["revStars"] = rev, stars
+    rows.sort(key=lambda x: x["symbol"])
+    with _snap_lock:
+        SNAPSHOT[:] = rows
+        STATE.update(
+            cycle=STATE["cycle"] + 1,
+            count=len(rows),
+            updated=now,
+            prevAsOf=asof,
+            error=None,
+        )
+    record_history(now, rows)
+    log(f"cycle {STATE['cycle']}: {len(rows)} stocks (prev close {asof})")
+    return rows
+
+
 def scan_loop():
     while True:
         try:
-            prev, asof = load_prev_close()
-            spurts = fetch_oi_spurts()
-            rows = []
-            for r in spurts:
-                sym = r["symbol"]
-                spot = r.get("underlyingValue")
-                oi_chg = r.get("changeInOI")
-                pc = prev.get(sym)
-                spot_chg = ((spot - pc) / pc * 100) if (pc and spot) else None
-                rows.append(
-                    {
-                        "symbol": sym,
-                        "spot": spot,  # live LTP
-                        "prevClose": pc,
-                        "spotChg": round(spot_chg, 2) if spot_chg is not None else None,
-                        "volume": r.get("volume"),  # F&O volume
-                        "oiChg": oi_chg,
-                        "signal": classify(spot_chg, oi_chg),
-                    }
-                )
-            now = time.time()
-            update_series(now, rows)  # extend per-stock price path
-            for row in rows:  # then read it for the reversal call
-                rev, stars = compute_reversal(row["symbol"])
-                row["reversal"], row["revStars"] = rev, stars
-            rows.sort(key=lambda x: x["symbol"])
-            with _snap_lock:
-                SNAPSHOT[:] = rows
-                STATE.update(
-                    cycle=STATE["cycle"] + 1,
-                    count=len(rows),
-                    updated=now,
-                    prevAsOf=asof,
-                    error=None,
-                )
-            record_history(now, rows)
-            log(f"cycle {STATE['cycle']}: {len(rows)} stocks (prev close {asof})")
+            scan_once()
         except Exception as e:
             with _snap_lock:
                 STATE["error"] = str(e)
-            log(f"scan failed: {e}")
+            logger.exception("scan failed: %s", e)
         time.sleep(REFRESH)
 
 
@@ -387,6 +403,25 @@ FAVICON = (
     b'<path d="M4 10 L7 5 L10 10 Z" fill="#c6efce"/>'
     b'<path d="M6 6 L12 6 L9 11 Z" fill="#ffc7ce"/></svg>'
 )
+
+
+HHMM = re.compile(r"^([01]?\d|2[0-3]):[0-5]\d$")
+
+
+def health():
+    """Liveness plus scan freshness for /healthz and the container healthcheck."""
+    with _snap_lock:
+        state = dict(STATE)
+    age = time.time() - state["updated"] if state["updated"] else None
+    stale = age is None or age > 3 * REFRESH
+    return {
+        "status": "degraded" if (state["error"] or stale) else "ok",
+        "service": "buildup-scanner",
+        "cycle": state["cycle"],
+        "count": state["count"],
+        "lastUpdateAgeSeconds": round(age, 1) if age is not None else None,
+        "error": state["error"],
+    }
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -408,8 +443,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         path = urlparse(self.path).path
         if path == "/favicon.ico":
             return self._send(FAVICON, "image/svg+xml", extra={"Cache-Control": "max-age=86400"})
+        if path == "/healthz":
+            return self._send(json.dumps(health()), "application/json")
         if path == "/api/scan":
             at = parse_qs(urlparse(self.path).query).get("at", [""])[0].strip()
+            if at and not HHMM.match(at):
+                return self._send(
+                    json.dumps({"error": "at must be HH:MM (24h)"}), "application/json", code=400
+                )
             if at:  # replay a recorded time today
                 snap, note = history_at(at)
                 if snap:
@@ -438,6 +479,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    logging.basicConfig(
+        level=os.environ.get("LOG_LEVEL", "INFO").upper(),
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+    )
     if not _HAVE_CURL_CFFI:
         log("WARNING: curl_cffi missing -> live data disabled. pip install curl_cffi")
     load_history(time.strftime("%Y-%m-%d"))  # recover today's snapshots on restart

@@ -44,8 +44,12 @@ strike level, use the sibling `option-chain-dashboard`.)
 
 ```bash
 uv sync                             # from the repo root; curl_cffi does the Chrome TLS impersonation NSE needs
-python server.py                     # -> http://localhost:8001
+uv run python buildup-scanner/server.py   # -> http://localhost:8001
 ```
+
+`GET /healthz` returns the scan cycle, the age of the last refresh and the last error.
+It reports `degraded` once a refresh is more than three `BUS_REFRESH` intervals old.
+`/api/scan?at=HH:MM` rejects anything that is not a 24-hour time with HTTP 400.
 
 Click a count chip to filter (Long Buildup / Short Buildup / …); click a header
 to sort; type in the box to search a symbol; set an auto-refresh interval.
@@ -66,5 +70,10 @@ running today** — it replays what we captured, it doesn't fetch NSE's past.
 | `BUS_PORT` | `8001` | HTTP port |
 | `BUS_MIN_INTERVAL` | `0.35` | min seconds between NSE hits |
 | `BUS_REFRESH` | `30` | seconds between live OI-feed polls |
+| `BUS_REV_MIN_PTS` | `10` | snapshots needed before a reversal can fire |
+| `BUS_REV_TURN` | `3` | momentum lookback, in snapshots |
+| `BUS_REV_MOVE` | `0.4` | % recovery off the low (or drop off the high) for a reversal |
+| `BUS_REV_VOL` | `1.2` | recent volume rate vs the day's average rate |
+| `LOG_LEVEL` | `INFO` | Python logging level |
 
 Informational only, not trading advice. NSE data is delayed.
