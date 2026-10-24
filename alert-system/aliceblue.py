@@ -167,9 +167,12 @@ def _to_df(rows):
     df = pd.DataFrame(rows)
     df.columns = [c.lower() for c in df.columns]
     df = df.rename(columns={"time": "datetime"})
-    dt = pd.to_datetime(df["datetime"], errors="coerce")  # parses the string form
-    if dt.isna().all():  # fall back to epoch numbers
-        ts = pd.to_numeric(df["datetime"], errors="coerce")
+    raw = df["datetime"]
+    # Numeric epochs must be read with an explicit unit: to_datetime() on bare
+    # ints assumes nanoseconds and lands every candle in January 1970.
+    dt = None if pd.api.types.is_numeric_dtype(raw) else pd.to_datetime(raw, errors="coerce")
+    if dt is None or dt.isna().all():  # epoch seconds or millis, as numbers or strings
+        ts = pd.to_numeric(raw, errors="coerce")
         unit = "ms" if ts.dropna().iloc[0] > 1e12 else "s"
         dt = pd.to_datetime(ts, unit=unit, utc=True).dt.tz_convert(IST)
     elif dt.dt.tz is None:

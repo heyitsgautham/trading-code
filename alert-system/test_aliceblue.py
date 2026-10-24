@@ -157,6 +157,20 @@ def test_to_df_parses_naive_ist_strings():
     assert df["open"].iloc[1] == 10.0  # numeric strings are coerced
 
 
+@pytest.mark.parametrize("scale", [1, 1000])
+def test_to_df_parses_epoch_seconds_and_millis(scale):
+    """Epoch candles must land on the right IST minute, not in January 1970."""
+    epoch = int(pd.Timestamp("2026-07-03 03:45", tz="UTC").timestamp()) * scale
+    df = ab._to_df([{"time": epoch, "open": 1, "high": 1, "low": 1, "close": 1, "volume": 1}])
+    assert df["datetime"].iloc[0] == pd.Timestamp("2026-07-03 09:15", tz=ab.IST)
+
+
+def test_to_df_parses_epoch_strings():
+    epoch_ms = str(int(pd.Timestamp("2026-07-03 03:45", tz="UTC").timestamp()) * 1000)
+    df = ab._to_df([{"time": epoch_ms, "open": 1, "high": 1, "low": 1, "close": 1, "volume": 1}])
+    assert df["datetime"].iloc[0] == pd.Timestamp("2026-07-03 09:15", tz=ab.IST)
+
+
 def test_to_df_and_resample_handle_empty_input():
     assert ab._to_df([]) is None
     assert ab._resample(None, 15) is None
