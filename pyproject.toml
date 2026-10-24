@@ -94,3 +94,21 @@ files = [
 ]
 warn_unused_ignores = true
 warn_redundant_casts = true
+
+[tool.coverage.run]
+# Coverage is measured on the maintained code: the engine, the i25 sweep
+# engine and the live systems. One-off research scripts are excluded.
+source = [
+    "backtest/engine",
+    "backtest/i25_core",
+    "alert-system",
+    "buildup-scanner",
+    "news-alerts",
+    "option-chain-dashboard",
+]
+omit = ["*/test_*.py", "*/tests/*"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+fail_under = 30
