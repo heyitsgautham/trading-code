@@ -79,7 +79,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["engine", "indicators", "news_alert", "calendar_events"]
+known-first-party = ["engine", "indicators", "aliceblue", "news_alert", "calendar_events"]
 
 [tool.mypy]
 python_version = "3.11"
@@ -87,6 +87,7 @@ ignore_missing_imports = true
 mypy_path = ["backtest", "alert-system", "news-alerts"]
 files = [
     "backtest/engine",
+    "alert-system/aliceblue.py",
     "alert-system/indicators.py",
     "alert-system/server.py",
     "news-alerts/news_alert.py",

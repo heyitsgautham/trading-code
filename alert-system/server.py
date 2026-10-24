@@ -31,20 +31,32 @@ ALERT_CYCLE_PAUSE, ALERT_LOOKBACK_DAYS, plus indicator overrides MAC_LENGTH,
 MAC_MODE, VOL_LENGTH, VOL_MODE.
 """
 
-import hashlib
+import html
 import http.server
 import json
+import logging
 import os
+import re
 import socketserver
 import threading
 import time
-from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-import pandas as pd
-import requests
-
+from aliceblue import (
+    MIN_INTERVAL,
+    AuthError,
+    _have_session,
+    _resample,
+    build_universe,
+    clear_session,
+    exchange_authcode,
+    fetch_1m,
+    load_cached_session,
+    load_credentials,
+    login_url,
+    save_session,
+)
 from indicators import IndicatorConfig, analyze, supertrend_flips
 
 HERE = Path(__file__).parent
@@ -52,10 +64,7 @@ PORT = int(os.environ.get("ALERT_PORT", 9000))
 # target timeframes (minutes) computed each scan from shared 1-min data
 TIMEFRAMES = [int(x) for x in os.environ.get("ALERT_TIMEFRAMES", "3,15").split(",") if x.strip()]
 DEFAULT_TF = int(os.environ.get("ALERT_DEFAULT_TF", 15 if 15 in TIMEFRAMES else TIMEFRAMES[-1]))
-MIN_INTERVAL = float(os.environ.get("ALERT_MIN_INTERVAL", 0.55))  # s between hits (~2 req/s limit)
 CYCLE_PAUSE = float(os.environ.get("ALERT_CYCLE_PAUSE", 30))  # s rest between full scans
-LOOKBACK_DAYS = int(os.environ.get("ALERT_LOOKBACK_DAYS", 12))  # history depth for EMAs/VWAP
-IST = "Asia/Kolkata"
 
 # Supertrend signal feed (cleaned long-only flips across the whole F&O universe)
 ST_LENGTH = int(os.environ.get("ST_LENGTH", 10))
@@ -69,13 +78,6 @@ ST_ADX_THR = float(os.environ.get("ST_ADX_THR", 20.0))
 ST_CONFIRM_BARS = int(os.environ.get("ST_CONFIRM_BARS", 2))
 SIGNAL_DAYS = int(os.environ.get("ALERT_SIGNAL_DAYS", 7))  # feed retention
 
-BASE = "https://a3.aliceblueonline.com/"
-LOGIN_BASE = "https://ant.aliceblueonline.com/?appcode="
-SESSION_EP = "open-api/od/v1/vendor/getUserDetails"
-HISTORY_EP = "open-api/od/ChartAPIService/api/chart/history"
-CM_URL = "https://v2api.aliceblueonline.com/restpy/static/contract_master/V2/%s.csv"
-SESSION_FILE = HERE / "session.json"
-
 CFG = IndicatorConfig(
     mac_length=int(os.environ.get("MAC_LENGTH", 20)),
     mac_mode=os.environ.get("MAC_MODE", "band"),
@@ -83,229 +85,11 @@ CFG = IndicatorConfig(
     vol_mode=os.environ.get("VOL_MODE", "avg"),
 )
 
+logger = logging.getLogger("alert-system")
+
 
 def log(*a):
-    print(time.strftime("%H:%M:%S"), *a, flush=True)
-
-
-def today():
-    return time.strftime("%Y-%m-%d")
-
-
-class AuthError(Exception):
-    """Raised on a 401 so the scan loop drops back to the login-wait state."""
-
-
-# ---- credentials -----------------------------------------------------------
-def load_credentials():
-    cfg = {}
-    if (HERE / "config.json").exists():
-        cfg = json.loads((HERE / "config.json").read_text())
-    uid = os.environ.get("ALICE_USER_ID") or cfg.get("user_id")
-    app = os.environ.get("ALICE_APP_CODE") or cfg.get("app_code")
-    # accept legacy "api_key" as an alias for the App Secret Key
-    sec = os.environ.get("ALICE_API_SECRET") or cfg.get("api_secret") or cfg.get("api_key")
-    return (str(uid) if uid else None), app, sec
-
-
-# ---- session (userSession token) -------------------------------------------
-_sess_lock = threading.Lock()
-SESSION = {"token": None, "user_id": None, "day": None}
-_have_session = threading.Event()
-
-
-def login_url():
-    _, app, _ = load_credentials()
-    return LOGIN_BASE + app if app else ""
-
-
-def _apply_session(token, user_id):
-    with _sess_lock:
-        SESSION.update(token=token, user_id=user_id, day=today())
-    _have_session.set()
-
-
-def load_cached_session():
-    if not SESSION_FILE.exists():
-        return False
-    try:
-        d = json.loads(SESSION_FILE.read_text())
-    except Exception:
-        return False
-    if d.get("day") == today() and d.get("token"):
-        _apply_session(d["token"], d.get("user_id"))
-        log("reusing cached session from today")
-        return True
-    return False
-
-
-def save_session(token, user_id):
-    SESSION_FILE.write_text(json.dumps({"token": token, "user_id": user_id, "day": today()}))
-    _apply_session(token, user_id)
-    log(f"session established for {user_id}")
-
-
-def clear_session():
-    with _sess_lock:
-        SESSION.update(token=None)
-    _have_session.clear()
-    try:
-        SESSION_FILE.unlink(missing_ok=True)
-    except Exception:
-        pass
-
-
-def exchange_authcode(user_id, auth_code):
-    """Exchange (userId, authCode) for a userSession via the vendor endpoint."""
-    _, _, secret = load_credentials()
-    if not secret:
-        raise RuntimeError("missing api_secret")
-    checksum = hashlib.sha256(f"{user_id}{auth_code}{secret}".encode()).hexdigest()
-    r = requests.post(BASE + SESSION_EP, json={"checkSum": checksum}, timeout=20)
-    j = r.json()
-    if j.get("stat") != "Ok" or not j.get("userSession"):
-        raise RuntimeError(j.get("emsg") or j)
-    return j["userSession"]
-
-
-# ---- Alice Blue data calls (throttled) -------------------------------------
-_net_lock = threading.Lock()
-_last_hit = 0.0
-
-
-def _throttle():
-    global _last_hit
-    gap = MIN_INTERVAL - (time.time() - _last_hit)
-    if gap > 0:
-        time.sleep(gap)
-    _last_hit = time.time()
-
-
-def _history(token, exchange, resolution, from_dt, to_dt):
-    """Raw chart/history call -> list of candle dicts. Raises AuthError on 401."""
-    with _sess_lock:
-        tok = SESSION["token"]
-    payload = {
-        "token": str(token),
-        "exchange": exchange,
-        "from": f"{int(from_dt.timestamp())}000",
-        "to": f"{int(to_dt.timestamp())}000",
-        "resolution": resolution,
-    }
-    with _net_lock:
-        _throttle()
-        r = requests.post(
-            BASE + HISTORY_EP, json=payload, headers={"Authorization": f"Bearer {tok}"}, timeout=20
-        )
-    if r.status_code == 401:
-        raise AuthError("session expired (401)")
-    j = r.json()
-    if j.get("stat") != "Ok":
-        return []  # no data / non-fatal error for this symbol
-    return j.get("result", [])
-
-
-def _to_df(rows):
-    """Normalize raw candle dicts to a tidy IST-tz DataFrame.
-
-    The API's `time` field is a naive IST datetime string
-    (e.g. "2026-06-22 09:15:59"); older/epoch responses are also handled.
-    """
-    if not rows:
-        return None
-    df = pd.DataFrame(rows)
-    df.columns = [c.lower() for c in df.columns]
-    df = df.rename(columns={"time": "datetime"})
-    dt = pd.to_datetime(df["datetime"], errors="coerce")  # parses the string form
-    if dt.isna().all():  # fall back to epoch numbers
-        ts = pd.to_numeric(df["datetime"], errors="coerce")
-        unit = "ms" if ts.dropna().iloc[0] > 1e12 else "s"
-        dt = pd.to_datetime(ts, unit=unit, utc=True).dt.tz_convert(IST)
-    elif dt.dt.tz is None:
-        dt = dt.dt.tz_localize(IST)
-    else:
-        dt = dt.dt.tz_convert(IST)
-    df["datetime"] = dt
-    for c in ("open", "high", "low", "close", "volume"):
-        df[c] = pd.to_numeric(df[c], errors="coerce")
-    return df.dropna(subset=["datetime", "close"]).sort_values("datetime").reset_index(drop=True)
-
-
-def _resample(df, minutes):
-    """Aggregate 1-minute candles into `minutes`-minute candles (IST-aligned)."""
-    if df is None or df.empty:
-        return None
-    g = df.set_index("datetime").resample(f"{minutes}min", label="left", closed="left")
-    out = (
-        pd.DataFrame(
-            {
-                "open": g["open"].first(),
-                "high": g["high"].max(),
-                "low": g["low"].min(),
-                "close": g["close"].last(),
-                "volume": g["volume"].sum(),
-            }
-        )
-        .dropna(subset=["close"])
-        .reset_index()
-    )
-    return out
-
-
-def fetch_1m(token, exchange):
-    """1-minute OHLCV (IST) for the last LOOKBACK_DAYS.
-
-    The chart endpoint only supports "1" (1-min) and "1D" resolutions, so we
-    fetch 1-minute candles once and resample to each target timeframe locally.
-    """
-    to_dt = datetime.now()
-    from_dt = to_dt - timedelta(days=LOOKBACK_DAYS)
-    return _to_df(_history(token, exchange, "1", from_dt, to_dt))
-
-
-# ---- F&O universe (V2 contract master) -------------------------------------
-def _fresh_csv(exchange):
-    path = HERE / f"{exchange}.csv"
-    stale = (
-        not path.exists()
-        or time.strftime("%Y-%m-%d", time.localtime(path.stat().st_mtime)) != today()
-    )
-    if stale:
-        log(f"downloading {exchange} contract master (V2)")
-        r = requests.get(CM_URL % exchange, timeout=60)
-        r.raise_for_status()
-        path.write_text(r.text, encoding="utf-8")
-    return path
-
-
-_universe_cache = {"day": None, "list": None}
-
-
-def build_universe():
-    """[(symbol, token, 'NSE')] for every real F&O stock. Cached per day."""
-    if _universe_cache["day"] == today() and _universe_cache["list"]:
-        return _universe_cache["list"]
-    nfo = pd.read_csv(_fresh_csv("NFO"))
-    fno_syms = sorted(
-        s
-        for s in nfo[nfo["Instrument Type"] == "FUTSTK"]["Symbol"].unique()
-        if isinstance(s, str) and "NSETEST" not in s
-    )
-    nse = pd.read_csv(_fresh_csv("NSE"))
-    eq = nse[nse["Group Name"] == "EQ"] if "Group Name" in nse else nse
-    tok_by_sym = {}
-    for _, row in eq.iterrows():
-        tok_by_sym.setdefault(str(row["Symbol"]).upper(), int(row["Token"]))
-
-    universe, missing = [], []
-    for sym in fno_syms:
-        tok = tok_by_sym.get(sym.upper())
-        (universe.append((sym, tok, "NSE")) if tok else missing.append(sym))
-    if missing:
-        log(f"no NSE cash token for {len(missing)} symbols (skipped): {missing[:6]}...")
-    log(f"F&O universe: {len(universe)} stocks")
-    _universe_cache.update(day=today(), list=universe)
-    return universe
+    logger.info(" ".join(str(x) for x in a))
 
 
 # ---- background scanner ----------------------------------------------------
@@ -398,6 +182,63 @@ def _set_state(**kw):
         STATE.update(kw)
 
 
+def scan_symbol(sym, token, exch):
+    """Fetch one stock's 1m candles, score every timeframe, merge its flips.
+
+    Raises AuthError on a 401 so the caller can drop back to login.
+    """
+    df1 = fetch_1m(token, exch)
+    tf = {}
+    for m in TIMEFRAMES:
+        dfm = _resample(df1, m)
+        tf[str(m)] = analyze(dfm, CFG)
+        _merge_signals(
+            sym,
+            m,
+            supertrend_flips(
+                dfm,
+                ST_LENGTH,
+                ST_MULT,
+                tf_minutes=m,
+                src=ST_SRC,
+                vol_length=CFG.vol_length,
+                adx_len=ST_ADX_LEN,
+                di_len=ST_DI_LEN,
+                adx_thr=ST_ADX_THR,
+                confirm_bars=ST_CONFIRM_BARS,
+            ),
+        )
+    return {"symbol": sym, "ts": time.time(), "tf": tf}
+
+
+def health():
+    """Liveness plus broker-session and scan state for /healthz."""
+    with _snap_lock:
+        st = dict(STATE)
+    age = time.time() - st["updated"] if st["updated"] else None
+    if st["needsLogin"]:
+        status = "needs_login"
+    elif st["error"]:
+        status = "degraded"
+    else:
+        status = "ok"
+    return {
+        "status": status,
+        "service": "alert-system",
+        "connected": st["connected"],
+        "cycle": st["cycle"],
+        "scanned": st["scanned"],
+        "total": st["total"],
+        "lastUpdateAgeSeconds": round(age, 1) if age is not None else None,
+        "error": st["error"],
+    }
+
+
+# Alice Blue sends alphanumeric codes; anything else on the redirect is not a
+# real login and must not reach the checksum exchange.
+OAUTH_PARAM = re.compile(r"^[A-Za-z0-9_-]{1,256}$")
+
+
 def scan_loop():
     uid, app, sec = load_credentials()
     if not (app and sec):
@@ -428,28 +269,7 @@ def scan_loop():
         relogin = False
         for i, (sym, token, exch) in enumerate(universe, 1):
             try:
-                df1 = fetch_1m(token, exch)
-                tf = {}
-                for m in TIMEFRAMES:
-                    dfm = _resample(df1, m)
-                    tf[str(m)] = analyze(dfm, CFG)
-                    _merge_signals(
-                        sym,
-                        m,
-                        supertrend_flips(
-                            dfm,
-                            ST_LENGTH,
-                            ST_MULT,
-                            tf_minutes=m,
-                            src=ST_SRC,
-                            vol_length=CFG.vol_length,
-                            adx_len=ST_ADX_LEN,
-                            di_len=ST_DI_LEN,
-                            adx_thr=ST_ADX_THR,
-                            confirm_bars=ST_CONFIRM_BARS,
-                        ),
-                    )
-                res = {"symbol": sym, "ts": time.time(), "tf": tf}
+                res = scan_symbol(sym, token, exch)
             except AuthError as e:
                 log(f"{e}; need re-login")
                 clear_session()
@@ -536,20 +356,30 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if path in ("/", "/index.html") and "authCode" in q:
             auth_code = q["authCode"][0]
             uid = q.get("userId", [None])[0] or load_credentials()[0]
+            if not (OAUTH_PARAM.match(auth_code) and uid and OAUTH_PARAM.match(uid)):
+                return self._send(
+                    "<body style='font:15px sans-serif;color:#c00;padding:40px'>"
+                    "Login failed: malformed authCode or userId on the redirect.</body>",
+                    "text/html; charset=utf-8",
+                    code=400,
+                )
             try:
                 token = exchange_authcode(uid, auth_code)
                 save_session(token, uid)
                 return self._send(LOGGED_IN_HTML, "text/html; charset=utf-8")
             except Exception as e:
-                log(f"login exchange failed: {e}")
+                logger.warning("login exchange failed: %s", e)
                 _set_state(error=f"login failed: {e}")
                 return self._send(
                     f"<body style='font:15px sans-serif;color:#c00;"
-                    f"padding:40px'>Login failed: {e}<br><br>"
-                    f"<a href='{login_url()}'>try again</a></body>",
+                    f"padding:40px'>Login failed: {html.escape(str(e))}<br><br>"
+                    f"<a href='{html.escape(login_url())}'>try again</a></body>",
                     "text/html; charset=utf-8",
                     code=400,
                 )
+
+        if path == "/healthz":
+            return self._send(json.dumps(health()), "application/json")
 
         # explicit login kickoff
         if path == "/login":
@@ -595,6 +425,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    logging.basicConfig(
+        level=os.environ.get("LOG_LEVEL", "INFO").upper(),
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+    )
     _load_logged_keys()
     threading.Thread(target=scan_loop, daemon=True).start()
     socketserver.ThreadingTCPServer.allow_reuse_address = True

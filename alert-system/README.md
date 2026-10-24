@@ -46,7 +46,7 @@ It gives an **App Key** and **App Secret Key**. Fill `config.json` (git-ignored)
 ## Run
 
 ```bash
-python server.py            # -> http://localhost:9000
+uv run python alert-system/server.py     # from the repo root -> http://localhost:9000
 ```
 
 Open **http://localhost:9000**, click **Login to Alice Blue**, and authenticate.
@@ -75,11 +75,14 @@ Indicator parameters are env-overridable so they can match your chart exactly:
 | `ALERT_DEFAULT_TF` | `15` | timeframe shown on load |
 | `ALERT_MIN_INTERVAL` | `0.55` | seconds between Alice Blue calls (~2 req/s limit) |
 | `ALERT_CYCLE_PAUSE` | `30` | seconds rest between full scans |
+| `ALERT_LOOKBACK_DAYS` | `12` | days of 1-minute history fetched per stock |
+| `ALERT_SIGNAL_DAYS` | `7` | days of Supertrend flips kept in the feed |
+| `LOG_LEVEL` | `INFO` | Python logging level |
 
 Example — midline-style MAC channel, volume vs previous candle:
 
 ```bash
-MAC_MODE=mid VOL_MODE=prev python server.py
+MAC_MODE=mid VOL_MODE=prev uv run python alert-system/server.py
 ```
 
 ## Supertrend signal feed
@@ -110,13 +113,20 @@ Defaults match the TradingView indicator (ATR 10, multiplier 3, hl2); tune with
 to flat on liquid names, so treat this as a **monitor / paper-log**, not a live
 trade signal.
 
+## Health and login safety
+
+`GET /healthz` returns `needs_login`, `degraded` or `ok`, with the scan cycle, progress and last error.
+The OAuth landing only accepts alphanumeric `authCode` and `userId` values and answers 400 otherwise.
+Broker error text on the login-failure page is HTML-escaped.
+
 ## Files
 
 - `indicators.py` — pure, tested indicator + classification math
-- `server.py` — Alice Blue auth, F&O universe, background scanner, HTTP server
+- `aliceblue.py` — Alice Blue client: credentials, daily session, chart history, F&O universe (read-only, it never places orders)
+- `server.py` — background scanner, signal feed, health check, HTTP server
 - `index.html` — the alert dashboard
 - `supertrend.html` — the Supertrend signal feed page
-- `test_indicators.py` — `uv run pytest alert-system` from the repo root
+- `test_indicators.py`, `test_aliceblue.py`, `test_alert_server.py` — `uv run pytest alert-system` from the repo root
 
 ## Notes
 
