@@ -38,10 +38,15 @@ def find(config_hash):
 
 
 def insert(row: dict):
+    """Record a run. A forced re-run of the same config updates its row in
+    place, so the run id stays stable for `bt runs show/compare`."""
     cols = ",".join(row)
+    updates = ",".join(f"{c}=excluded.{c}" for c in row if c != "config_hash")
     with _conn() as db:
         db.execute(
-            f"INSERT INTO runs ({cols}) VALUES ({','.join('?' * len(row))})", list(row.values())
+            f"INSERT INTO runs ({cols}) VALUES ({','.join('?' * len(row))}) "
+            f"ON CONFLICT(config_hash) DO UPDATE SET {updates}",
+            list(row.values()),
         )
 
 
