@@ -10,6 +10,7 @@ full history (warmup trimming happens after, so EMAs keep their state).
 esig[i] = entry signal on CLOSED bar i (+1 long, -1 short, 0 none) — the engine
 fills at bar i+1's open. sig = raw un-filtered signal, needed for flip exits.
 """
+
 import importlib.util
 from pathlib import Path
 

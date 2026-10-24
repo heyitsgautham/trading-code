@@ -1,0 +1,2 @@
+# Maintained code: formatted and linted with the root rules.
+extend = "../../pyproject.toml"

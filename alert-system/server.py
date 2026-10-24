@@ -30,6 +30,7 @@ Config via env: ALERT_PORT (9000), ALERT_TIMEFRAMES ("3,15"), ALERT_MIN_INTERVAL
 ALERT_CYCLE_PAUSE, ALERT_LOOKBACK_DAYS, plus indicator overrides MAC_LENGTH,
 MAC_MODE, VOL_LENGTH, VOL_MODE.
 """
+
 import hashlib
 import http.server
 import json
@@ -52,8 +53,8 @@ PORT = int(os.environ.get("ALERT_PORT", 9000))
 TIMEFRAMES = [int(x) for x in os.environ.get("ALERT_TIMEFRAMES", "3,15").split(",") if x.strip()]
 DEFAULT_TF = int(os.environ.get("ALERT_DEFAULT_TF", 15 if 15 in TIMEFRAMES else TIMEFRAMES[-1]))
 MIN_INTERVAL = float(os.environ.get("ALERT_MIN_INTERVAL", 0.55))  # s between hits (~2 req/s limit)
-CYCLE_PAUSE = float(os.environ.get("ALERT_CYCLE_PAUSE", 30))     # s rest between full scans
-LOOKBACK_DAYS = int(os.environ.get("ALERT_LOOKBACK_DAYS", 12))   # history depth for EMAs/VWAP
+CYCLE_PAUSE = float(os.environ.get("ALERT_CYCLE_PAUSE", 30))  # s rest between full scans
+LOOKBACK_DAYS = int(os.environ.get("ALERT_LOOKBACK_DAYS", 12))  # history depth for EMAs/VWAP
 IST = "Asia/Kolkata"
 
 # Supertrend signal feed (cleaned long-only flips across the whole F&O universe)
@@ -66,7 +67,7 @@ ST_ADX_LEN = int(os.environ.get("ST_ADX_LEN", 14))
 ST_DI_LEN = int(os.environ.get("ST_DI_LEN", 14))
 ST_ADX_THR = float(os.environ.get("ST_ADX_THR", 20.0))
 ST_CONFIRM_BARS = int(os.environ.get("ST_CONFIRM_BARS", 2))
-SIGNAL_DAYS = int(os.environ.get("ALERT_SIGNAL_DAYS", 7))        # feed retention
+SIGNAL_DAYS = int(os.environ.get("ALERT_SIGNAL_DAYS", 7))  # feed retention
 
 BASE = "https://a3.aliceblueonline.com/"
 LOGIN_BASE = "https://ant.aliceblueonline.com/?appcode="
@@ -103,8 +104,7 @@ def load_credentials():
     uid = os.environ.get("ALICE_USER_ID") or cfg.get("user_id")
     app = os.environ.get("ALICE_APP_CODE") or cfg.get("app_code")
     # accept legacy "api_key" as an alias for the App Secret Key
-    sec = (os.environ.get("ALICE_API_SECRET") or cfg.get("api_secret")
-           or cfg.get("api_key"))
+    sec = os.environ.get("ALICE_API_SECRET") or cfg.get("api_secret") or cfg.get("api_key")
     return (str(uid) if uid else None), app, sec
 
 
@@ -140,8 +140,7 @@ def load_cached_session():
 
 
 def save_session(token, user_id):
-    SESSION_FILE.write_text(json.dumps(
-        {"token": token, "user_id": user_id, "day": today()}))
+    SESSION_FILE.write_text(json.dumps({"token": token, "user_id": user_id, "day": today()}))
     _apply_session(token, user_id)
     log(f"session established for {user_id}")
 
@@ -186,19 +185,23 @@ def _history(token, exchange, resolution, from_dt, to_dt):
     """Raw chart/history call -> list of candle dicts. Raises AuthError on 401."""
     with _sess_lock:
         tok = SESSION["token"]
-    payload = {"token": str(token), "exchange": exchange,
-               "from": f"{int(from_dt.timestamp())}000",
-               "to": f"{int(to_dt.timestamp())}000",
-               "resolution": resolution}
+    payload = {
+        "token": str(token),
+        "exchange": exchange,
+        "from": f"{int(from_dt.timestamp())}000",
+        "to": f"{int(to_dt.timestamp())}000",
+        "resolution": resolution,
+    }
     with _net_lock:
         _throttle()
-        r = requests.post(BASE + HISTORY_EP, json=payload,
-                          headers={"Authorization": f"Bearer {tok}"}, timeout=20)
+        r = requests.post(
+            BASE + HISTORY_EP, json=payload, headers={"Authorization": f"Bearer {tok}"}, timeout=20
+        )
     if r.status_code == 401:
         raise AuthError("session expired (401)")
     j = r.json()
     if j.get("stat") != "Ok":
-        return []                       # no data / non-fatal error for this symbol
+        return []  # no data / non-fatal error for this symbol
     return j.get("result", [])
 
 
@@ -213,8 +216,8 @@ def _to_df(rows):
     df = pd.DataFrame(rows)
     df.columns = [c.lower() for c in df.columns]
     df = df.rename(columns={"time": "datetime"})
-    dt = pd.to_datetime(df["datetime"], errors="coerce")   # parses the string form
-    if dt.isna().all():                                    # fall back to epoch numbers
+    dt = pd.to_datetime(df["datetime"], errors="coerce")  # parses the string form
+    if dt.isna().all():  # fall back to epoch numbers
         ts = pd.to_numeric(df["datetime"], errors="coerce")
         unit = "ms" if ts.dropna().iloc[0] > 1e12 else "s"
         dt = pd.to_datetime(ts, unit=unit, utc=True).dt.tz_convert(IST)
@@ -233,11 +236,19 @@ def _resample(df, minutes):
     if df is None or df.empty:
         return None
     g = df.set_index("datetime").resample(f"{minutes}min", label="left", closed="left")
-    out = pd.DataFrame({
-        "open": g["open"].first(), "high": g["high"].max(),
-        "low": g["low"].min(), "close": g["close"].last(),
-        "volume": g["volume"].sum(),
-    }).dropna(subset=["close"]).reset_index()
+    out = (
+        pd.DataFrame(
+            {
+                "open": g["open"].first(),
+                "high": g["high"].max(),
+                "low": g["low"].min(),
+                "close": g["close"].last(),
+                "volume": g["volume"].sum(),
+            }
+        )
+        .dropna(subset=["close"])
+        .reset_index()
+    )
     return out
 
 
@@ -255,8 +266,10 @@ def fetch_1m(token, exchange):
 # ---- F&O universe (V2 contract master) -------------------------------------
 def _fresh_csv(exchange):
     path = HERE / f"{exchange}.csv"
-    stale = (not path.exists()
-             or time.strftime("%Y-%m-%d", time.localtime(path.stat().st_mtime)) != today())
+    stale = (
+        not path.exists()
+        or time.strftime("%Y-%m-%d", time.localtime(path.stat().st_mtime)) != today()
+    )
     if stale:
         log(f"downloading {exchange} contract master (V2)")
         r = requests.get(CM_URL % exchange, timeout=60)
@@ -274,7 +287,8 @@ def build_universe():
         return _universe_cache["list"]
     nfo = pd.read_csv(_fresh_csv("NFO"))
     fno_syms = sorted(
-        s for s in nfo[nfo["Instrument Type"] == "FUTSTK"]["Symbol"].unique()
+        s
+        for s in nfo[nfo["Instrument Type"] == "FUTSTK"]["Symbol"].unique()
         if isinstance(s, str) and "NSETEST" not in s
     )
     nse = pd.read_csv(_fresh_csv("NSE"))
@@ -297,15 +311,30 @@ def build_universe():
 # ---- background scanner ----------------------------------------------------
 _snap_lock = threading.Lock()
 SNAPSHOT = {}
-STATE = {"cycle": 0, "scanned": 0, "total": 0, "updated": None, "error": None,
-         "connected": False, "needsLogin": True, "loginUrl": "",
-         "timeframes": TIMEFRAMES, "defaultTf": DEFAULT_TF,
-         "config": {"macLength": CFG.mac_length,
-                    "macMode": CFG.mac_mode, "volLength": CFG.vol_length,
-                    "volMode": CFG.vol_mode,
-                    "stLength": ST_LENGTH, "stMult": ST_MULT, "stSrc": ST_SRC,
-                    "adxThr": ST_ADX_THR, "adxLen": ST_ADX_LEN,
-                    "confirmBars": ST_CONFIRM_BARS}}
+STATE = {
+    "cycle": 0,
+    "scanned": 0,
+    "total": 0,
+    "updated": None,
+    "error": None,
+    "connected": False,
+    "needsLogin": True,
+    "loginUrl": "",
+    "timeframes": TIMEFRAMES,
+    "defaultTf": DEFAULT_TF,
+    "config": {
+        "macLength": CFG.mac_length,
+        "macMode": CFG.mac_mode,
+        "volLength": CFG.vol_length,
+        "volMode": CFG.vol_mode,
+        "stLength": ST_LENGTH,
+        "stMult": ST_MULT,
+        "stSrc": ST_SRC,
+        "adxThr": ST_ADX_THR,
+        "adxLen": ST_ADX_LEN,
+        "confirmBars": ST_CONFIRM_BARS,
+    },
+}
 
 # Supertrend flip feed: key "SYM|tf|isotime" -> event (guarded by _snap_lock)
 SIGNALS = {}
@@ -314,7 +343,7 @@ SIGNALS = {}
 # validation (the "data flywheel" — OI/confluence edges have no backtest data,
 # so they must be measured forward from a persisted log). One JSON per line.
 HISTORY_FILE = HERE / "signals_history.jsonl"
-_logged = set()          # keys already persisted, to survive restarts
+_logged = set()  # keys already persisted, to survive restarts
 
 
 def _load_logged_keys():
@@ -357,10 +386,10 @@ def _merge_signals(sym, tf_minutes, events):
             if key not in _logged and not e.get("pending"):
                 _logged.add(key)
                 to_log.append(SIGNALS[key])
-        if len(SIGNALS) > 8000:                    # hard cap, drop oldest
+        if len(SIGNALS) > 8000:  # hard cap, drop oldest
             for k in sorted(SIGNALS, key=lambda k: SIGNALS[k]["epoch"])[:2000]:
                 del SIGNALS[k]
-    if to_log:                                     # write outside the lock
+    if to_log:  # write outside the lock
         _append_history(to_log)
 
 
@@ -404,16 +433,29 @@ def scan_loop():
                 for m in TIMEFRAMES:
                     dfm = _resample(df1, m)
                     tf[str(m)] = analyze(dfm, CFG)
-                    _merge_signals(sym, m, supertrend_flips(
-                        dfm, ST_LENGTH, ST_MULT, tf_minutes=m, src=ST_SRC,
-                        vol_length=CFG.vol_length, adx_len=ST_ADX_LEN,
-                        di_len=ST_DI_LEN, adx_thr=ST_ADX_THR,
-                        confirm_bars=ST_CONFIRM_BARS))
+                    _merge_signals(
+                        sym,
+                        m,
+                        supertrend_flips(
+                            dfm,
+                            ST_LENGTH,
+                            ST_MULT,
+                            tf_minutes=m,
+                            src=ST_SRC,
+                            vol_length=CFG.vol_length,
+                            adx_len=ST_ADX_LEN,
+                            di_len=ST_DI_LEN,
+                            adx_thr=ST_ADX_THR,
+                            confirm_bars=ST_CONFIRM_BARS,
+                        ),
+                    )
                 res = {"symbol": sym, "ts": time.time(), "tf": tf}
             except AuthError as e:
                 log(f"{e}; need re-login")
                 clear_session()
-                _set_state(connected=False, needsLogin=True, error="session expired — please log in again")
+                _set_state(
+                    connected=False, needsLogin=True, error="session expired — please log in again"
+                )
                 relogin = True
                 break
             except Exception as e:
@@ -432,16 +474,20 @@ def scan_loop():
 
 
 # ---- HTTP ------------------------------------------------------------------
-FAVICON = (b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">'
-           b'<rect width="16" height="16" fill="#0b0e14"/>'
-           b'<path d="M3 11 L6 6 L9 9 L13 3" stroke="#26d07c" stroke-width="1.6" '
-           b'fill="none"/></svg>')
+FAVICON = (
+    b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">'
+    b'<rect width="16" height="16" fill="#0b0e14"/>'
+    b'<path d="M3 11 L6 6 L9 9 L13 3" stroke="#26d07c" stroke-width="1.6" '
+    b'fill="none"/></svg>'
+)
 
-LOGGED_IN_HTML = ("<!doctype html><meta charset=utf-8>"
-                  "<meta http-equiv=refresh content='1;url=/'>"
-                  "<body style='font:15px sans-serif;background:#0b0e14;color:#26d07c;"
-                  "padding:40px'>✓ Logged in to Alice Blue. Starting scan… "
-                  "<a style='color:#7c88a1' href='/'>open dashboard</a></body>")
+LOGGED_IN_HTML = (
+    "<!doctype html><meta charset=utf-8>"
+    "<meta http-equiv=refresh content='1;url=/'>"
+    "<body style='font:15px sans-serif;background:#0b0e14;color:#26d07c;"
+    "padding:40px'>✓ Logged in to Alice Blue. Starting scan… "
+    "<a style='color:#7c88a1' href='/'>open dashboard</a></body>"
+)
 
 
 # /api/calendar — events from news-alerts/calendar_events.py, cached 1h
@@ -453,10 +499,12 @@ def calendar_events_cached(days=60):
     with _cal_lock:
         if _cal_cache["events"] is None or time.time() - _cal_cache["ts"] > 3600:
             import sys
+
             na = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "news-alerts")
             if na not in sys.path:
                 sys.path.insert(0, na)
             import calendar_events
+
             _cal_cache["events"] = calendar_events.upcoming(days)
             _cal_cache["ts"] = time.time()
         return _cal_cache["events"], _cal_cache["ts"]
@@ -482,13 +530,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         path, q = parsed.path, parse_qs(parsed.query)
 
         if path == "/favicon.ico":
-            return self._send(FAVICON, "image/svg+xml",
-                              extra={"Cache-Control": "max-age=86400"})
+            return self._send(FAVICON, "image/svg+xml", extra={"Cache-Control": "max-age=86400"})
 
         # OAuth redirect landing: /?authCode=..&userId=..
         if path in ("/", "/index.html") and "authCode" in q:
             auth_code = q["authCode"][0]
-            uid = (q.get("userId", [None])[0] or load_credentials()[0])
+            uid = q.get("userId", [None])[0] or load_credentials()[0]
             try:
                 token = exchange_authcode(uid, auth_code)
                 save_session(token, uid)
@@ -496,23 +543,23 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             except Exception as e:
                 log(f"login exchange failed: {e}")
                 _set_state(error=f"login failed: {e}")
-                return self._send(f"<body style='font:15px sans-serif;color:#c00;"
-                                  f"padding:40px'>Login failed: {e}<br><br>"
-                                  f"<a href='{login_url()}'>try again</a></body>",
-                                  "text/html; charset=utf-8", code=400)
+                return self._send(
+                    f"<body style='font:15px sans-serif;color:#c00;"
+                    f"padding:40px'>Login failed: {e}<br><br>"
+                    f"<a href='{login_url()}'>try again</a></body>",
+                    "text/html; charset=utf-8",
+                    code=400,
+                )
 
         # explicit login kickoff
         if path == "/login":
-            return self._send("", "text/plain", code=302,
-                              extra={"Location": login_url()})
+            return self._send("", "text/plain", code=302, extra={"Location": login_url()})
 
         if path == "/api/supertrend":
             with _snap_lock:
-                sigs = sorted(SIGNALS.values(),
-                              key=lambda e: (-e["epoch"], e["symbol"]))
+                sigs = sorted(SIGNALS.values(), key=lambda e: (-e["epoch"], e["symbol"]))
                 meta = dict(STATE)
-            return self._send(json.dumps({"signals": sigs, "meta": meta}),
-                              "application/json")
+            return self._send(json.dumps({"signals": sigs, "meta": meta}), "application/json")
 
         if path in ("/supertrend/clean", "/supertrend/clean/"):
             self.path = "/supertrend_clean.html"
@@ -525,11 +572,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if path == "/api/calendar":
             try:
                 events, ts = calendar_events_cached()
-                return self._send(json.dumps({"events": events, "fetched": ts}),
-                                  "application/json")
+                return self._send(json.dumps({"events": events, "fetched": ts}), "application/json")
             except Exception as e:
-                return self._send(json.dumps({"error": str(e)}),
-                                  "application/json", code=502)
+                return self._send(json.dumps({"error": str(e)}), "application/json", code=502)
 
         if path in ("/calendar", "/calendar/"):
             self.path = "/calendar.html"
@@ -539,8 +584,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             with _snap_lock:
                 rows = sorted(SNAPSHOT.values(), key=lambda r: r.get("symbol", ""))
                 meta = dict(STATE)
-            return self._send(json.dumps({"rows": rows, "meta": meta}),
-                              "application/json")
+            return self._send(json.dumps({"rows": rows, "meta": meta}), "application/json")
 
         if path == "/":
             self.path = "/index.html"
@@ -555,6 +599,8 @@ if __name__ == "__main__":
     threading.Thread(target=scan_loop, daemon=True).start()
     socketserver.ThreadingTCPServer.allow_reuse_address = True
     with socketserver.ThreadingTCPServer(("", PORT), Handler) as httpd:
-        log(f"F&O 15m alert system -> http://localhost:{PORT}"
-            f"  (timeframes {TIMEFRAMES}m, throttle {MIN_INTERVAL}s)")
+        log(
+            f"F&O 15m alert system -> http://localhost:{PORT}"
+            f"  (timeframes {TIMEFRAMES}m, throttle {MIN_INTERVAL}s)"
+        )
         httpd.serve_forever()

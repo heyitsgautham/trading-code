@@ -61,3 +61,22 @@ markers = [
     "needs_data: reads the real 1m archive under backtest/data, skipped when it is absent",
 ]
 filterwarnings = ["ignore::DeprecationWarning:feedparser.*"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+extend-exclude = ["backtest/data", "backtest/results", "*.md"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "B", "I", "UP", "PLE"]
+ignore = [
+    "E402",  # research scripts put backtest/ and alert-system/ on sys.path before importing
+    "E741",  # h, l, c are the house names for high, low, close
+    "E731",  # small named lambdas are used as cost and filter hooks
+    "B023",  # closures are invoked inside the same loop iteration (pandas .map)
+    "B905",  # zip(strict=) would change behavior on ragged inputs
+    "UP031", # printf-style formatting in report output is left as written
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["engine", "indicators", "news_alert", "calendar_events"]

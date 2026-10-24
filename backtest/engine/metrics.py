@@ -3,6 +3,7 @@
 House-rule framing: everything net of costs; per-year table is the primary
 robustness view; win-rate is reported but never the headline.
 """
+
 import numpy as np
 import pandas as pd
 
@@ -17,17 +18,22 @@ def _block(t, notional):
     if len(t) == 0:
         return {"trades": 0}
     net = t["net"]
-    bps = t["net_bps"] if "net_bps" in t and t["net_bps"].notna().all() else \
-        100 * 100 * net / notional
-    tstat = float(net.mean() / net.std() * np.sqrt(len(net))) \
-        if len(net) > 1 and net.std() else 0.0
+    bps = (
+        t["net_bps"]
+        if "net_bps" in t and t["net_bps"].notna().all()
+        else 100 * 100 * net / notional
+    )
+    tstat = float(net.mean() / net.std() * np.sqrt(len(net))) if len(net) > 1 and net.std() else 0.0
     return {
         "trades": int(len(t)),
         "win_rate_pct": round(100 * float((net > 0).mean()), 1),
         "profit_factor": round(_pf(net), 3) if _pf(net) is not None else None,
         "avg_net_bps": round(float(bps.mean()), 2),
-        "avg_gross_bps": round(float((bps + 1e4 * t["costs"] / (t["entry_px"] * t["qty"])).mean()), 2)
-        if "entry_px" in t else None,
+        "avg_gross_bps": round(
+            float((bps + 1e4 * t["costs"] / (t["entry_px"] * t["qty"])).mean()), 2
+        )
+        if "entry_px" in t
+        else None,
         "avg_net_per_trade": round(float(net.mean()), 1),
         "total_net": round(float(net.sum())),
         "total_gross": round(float(t["gross"].sum())),
@@ -78,8 +84,10 @@ def summarize(trades, cfg):
         if p is not None:
             pfs.append(p)
     if pfs:
-        out["headline"]["pf_ci95"] = [round(float(np.percentile(pfs, 2.5)), 3),
-                                      round(float(np.percentile(pfs, 97.5)), 3)]
+        out["headline"]["pf_ci95"] = [
+            round(float(np.percentile(pfs, 2.5)), 3),
+            round(float(np.percentile(pfs, 97.5)), 3),
+        ]
 
     # per-symbol contribution
     by_sym = t.groupby("symbol")["net"].sum().sort_values()

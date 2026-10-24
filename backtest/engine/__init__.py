@@ -30,4 +30,5 @@ Config schema (defaults in runner.DEFAULTS):
   date_from/date_to: null       # extra data trims
   purpose: research             # research|tune (tune locks out OOS)
 """
+
 __version__ = "0.1.0"

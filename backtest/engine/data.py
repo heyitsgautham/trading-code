@@ -26,6 +26,7 @@ configs, parity configs pin them off):
                       keeps rupee turnover + volume-ratio signals continuous).
                       market_event rows (factor 1.0) are never applied.
 """
+
 import json
 import os
 import sys
@@ -35,20 +36,20 @@ from pathlib import Path
 
 import pandas as pd
 
-HERE = Path(__file__).resolve().parent.parent          # backtest/
+HERE = Path(__file__).resolve().parent.parent  # backtest/
 DATA_DIR = HERE / "data" / "1m"
-CACHE_DIR = HERE / "data" / "cache_1m"                 # [not in git] re-derivable
+CACHE_DIR = HERE / "data" / "cache_1m"  # [not in git] re-derivable
 CA_PATH = HERE / "data" / "ca_factors.csv"
 RESULTS_DIR = HERE / "results"
 RUNS_DIR = RESULTS_DIR / "runs"
 LIQUID_UNIVERSE = RESULTS_DIR / "liquid_universe.json"
 
-SEC_BHAVDATA_DIR = HERE / "data" / "sec_bhavdata"      # [not in git] re-derivable
-FO_SECBAN_DIR = HERE / "data" / "fo_secban"            # [not in git] re-derivable
-IND_CLOSE_DIR = HERE / "data" / "ind_close"            # [not in git] re-derivable
+SEC_BHAVDATA_DIR = HERE / "data" / "sec_bhavdata"  # [not in git] re-derivable
+FO_SECBAN_DIR = HERE / "data" / "fo_secban"  # [not in git] re-derivable
+IND_CLOSE_DIR = HERE / "data" / "ind_close"  # [not in git] re-derivable
 
-IDX_DIR = HERE / "data" / "idx_1m"                     # [not in git] index spot 1m
-IST_OFFSET = 19800          # epoch s UTC -> naive IST (same convention as options)
+IDX_DIR = HERE / "data" / "idx_1m"  # [not in git] index spot 1m
+IST_OFFSET = 19800  # epoch s UTC -> naive IST (same convention as options)
 
 MUHURAT_GLITCH_DATE = ddate(2024, 11, 1)
 
@@ -86,15 +87,19 @@ def _load_raw(sym, cache):
             pq = CACHE_DIR / f"{sym}.parquet"
             if pq.exists() and pq.stat().st_mtime >= gz.stat().st_mtime:
                 return pd.read_parquet(pq)
-            df = pd.read_csv(gz, parse_dates=["datetime"]).sort_values("datetime") \
-                   .reset_index(drop=True)
-            tmp = pq.with_suffix(f".tmp{os.getpid()}")     # atomic publish — concurrent
-            df.to_parquet(tmp)                             # runs must never read a
-            os.replace(tmp, pq)                            # half-written cache file
+            df = (
+                pd.read_csv(gz, parse_dates=["datetime"])
+                .sort_values("datetime")
+                .reset_index(drop=True)
+            )
+            tmp = pq.with_suffix(f".tmp{os.getpid()}")  # atomic publish — concurrent
+            df.to_parquet(tmp)  # runs must never read a
+            os.replace(tmp, pq)  # half-written cache file
             return df
-        return pd.read_csv(gz, parse_dates=["datetime"]).sort_values("datetime") \
-                 .reset_index(drop=True)
-    if (IDX_DIR / f"{sym}.parquet").exists():              # index spot fallback
+        return (
+            pd.read_csv(gz, parse_dates=["datetime"]).sort_values("datetime").reset_index(drop=True)
+        )
+    if (IDX_DIR / f"{sym}.parquet").exists():  # index spot fallback
         return _load_idx(sym)
     raise FileNotFoundError(f"no 1m data for {sym} (neither data/1m nor idx_1m)")
 
@@ -108,7 +113,7 @@ def load_1m(sym, ca_adjust=False, muhurat_filter=False, cache=True):
         if events:
             df = df.copy()
             divisor = pd.Series(1.0, index=df.index)
-            for d, f in events:               # rows strictly before the ex-date
+            for d, f in events:  # rows strictly before the ex-date
                 divisor[df["datetime"] < d] *= f
             for c in ("open", "high", "low", "close"):
                 df[c] = df[c] / divisor
@@ -119,11 +124,19 @@ def load_1m(sym, ca_adjust=False, muhurat_filter=False, cache=True):
 def resample(df, minutes, session_filter=False):
     """Same aggregation the live scanner uses (label/closed = left)."""
     g = df.set_index("datetime").resample(f"{minutes}min", label="left", closed="left")
-    out = pd.DataFrame({
-        "open": g["open"].first(), "high": g["high"].max(),
-        "low": g["low"].min(), "close": g["close"].last(),
-        "volume": g["volume"].sum(),
-    }).dropna(subset=["close"]).reset_index()
+    out = (
+        pd.DataFrame(
+            {
+                "open": g["open"].first(),
+                "high": g["high"].max(),
+                "low": g["low"].min(),
+                "close": g["close"].last(),
+                "volume": g["volume"].sum(),
+            }
+        )
+        .dropna(subset=["close"])
+        .reset_index()
+    )
     if session_filter:
         t = out["datetime"].dt.time
         keep = (t >= pd.Timestamp("09:15").time()) & (t <= pd.Timestamp("15:25").time())
@@ -155,8 +168,10 @@ def oos_lockout(cfg):
         return date_from, date_to
     oos_start = str(cfg["window"]["oos"][0])
     if date_to and str(date_to) > oos_start:
-        raise ValueError(f"purpose=tune but date_to={date_to} reaches into OOS "
-                         f"(starts {oos_start}) — tuning on the holdout is forbidden")
+        raise ValueError(
+            f"purpose=tune but date_to={date_to} reaches into OOS "
+            f"(starts {oos_start}) — tuning on the holdout is forbidden"
+        )
     return date_from, (date_to or oos_start)
 
 

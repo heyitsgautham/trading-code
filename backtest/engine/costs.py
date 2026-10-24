@@ -16,11 +16,11 @@ through one of these.
 
 # ---- per-fill: cash equity intraday (backtest.py) ---------------------------
 BROKERAGE_FLAT = 15.0
-STT_SELL = 0.00025        # 0.025% sell side (intraday equity)
-EXCH_TXN = 0.0000297      # NSE 0.00297%
-SEBI_FEE = 0.000001       # 0.0001%
-STAMP_BUY = 0.00003       # 0.003% buy side
-GST_RATE = 0.18           # on brokerage + exchange txn
+STT_SELL = 0.00025  # 0.025% sell side (intraday equity)
+EXCH_TXN = 0.0000297  # NSE 0.00297%
+SEBI_FEE = 0.000001  # 0.0001%
+STAMP_BUY = 0.00003  # 0.003% buy side
+GST_RATE = 0.18  # on brokerage + exchange txn
 
 
 def intraday_equity_fill(value, is_buy):
@@ -63,8 +63,7 @@ def options_premium_rt(buy_val, sell_val):
     sebi = (buy_val + sell_val) * 0.000001
     stt = sell_val * 0.0015  # STT 0.15% on sell premium, eff. 2026-04-01 (was 0.001)
     stamp = buy_val * 0.00003
-    return 2 * BROKERAGE_FLAT + txn + sebi + stt + stamp \
-        + GST_RATE * (2 * BROKERAGE_FLAT + txn)
+    return 2 * BROKERAGE_FLAT + txn + sebi + stt + stamp + GST_RATE * (2 * BROKERAGE_FLAT + txn)
 
 
 ROUTES = {

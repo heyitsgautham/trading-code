@@ -19,6 +19,7 @@ rupee P&L is preserved; per-lot size approximated as NSE's ~17.5L notional
 target (real historical lot-size table doesn't exist in the archive — flagged
 in every report as lot_approx).
 """
+
 from collections import OrderedDict
 from pathlib import Path
 
@@ -30,7 +31,7 @@ OPT_DIR = HERE / "data" / "dhan_options_1m"
 BHAV_DIR = HERE / "data" / "bhav_full"
 
 IST_OFFSET = 19800
-OFFSETS = range(-3, 4)          # stock coverage ATM-3..ATM+3
+OFFSETS = range(-3, 4)  # stock coverage ATM-3..ATM+3
 
 
 def lot_size(spot):
@@ -51,8 +52,9 @@ def bhav_day(date):
     f = BHAV_DIR / f"{key.replace('-', '')}.csv.gz"
     df = None
     if f.exists():
-        df = pd.read_csv(f, usecols=["FinInstrmTp", "TckrSymb", "XpryDt",
-                                     "StrkPric", "OptnTp", "ClsPric"])
+        df = pd.read_csv(
+            f, usecols=["FinInstrmTp", "TckrSymb", "XpryDt", "StrkPric", "OptnTp", "ClsPric"]
+        )
         df = df[df["FinInstrmTp"].isin(["STO", "IDO"])]
     _bhav_cache[key] = df
     if len(_bhav_cache) > 40:
@@ -75,8 +77,11 @@ def bhav_close(sym, date, strike, side, expiry):
     df = bhav_day(date)
     if df is None:
         return None
-    rows = df[(df["TckrSymb"] == sym) & (df["OptnTp"] == side[:2].upper().replace("CA", "CE").replace("PU", "PE"))
-              & (df["StrkPric"] == strike)]
+    rows = df[
+        (df["TckrSymb"] == sym)
+        & (df["OptnTp"] == side[:2].upper().replace("CA", "CE").replace("PU", "PE"))
+        & (df["StrkPric"] == strike)
+    ]
     if expiry is not None:
         rows = rows[pd.to_datetime(rows["XpryDt"]) == pd.Timestamp(expiry).normalize()]
     return float(rows["ClsPric"].iloc[0]) if len(rows) else None
@@ -132,9 +137,9 @@ class SymbolOptions:
 
 
 # ---------------- intraday option simulation ----------------
-NEXT_OPEN_CUTOFF = pd.Timestamp("09:16").time()   # exit print must be >= 09:16 IST
+NEXT_OPEN_CUTOFF = pd.Timestamp("09:16").time()  # exit print must be >= 09:16 IST
 LATE_EXIT_LIMIT = pd.Timestamp("15:15").time()
-OVERNIGHT_HORIZON_DAYS = 10   # calendar days to search for the next session
+OVERNIGHT_HORIZON_DAYS = 10  # calendar days to search for the next session
 
 
 def _overnight_exit(sym, opts, strike, side, entry_date, day_path):
@@ -149,14 +154,17 @@ def _overnight_exit(sym, opts, strike, side, entry_date, day_path):
         prints) -> entry-day last print, flag stuck=True
     Returns (premium, ts, reason, late_exit, stuck).
     """
+
     def _stuck():
         last = day_path.iloc[-1]
         return float(last["close"]), pd.Timestamp(last["ist"]), "stuck", False, True
 
     after = opts.contract_rows(
-        strike, side,
+        strike,
+        side,
         pd.Timestamp(str(entry_date)) + pd.Timedelta(days=1),
-        pd.Timestamp(str(entry_date)) + pd.Timedelta(days=OVERNIGHT_HORIZON_DAYS))
+        pd.Timestamp(str(entry_date)) + pd.Timedelta(days=OVERNIGHT_HORIZON_DAYS),
+    )
     if after.empty:
         return _stuck()
     nd = after["ist"].iloc[0].date()
@@ -164,8 +172,9 @@ def _overnight_exit(sym, opts, strike, side, entry_date, day_path):
     if expiry is not None and pd.Timestamp(nd) > pd.Timestamp(expiry).normalize():
         return _stuck()
     day2 = after[after["ist"].dt.date == nd]
-    early = day2[(day2["ist"].dt.time >= NEXT_OPEN_CUTOFF)
-                 & (day2["ist"].dt.time <= LATE_EXIT_LIMIT)]
+    early = day2[
+        (day2["ist"].dt.time >= NEXT_OPEN_CUTOFF) & (day2["ist"].dt.time <= LATE_EXIT_LIMIT)
+    ]
     if len(early):
         r = early.iloc[0]
         return float(r["open"]), pd.Timestamp(r["ist"]), "next_open", False, False
@@ -197,7 +206,7 @@ def simulate_option_intraday(sym, df, p):
     slip = float(p.get("slip") or 0.0)
 
     trades, used, skipped = [], set(), 0
-    busy_until = None          # date a held overnight position blocks re-entry
+    busy_until = None  # date a held overnight position blocks re-entry
     for i in range(1, len(df)):
         if esig[i - 1] != 1 or dates[i] != dates[i - 1] or dates[i] in used:
             continue
@@ -208,8 +217,8 @@ def simulate_option_intraday(sym, df, p):
         ts = dt.iloc[i]
         row = opts.row_at(ts, 0, side)
         if row is None or row["open"] < p.get("min_premium", 0.5):
-            skipped += 1        # near-zero premium prints are unfillable at size
-            continue            # (iv_calibration2 skipped <=0.5 the same way)
+            skipped += 1  # near-zero premium prints are unfillable at size
+            continue  # (iv_calibration2 skipped <=0.5 the same way)
         K, entry_prem, spot = float(row["strike"]), float(row["open"]), float(row["spot"])
         day_end = pd.Timestamp(str(dates[i])) + pd.Timedelta(hours=15, minutes=29)
         path = opts.contract_rows(K, side, ts, day_end)
@@ -222,8 +231,9 @@ def simulate_option_intraday(sym, df, p):
         path = path.copy()
         path["bin"] = path["ist"].dt.floor("15min")
         closes = path.groupby("bin")["close"].last()
-        sq_ts = pd.Timestamp(str(dates[i])) + pd.Timedelta(hours=sq_time.hour,
-                                                           minutes=sq_time.minute)
+        sq_ts = pd.Timestamp(str(dates[i])) + pd.Timedelta(
+            hours=sq_time.hour, minutes=sq_time.minute
+        )
         exit_prem, exit_ts, reason = None, None, "eod"
         late_exit = stuck = False
         if p["exit_type"] == "prem_sl_tp":
@@ -237,12 +247,13 @@ def simulate_option_intraday(sym, df, p):
                     break
         elif p["exit_type"] == "next_open":
             exit_prem, exit_ts, reason, late_exit, stuck = _overnight_exit(
-                sym, opts, K, side, dates[i], path)
-        if exit_prem is None:                       # square off
+                sym, opts, K, side, dates[i], path
+            )
+        if exit_prem is None:  # square off
             after = path[path["ist"] >= sq_ts]
             if len(after):
                 exit_prem, exit_ts = float(after["open"].iloc[0]), after["ist"].iloc[0]
-            else:                                   # thin series: last print
+            else:  # thin series: last print
                 exit_prem, exit_ts = float(path["close"].iloc[-1]), path["ist"].iloc[-1]
             reason = "squareoff" if reason == "eod" else reason
         entry_fill, exit_fill = entry_prem * (1 + slip), exit_prem * (1 - slip)
@@ -250,23 +261,36 @@ def simulate_option_intraday(sym, df, p):
         gross = sv - bv
         costs = p["rt_costs"](bv, sv)
         trade = {
-            "symbol": sym, "dir": "LONG", "opt_side": side, "strike": K,
-            "entry_time": str(ts), "exit_time": str(exit_ts),
-            "entry_px": entry_fill, "exit_px": exit_fill, "qty": lot,
-            "gross": gross, "costs": costs, "net": gross - costs,
+            "symbol": sym,
+            "dir": "LONG",
+            "opt_side": side,
+            "strike": K,
+            "entry_time": str(ts),
+            "exit_time": str(exit_ts),
+            "entry_px": entry_fill,
+            "exit_px": exit_fill,
+            "qty": lot,
+            "gross": gross,
+            "costs": costs,
+            "net": gross - costs,
             "net_bps": 1e4 * (gross - costs) / bv,
-            "pct_prem": 100 * (gross - costs) / bv, "exit_reason": reason,
+            "pct_prem": 100 * (gross - costs) / bv,
+            "exit_reason": reason,
         }
         if p["exit_type"] == "next_open":
-            trade.update({
-                "hold_days": (pd.Timestamp(exit_ts.date())
-                              - pd.Timestamp(str(dates[i]))).days,
-                "late_exit": late_exit, "stuck": stuck,
-            })
+            trade.update(
+                {
+                    "hold_days": (pd.Timestamp(exit_ts.date()) - pd.Timestamp(str(dates[i]))).days,
+                    "late_exit": late_exit,
+                    "stuck": stuck,
+                }
+            )
             busy_until = exit_ts.date()
         trades.append(trade)
         used.add(dates[i])
     if skipped:
-        p["log"](f"  {sym}: {skipped} signals skipped (no real premium at entry "
-                 "minute — refused, never synthesized)")
+        p["log"](
+            f"  {sym}: {skipped} signals skipped (no real premium at entry "
+            "minute — refused, never synthesized)"
+        )
     return trades

@@ -13,6 +13,7 @@ Endpoints:
   POST /api/launch           {file, content, force} -> save + run in subprocess
   GET  /api/joblog?id=&pos=  incremental job log tail
 """
+
 import json
 import subprocess
 import time
@@ -50,8 +51,18 @@ def index():
 
 @app.get("/api/runs")
 def runs(limit: int = 100):
-    cols = ["id", "ts", "name", "trades", "net_bps", "pf", "tstat",
-            "oos_net_bps", "validated", "config_hash"]
+    cols = [
+        "id",
+        "ts",
+        "name",
+        "trades",
+        "net_bps",
+        "pf",
+        "tstat",
+        "oos_net_bps",
+        "validated",
+        "config_hash",
+    ]
     return [dict(zip(cols, r)) for r in registry.list_runs(limit)]
 
 
@@ -80,8 +91,7 @@ def report(run_id: int):
 
 @app.get("/api/configs")
 def configs():
-    return sorted(str(p.relative_to(STRAT_DIR))
-                  for p in STRAT_DIR.rglob("*.yaml"))
+    return sorted(str(p.relative_to(STRAT_DIR)) for p in STRAT_DIR.rglob("*.yaml"))
 
 
 @app.get("/api/config", response_class=PlainTextResponse)
@@ -94,15 +104,13 @@ def launch(body: dict):
     p = _safe_config(body["file"])
     content = body.get("content")
     if content:
-        p.write_text(content)                 # the browser-edited yaml
-    mode = "wf" if "\nbase:" in p.read_text() or p.read_text().startswith("base:") \
-        else "run"
+        p.write_text(content)  # the browser-edited yaml
+    mode = "wf" if "\nbase:" in p.read_text() or p.read_text().startswith("base:") else "run"
     job = uuid.uuid4().hex[:8]
     WEBLOG_DIR.mkdir(parents=True, exist_ok=True)
     logf = WEBLOG_DIR / f"{job}.log"
     cmd = [str(HERE / "bt"), mode, str(p)] + (["--force"] if body.get("force") else [])
-    proc = subprocess.Popen(cmd, stdout=open(logf, "w"), stderr=subprocess.STDOUT,
-                            cwd=str(HERE))
+    proc = subprocess.Popen(cmd, stdout=open(logf, "w"), stderr=subprocess.STDOUT, cwd=str(HERE))
     JOBS[job] = {"proc": proc, "log": logf, "config": str(p), "t0": time.time()}
     return {"job": job}
 
@@ -119,8 +127,12 @@ def joblog(id: str, pos: int = 0):
             text = fh.read()
             pos = fh.tell()
     running = j["proc"].poll() is None
-    return {"text": text, "pos": pos, "running": running,
-            "rc": None if running else j["proc"].returncode}
+    return {
+        "text": text,
+        "pos": pos,
+        "running": running,
+        "rc": None if running else j["proc"].returncode,
+    }
 
 
 def main():

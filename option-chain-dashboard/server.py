@@ -15,6 +15,7 @@ refresh-spam and transient failures, not normal use):
     then sample.json, so the UI never shows a blank/error state.
 Config via env: OCD_PORT, OCD_CACHE_TTL, OCD_MIN_INTERVAL.
 """
+
 import http.server
 import json
 import os
@@ -26,12 +27,15 @@ from urllib.parse import urlparse, parse_qs
 
 try:
     from curl_cffi import requests as creq
+
     _HAVE_CURL_CFFI = True
 except ImportError:
     _HAVE_CURL_CFFI = False
 
 PORT = int(os.environ.get("OCD_PORT", 8000))
-CACHE_TTL = float(os.environ.get("OCD_CACHE_TTL", 2))        # seconds; coalesces bursts, won't stale a >=2s refresh
+CACHE_TTL = float(
+    os.environ.get("OCD_CACHE_TTL", 2)
+)  # seconds; coalesces bursts, won't stale a >=2s refresh
 MIN_INTERVAL = float(os.environ.get("OCD_MIN_INTERVAL", 0.35))  # s between NSE hits
 HERE = Path(__file__).parent
 OC_REF = "https://www.nseindia.com/option-chain"
@@ -45,7 +49,7 @@ def log(*a):
 # ---- NSE session (thread-safe prime + throttle) ---------------------------
 _session = None
 _primed = False
-_net_lock = threading.Lock()   # serialize + throttle real NSE calls
+_net_lock = threading.Lock()  # serialize + throttle real NSE calls
 _last_hit = 0.0
 
 
@@ -79,9 +83,11 @@ def nse_get(url, referer=OC_REF):
             for attempt in range(3):
                 if not _primed:
                     _prime()
-                r = s.get(url, headers={"Referer": referer,
-                                        "Accept": "application/json, text/plain, */*"},
-                          timeout=15)
+                r = s.get(
+                    url,
+                    headers={"Referer": referer, "Accept": "application/json, text/plain, */*"},
+                    timeout=15,
+                )
                 if r.status_code in (401, 403):
                     _primed = False
                     time.sleep(0.5 * (attempt + 1))  # backoff, then re-prime
@@ -94,7 +100,7 @@ def nse_get(url, referer=OC_REF):
 
 
 # ---- TTL cache with stale fallback ----------------------------------------
-_cache = {}          # key -> (fetched_at, data_dict)
+_cache = {}  # key -> (fetched_at, data_dict)
 _cache_lock = threading.Lock()
 
 
@@ -127,8 +133,10 @@ def fetch_chain(symbol, kind, expiry=None):
     api_type = "Indices" if kind == "index" else "Equity"
     if not expiry:
         expiry = _nearest_expiry(symbol)
-    url = (f"https://www.nseindia.com/api/option-chain-v3"
-           f"?type={api_type}&symbol={symbol}&expiry={expiry}")
+    url = (
+        f"https://www.nseindia.com/api/option-chain-v3"
+        f"?type={api_type}&symbol={symbol}&expiry={expiry}"
+    )
     return json.loads(nse_get(url))
 
 
@@ -139,11 +147,13 @@ def fetch_symbols():
 
 
 # small inline favicon (chart bars) -> kills the /favicon.ico 404
-FAVICON = (b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">'
-           b'<rect width="16" height="16" fill="#4a7a4a"/>'
-           b'<rect x="2" y="8" width="3" height="6" fill="#c6efce"/>'
-           b'<rect x="6.5" y="4" width="3" height="10" fill="#fff"/>'
-           b'<rect x="11" y="6" width="3" height="8" fill="#ffc7ce"/></svg>')
+FAVICON = (
+    b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">'
+    b'<rect width="16" height="16" fill="#4a7a4a"/>'
+    b'<rect x="2" y="8" width="3" height="6" fill="#c6efce"/>'
+    b'<rect x="6.5" y="4" width="3" height="10" fill="#fff"/>'
+    b'<rect x="11" y="6" width="3" height="8" fill="#ffc7ce"/></svg>'
+)
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -169,17 +179,21 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         path = urlparse(self.path).path
         if path == "/favicon.ico":
-            return self._send(FAVICON, "image/svg+xml",
-                              extra={"Cache-Control": "max-age=86400"})
+            return self._send(FAVICON, "image/svg+xml", extra={"Cache-Control": "max-age=86400"})
 
         if path == "/api/symbols":
             try:
                 data, src = cached("symbols", 3600, fetch_symbols)
                 self._json(data, source=src)
             except Exception as e:
-                self._json({"indices": INDICES[:3],
-                            "stocks": ["RELIANCE", "TCS", "HDFCBANK", "INFY", "SBIN"],
-                            "error": str(e)}, source="fallback")
+                self._json(
+                    {
+                        "indices": INDICES[:3],
+                        "stocks": ["RELIANCE", "TCS", "HDFCBANK", "INFY", "SBIN"],
+                        "error": str(e),
+                    },
+                    source="fallback",
+                )
             return
 
         if path == "/api/chain":
@@ -189,8 +203,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             expiry = q.get("expiry", [""])[0]
             key = f"chain:{symbol}:{kind}:{expiry}"
             try:
-                data, src = cached(key, CACHE_TTL,
-                                   lambda: fetch_chain(symbol, kind, expiry))
+                data, src = cached(key, CACHE_TTL, lambda: fetch_chain(symbol, kind, expiry))
                 self._json(data, source=src)
             except Exception as e:
                 sample = HERE / "sample.json"
@@ -215,6 +228,8 @@ if __name__ == "__main__":
         log("WARNING: curl_cffi missing -> live data disabled. pip install curl_cffi")
     socketserver.ThreadingTCPServer.allow_reuse_address = True
     with socketserver.ThreadingTCPServer(("", PORT), Handler) as httpd:
-        log(f"Option chain dashboard -> http://localhost:{PORT}"
-            f"  (cache {CACHE_TTL}s, throttle {MIN_INTERVAL}s)")
+        log(
+            f"Option chain dashboard -> http://localhost:{PORT}"
+            f"  (cache {CACHE_TTL}s, throttle {MIN_INTERVAL}s)"
+        )
         httpd.serve_forever()

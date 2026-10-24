@@ -29,7 +29,9 @@ def load_universe():
         syms = {p.name.split(".")[0] for p in d1m.glob("*.csv.gz")}
         if syms:
             return syms
-    return set(json.loads((BASE.parent / "backtest" / "results" / "liquid_universe.json").read_text()))
+    return set(
+        json.loads((BASE.parent / "backtest" / "results" / "liquid_universe.json").read_text())
+    )
 
 
 def fetch_corporate():
@@ -45,8 +47,11 @@ def upcoming(days=14):
     `days` days, sorted. `liquid` = in the top-50 tradeable universe."""
     universe = load_universe()
     try:
-        liq50 = set(json.loads((BASE.parent / "backtest" / "results"
-                                / "liquid_universe.json").read_text())[:50])
+        liq50 = set(
+            json.loads((BASE.parent / "backtest" / "results" / "liquid_universe.json").read_text())[
+                :50
+            ]
+        )
     except OSError:
         liq50 = set()
     today = date.today()
@@ -58,17 +63,31 @@ def upcoming(days=14):
         except (ValueError, KeyError):
             continue
         if today <= d <= horizon and e.get("symbol") in universe:
-            out.append({"date": d.isoformat(), "kind": "results",
-                        "symbol": e["symbol"], "name": e.get("purpose", ""),
-                        "company": e.get("company", ""),
-                        "detail": e.get("bm_desc", ""),
-                        "liquid": e["symbol"] in liq50})
+            out.append(
+                {
+                    "date": d.isoformat(),
+                    "kind": "results",
+                    "symbol": e["symbol"],
+                    "name": e.get("purpose", ""),
+                    "company": e.get("company", ""),
+                    "detail": e.get("bm_desc", ""),
+                    "liquid": e["symbol"] in liq50,
+                }
+            )
     macro = json.loads((BASE / "macro_events.json").read_text())["events"]
     for e in macro:
         if today <= date.fromisoformat(e["date"]) <= horizon:
-            out.append({"date": e["date"], "kind": "macro", "symbol": None,
-                        "name": e["name"] + (" [verify]" if e.get("verify") else ""),
-                        "company": "", "detail": "", "liquid": False})
+            out.append(
+                {
+                    "date": e["date"],
+                    "kind": "macro",
+                    "symbol": None,
+                    "name": e["name"] + (" [verify]" if e.get("verify") else ""),
+                    "company": "",
+                    "detail": "",
+                    "liquid": False,
+                }
+            )
     return sorted(out, key=lambda x: (x["date"], x["kind"], x["symbol"] or ""))
 
 
@@ -89,6 +108,7 @@ def send_telegram(text):
         print("(config.json missing — not sent to Telegram)")
         return
     import requests
+
     cfg = json.loads(cfg_path.read_text())
     r = requests.post(
         f"https://api.telegram.org/bot{cfg['telegram_bot_token']}/sendMessage",
@@ -100,8 +120,12 @@ def send_telegram(text):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--digest", action="store_true", help="today+tomorrow, send to Telegram if configured")
-    ap.add_argument("--tomorrow", action="store_true", help="T-1 alert: tomorrow's events only; silent if none")
+    ap.add_argument(
+        "--digest", action="store_true", help="today+tomorrow, send to Telegram if configured"
+    )
+    ap.add_argument(
+        "--tomorrow", action="store_true", help="T-1 alert: tomorrow's events only; silent if none"
+    )
     ap.add_argument("--days", type=int, default=14)
     args = ap.parse_args()
 

@@ -1,4 +1,5 @@
 """Results registry — SQLite, one row per run, config-hash dedup (house rule 6)."""
+
 import json
 import sqlite3
 from pathlib import Path
@@ -32,23 +33,27 @@ def _conn():
 
 def find(config_hash):
     with _conn() as db:
-        row = db.execute("SELECT id, ts, name, run_dir FROM runs WHERE config_hash=?",
-                         (config_hash,)).fetchone()
+        row = db.execute(
+            "SELECT id, ts, name, run_dir FROM runs WHERE config_hash=?", (config_hash,)
+        ).fetchone()
     return row
 
 
 def insert(row: dict):
     cols = ",".join(row)
     with _conn() as db:
-        db.execute(f"INSERT INTO runs ({cols}) VALUES ({','.join('?' * len(row))})",
-                   list(row.values()))
+        db.execute(
+            f"INSERT INTO runs ({cols}) VALUES ({','.join('?' * len(row))})", list(row.values())
+        )
 
 
 def list_runs(limit=50):
     with _conn() as db:
         return db.execute(
             "SELECT id, ts, name, trades, net_bps, pf, tstat, oos_net_bps, validated, "
-            "config_hash FROM runs ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+            "config_hash FROM runs ORDER BY id DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
 
 
 def search(term):
@@ -56,7 +61,8 @@ def search(term):
         return db.execute(
             "SELECT id, ts, name, trades, net_bps, pf, validated FROM runs "
             "WHERE name LIKE ? OR config_json LIKE ? ORDER BY id DESC",
-            (f"%{term}%", f"%{term}%")).fetchall()
+            (f"%{term}%", f"%{term}%"),
+        ).fetchall()
 
 
 def get(run_id):

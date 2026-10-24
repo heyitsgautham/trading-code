@@ -27,6 +27,7 @@ NSE hardening mirrors option-chain-dashboard: curl_cffi Chrome impersonation
 retry+re-prime on 401/403. Config via env: BUS_PORT, BUS_MIN_INTERVAL,
 BUS_REFRESH.
 """
+
 import csv
 import datetime as dt
 import http.server
@@ -41,18 +42,19 @@ from urllib.parse import urlparse, parse_qs
 
 try:
     from curl_cffi import requests as creq
+
     _HAVE_CURL_CFFI = True
 except ImportError:
     _HAVE_CURL_CFFI = False
 
 PORT = int(os.environ.get("BUS_PORT", 8001))
-MIN_INTERVAL = float(os.environ.get("BUS_MIN_INTERVAL", 0.35))   # s between NSE hits
-REFRESH = float(os.environ.get("BUS_REFRESH", 30))              # s between OI-spurts polls
+MIN_INTERVAL = float(os.environ.get("BUS_MIN_INTERVAL", 0.35))  # s between NSE hits
+REFRESH = float(os.environ.get("BUS_REFRESH", 30))  # s between OI-spurts polls
 # Reversal signal (strict: price turn + OI confirm + volume expansion, all required)
-REV_MIN_PTS = int(os.environ.get("BUS_REV_MIN_PTS", 10))    # need >=~5 min of history first
-REV_TURN = int(os.environ.get("BUS_REV_TURN", 3))           # momentum lookback (snapshots)
-REV_MOVE = float(os.environ.get("BUS_REV_MOVE", 0.4))       # % recovery off low / drop off high
-REV_VOL = float(os.environ.get("BUS_REV_VOL", 1.2))         # recent vol rate vs day avg multiplier
+REV_MIN_PTS = int(os.environ.get("BUS_REV_MIN_PTS", 10))  # need >=~5 min of history first
+REV_TURN = int(os.environ.get("BUS_REV_TURN", 3))  # momentum lookback (snapshots)
+REV_MOVE = float(os.environ.get("BUS_REV_MOVE", 0.4))  # % recovery off low / drop off high
+REV_VOL = float(os.environ.get("BUS_REV_VOL", 1.2))  # recent vol rate vs day avg multiplier
 HERE = Path(__file__).parent
 HOME = "https://www.nseindia.com/"
 OC_REF = "https://www.nseindia.com/option-chain"
@@ -120,11 +122,15 @@ def classify(spot_chg, oi_chg):
     """4-quadrant buildup from spot price change vs total OI change."""
     if spot_chg is None or oi_chg is None:
         return ""
-    if spot_chg > 0 and oi_chg > 0: return "Long Buildup"
-    if spot_chg < 0 and oi_chg > 0: return "Short Buildup"
-    if spot_chg < 0 and oi_chg < 0: return "Long Unwinding"
-    if spot_chg > 0 and oi_chg < 0: return "Short Covering"
-    return ""   # no move on an axis -> unclassified
+    if spot_chg > 0 and oi_chg > 0:
+        return "Long Buildup"
+    if spot_chg < 0 and oi_chg > 0:
+        return "Short Buildup"
+    if spot_chg < 0 and oi_chg < 0:
+        return "Long Unwinding"
+    if spot_chg > 0 and oi_chg < 0:
+        return "Short Covering"
+    return ""  # no move on an axis -> unclassified
 
 
 # ---- Prev close (daily bhavcopy, cached per day) --------------------------
@@ -137,7 +143,7 @@ def load_prev_close():
     today = dt.date.today()
     if _prev["day"] == today.isoformat() and _prev["map"]:
         return _prev["map"], _prev["asof"]
-    for back in range(1, 11):           # start yesterday; today's isn't published intraday
+    for back in range(1, 11):  # start yesterday; today's isn't published intraday
         d = today - dt.timedelta(days=back)
         stamp = d.strftime("%d%m%Y")
         try:
@@ -176,7 +182,7 @@ def fetch_oi_spurts():
 
 # ---- Background scanner (fills the shared snapshot) ------------------------
 _snap_lock = threading.Lock()
-SNAPSHOT = []          # list of row dicts
+SNAPSHOT = []  # list of row dicts
 STATE = {"cycle": 0, "count": 0, "updated": None, "prevAsOf": None, "error": None}
 
 
@@ -185,8 +191,8 @@ STATE = {"cycle": 0, "count": 0, "updated": None, "prevAsOf": None, "error": Non
 # snapshots to a daily JSONL and serve the one at/just-before a requested time.
 HIST_DIR = HERE / "history"
 _hist_lock = threading.Lock()
-HISTORY = []           # [{"ts": float, "rows": [...]}] for the current day
-_hist_day = None       # "YYYY-MM-DD" the in-memory HISTORY belongs to
+HISTORY = []  # [{"ts": float, "rows": [...]}] for the current day
+_hist_day = None  # "YYYY-MM-DD" the in-memory HISTORY belongs to
 
 
 def _hist_file(day):
@@ -195,9 +201,16 @@ def _hist_file(day):
 
 def _hist_row(r):
     """Only the displayed fields (prevClose is a constant baseline -> dropped)."""
-    return {"symbol": r["symbol"], "spotChg": r["spotChg"], "spot": r["spot"],
-            "volume": r["volume"], "oiChg": r["oiChg"], "signal": r["signal"],
-            "reversal": r.get("reversal", ""), "revStars": r.get("revStars", 0)}
+    return {
+        "symbol": r["symbol"],
+        "spotChg": r["spotChg"],
+        "spot": r["spot"],
+        "volume": r["volume"],
+        "oiChg": r["oiChg"],
+        "signal": r["signal"],
+        "reversal": r.get("reversal", ""),
+        "revStars": r.get("revStars", 0),
+    }
 
 
 def load_history(day):
@@ -220,7 +233,7 @@ def record_history(ts, rows):
     day = time.strftime("%Y-%m-%d", time.localtime(ts))
     snap = {"ts": ts, "rows": [_hist_row(r) for r in rows]}
     with _hist_lock:
-        if day != _hist_day:            # new trading day -> fresh log
+        if day != _hist_day:  # new trading day -> fresh log
             HISTORY, _hist_day = [], day
         HISTORY.append(snap)
     try:
@@ -241,7 +254,7 @@ def history_at(hhmm):
         snaps = list(HISTORY)
     if not snaps:
         return None, "no history recorded yet today"
-    lt = time.localtime(snaps[-1]["ts"])       # anchor to the recorded day
+    lt = time.localtime(snaps[-1]["ts"])  # anchor to the recorded day
     target = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, h, m, 59, 0, 0, -1))
     chosen = None
     for s in snaps:
@@ -249,7 +262,7 @@ def history_at(hhmm):
             chosen = s
         else:
             break
-    if chosen is None:                          # asked before first record
+    if chosen is None:  # asked before first record
         return snaps[0], "before first snapshot; showing earliest"
     return chosen, None
 
@@ -259,7 +272,7 @@ def history_at(hhmm):
 # above open then rolled over (SELL) -- CONFIRMED by OI building + volume
 # expanding. Built from our own 30s series (NSE has no intraday OHL feed).
 _series_lock = threading.Lock()
-SERIES = {}            # symbol -> [{"ts","spot","vol","oi"}, ...] for the day
+SERIES = {}  # symbol -> [{"ts","spot","vol","oi"}, ...] for the day
 SERIES_CAP = 1500
 
 
@@ -280,8 +293,13 @@ def _rebuild_series_from_history():
         for snap in snaps:
             for r in snap["rows"]:
                 SERIES.setdefault(r["symbol"], []).append(
-                    {"ts": snap["ts"], "spot": r.get("spot"),
-                     "vol": r.get("volume"), "oi": r.get("oiChg")})
+                    {
+                        "ts": snap["ts"],
+                        "spot": r.get("spot"),
+                        "vol": r.get("volume"),
+                        "oi": r.get("oiChg"),
+                    }
+                )
 
 
 def compute_reversal(sym):
@@ -300,16 +318,16 @@ def compute_reversal(sym):
     recent_rate = (vols[-1] - vols[-1 - span]) / span if span > 0 else 0
     avg_rate = (vols[-1] - vols[0]) / (len(vols) - 1) if len(vols) > 1 else 0
     vol_exp = avg_rate > 0 and recent_rate >= avg_rate * REV_VOL
-    if not (cur_oi > 0 and vol_exp):            # strict: OI + volume both mandatory
+    if not (cur_oi > 0 and vol_exp):  # strict: OI + volume both mandatory
         return "", 0
-    if L < O and O:                             # dipped below open -> look for bounce
+    if L < O and O:  # dipped below open -> look for bounce
         recov = (C - L) / L * 100
-        if recov >= REV_MOVE and C > ref:       # recovered off low + rising now
+        if recov >= REV_MOVE and C > ref:  # recovered off low + rising now
             stars = 1 + (1 if C > O else 0) + (1 if recov >= 2 * REV_MOVE else 0)
             return "BUY", min(stars, 3)
-    if H > O and O:                             # popped above open -> look for rollover
+    if H > O and O:  # popped above open -> look for rollover
         drop = (H - C) / H * 100
-        if drop >= REV_MOVE and C < ref:        # dropped off high + falling now
+        if drop >= REV_MOVE and C < ref:  # dropped off high + falling now
             stars = 1 + (1 if C < O else 0) + (1 if drop >= 2 * REV_MOVE else 0)
             return "SELL", min(stars, 3)
     return "", 0
@@ -327,25 +345,32 @@ def scan_loop():
                 oi_chg = r.get("changeInOI")
                 pc = prev.get(sym)
                 spot_chg = ((spot - pc) / pc * 100) if (pc and spot) else None
-                rows.append({
-                    "symbol": sym,
-                    "spot": spot,                       # live LTP
-                    "prevClose": pc,
-                    "spotChg": round(spot_chg, 2) if spot_chg is not None else None,
-                    "volume": r.get("volume"),          # F&O volume
-                    "oiChg": oi_chg,
-                    "signal": classify(spot_chg, oi_chg),
-                })
+                rows.append(
+                    {
+                        "symbol": sym,
+                        "spot": spot,  # live LTP
+                        "prevClose": pc,
+                        "spotChg": round(spot_chg, 2) if spot_chg is not None else None,
+                        "volume": r.get("volume"),  # F&O volume
+                        "oiChg": oi_chg,
+                        "signal": classify(spot_chg, oi_chg),
+                    }
+                )
             now = time.time()
-            update_series(now, rows)                 # extend per-stock price path
-            for row in rows:                         # then read it for the reversal call
+            update_series(now, rows)  # extend per-stock price path
+            for row in rows:  # then read it for the reversal call
                 rev, stars = compute_reversal(row["symbol"])
                 row["reversal"], row["revStars"] = rev, stars
             rows.sort(key=lambda x: x["symbol"])
             with _snap_lock:
                 SNAPSHOT[:] = rows
-                STATE.update(cycle=STATE["cycle"] + 1, count=len(rows),
-                             updated=now, prevAsOf=asof, error=None)
+                STATE.update(
+                    cycle=STATE["cycle"] + 1,
+                    count=len(rows),
+                    updated=now,
+                    prevAsOf=asof,
+                    error=None,
+                )
             record_history(now, rows)
             log(f"cycle {STATE['cycle']}: {len(rows)} stocks (prev close {asof})")
         except Exception as e:
@@ -356,10 +381,12 @@ def scan_loop():
 
 
 # small inline favicon (up/down arrows) -> kills the /favicon.ico 404
-FAVICON = (b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">'
-           b'<rect width="16" height="16" fill="#4a7a4a"/>'
-           b'<path d="M4 10 L7 5 L10 10 Z" fill="#c6efce"/>'
-           b'<path d="M6 6 L12 6 L9 11 Z" fill="#ffc7ce"/></svg>')
+FAVICON = (
+    b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">'
+    b'<rect width="16" height="16" fill="#4a7a4a"/>'
+    b'<path d="M4 10 L7 5 L10 10 Z" fill="#c6efce"/>'
+    b'<path d="M6 6 L12 6 L9 11 Z" fill="#ffc7ce"/></svg>'
+)
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -380,20 +407,24 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         path = urlparse(self.path).path
         if path == "/favicon.ico":
-            return self._send(FAVICON, "image/svg+xml",
-                              extra={"Cache-Control": "max-age=86400"})
+            return self._send(FAVICON, "image/svg+xml", extra={"Cache-Control": "max-age=86400"})
         if path == "/api/scan":
             at = parse_qs(urlparse(self.path).query).get("at", [""])[0].strip()
-            if at:                                  # replay a recorded time today
+            if at:  # replay a recorded time today
                 snap, note = history_at(at)
                 if snap:
-                    payload = {"rows": snap["rows"],
-                               "meta": {"historical": True, "at": at,
-                                        "recordedAt": snap["ts"],
-                                        "count": len(snap["rows"]), "note": note}}
+                    payload = {
+                        "rows": snap["rows"],
+                        "meta": {
+                            "historical": True,
+                            "at": at,
+                            "recordedAt": snap["ts"],
+                            "count": len(snap["rows"]),
+                            "note": note,
+                        },
+                    }
                 else:
-                    payload = {"rows": [], "meta": {"historical": True, "at": at,
-                                                    "error": note}}
+                    payload = {"rows": [], "meta": {"historical": True, "at": at, "error": note}}
             else:
                 with _snap_lock:
                     payload = {"rows": list(SNAPSHOT), "meta": dict(STATE)}
@@ -409,11 +440,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 if __name__ == "__main__":
     if not _HAVE_CURL_CFFI:
         log("WARNING: curl_cffi missing -> live data disabled. pip install curl_cffi")
-    load_history(time.strftime("%Y-%m-%d"))     # recover today's snapshots on restart
-    _rebuild_series_from_history()              # seed reversal price paths from recovery
+    load_history(time.strftime("%Y-%m-%d"))  # recover today's snapshots on restart
+    _rebuild_series_from_history()  # seed reversal price paths from recovery
     threading.Thread(target=scan_loop, daemon=True).start()
     socketserver.ThreadingTCPServer.allow_reuse_address = True
     with socketserver.ThreadingTCPServer(("", PORT), Handler) as httpd:
-        log(f"F&O buildup scanner -> http://localhost:{PORT}"
-            f"  (refresh {REFRESH}s, throttle {MIN_INTERVAL}s)")
+        log(
+            f"F&O buildup scanner -> http://localhost:{PORT}"
+            f"  (refresh {REFRESH}s, throttle {MIN_INTERVAL}s)"
+        )
         httpd.serve_forever()

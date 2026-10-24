@@ -4,6 +4,7 @@ House requirements: per-year table is the primary view; IS vs OOS side by side
 with OOS always in a distinct color; net-of-costs numbers only; VALIDATED stamp
 only for liquid50 + >=3bp runs; config hash + data stamp in the footer.
 """
+
 import html
 import json
 
@@ -18,21 +19,27 @@ def _fmt(v):
     return str(v)
 
 
-HEAD_FIELDS = [("trades", "trades"), ("avg_net_bps", "net bps/trade"),
-               ("profit_factor", "PF"), ("pf_ci95", "PF 95% CI"),
-               ("tstat", "t-stat"), ("win_rate_pct", "win %"),
-               ("total_net", "total net ₹"), ("total_costs", "costs ₹"),
-               ("max_drawdown", "max DD ₹"), ("turnover", "turnover ₹"),
-               ("long_trades", "longs"), ("short_trades", "shorts")]
+HEAD_FIELDS = [
+    ("trades", "trades"),
+    ("avg_net_bps", "net bps/trade"),
+    ("profit_factor", "PF"),
+    ("pf_ci95", "PF 95% CI"),
+    ("tstat", "t-stat"),
+    ("win_rate_pct", "win %"),
+    ("total_net", "total net ₹"),
+    ("total_costs", "costs ₹"),
+    ("max_drawdown", "max DD ₹"),
+    ("turnover", "turnover ₹"),
+    ("long_trades", "longs"),
+    ("short_trades", "shorts"),
+]
 
-YEAR_FIELDS = ["trades", "avg_net_bps", "profit_factor", "win_rate_pct",
-               "total_net", "tstat"]
+YEAR_FIELDS = ["trades", "avg_net_bps", "profit_factor", "win_rate_pct", "total_net", "tstat"]
 
 
 def _table(rows, header):
     h = "".join(f"<th>{html.escape(str(c))}</th>" for c in header)
-    body = "".join("<tr>" + "".join(f"<td>{_fmt(c)}</td>" for c in r) + "</tr>"
-                   for r in rows)
+    body = "".join("<tr>" + "".join(f"<td>{_fmt(c)}</td>" for c in r) + "</tr>" for r in rows)
     return f"<div class='tw'><table><thead><tr>{h}</tr></thead><tbody>{body}</tbody></table></div>"
 
 
@@ -59,24 +66,27 @@ def _equity_svg(eq):
     for k in range(5):
         v = lo + span * k / 4
         gy = y(v)
-        grid.append(f"<line x1='{PL}' y1='{gy:.1f}' x2='{W-8}' y2='{gy:.1f}' class='grid'/>")
-        ylab.append(f"<text x='{PL-6}' y='{gy+4:.1f}' class='axlab' text-anchor='end'>"
-                    f"{v/1e5:,.1f}L</text>")
+        grid.append(f"<line x1='{PL}' y1='{gy:.1f}' x2='{W - 8}' y2='{gy:.1f}' class='grid'/>")
+        ylab.append(
+            f"<text x='{PL - 6}' y='{gy + 4:.1f}' class='axlab' text-anchor='end'>"
+            f"{v / 1e5:,.1f}L</text>"
+        )
     # sparse x labels (~6)
     xlab = []
     for i in range(0, n, max(1, n // 6)):
-        xlab.append(f"<text x='{x(i):.1f}' y='{H-6}' class='axlab' text-anchor='middle'>"
-                    f"{dates[i]}</text>")
+        xlab.append(
+            f"<text x='{x(i):.1f}' y='{H - 6}' class='axlab' text-anchor='middle'>{dates[i]}</text>"
+        )
     return f"""
 <div class="chart" data-dates='{json.dumps(dates)}' data-vals='{json.dumps(vals)}'
      data-pl="{PL}" data-w="{W}" data-h="{H}" data-pb="{PB}" data-pt="{PT}"
      data-lo="{lo}" data-hi="{hi}">
 <svg viewBox="0 0 {W} {H}" role="img" aria-label="cumulative net equity curve">
-  {''.join(grid)}
-  <line x1="{PL}" y1="{zero_y:.1f}" x2="{W-8}" y2="{zero_y:.1f}" class="zero"/>
+  {"".join(grid)}
+  <line x1="{PL}" y1="{zero_y:.1f}" x2="{W - 8}" y2="{zero_y:.1f}" class="zero"/>
   <polyline points="{pts}" class="eqline"/>
-  {''.join(ylab)}{''.join(xlab)}
-  <line class="xhair" x1="0" y1="{PT}" x2="0" y2="{H-PB}" style="display:none"/>
+  {"".join(ylab)}{"".join(xlab)}
+  <line class="xhair" x1="0" y1="{PT}" x2="0" y2="{H - PB}" style="display:none"/>
   <circle class="dot" r="4" style="display:none"/>
 </svg>
 <div class="tip" style="display:none"></div>
@@ -88,9 +98,11 @@ def render_html(report):
     head = s.get("headline", {})
     cfg = report["config"]
     name = html.escape(report["name"])
-    badge = ("<span class='badge ok'>VALIDATED (liquid-50, ≥3bp)</span>"
-             if report["validated"] else
-             "<span class='badge no'>NOT VALIDATED — full-210 results inflate edges</span>")
+    badge = (
+        "<span class='badge ok'>VALIDATED (liquid-50, ≥3bp)</span>"
+        if report["validated"]
+        else "<span class='badge no'>NOT VALIDATED — full-210 results inflate edges</span>"
+    )
 
     hrows = [[label, _fmt(head.get(k))] for k, label in HEAD_FIELDS]
     headline_tbl = _table(hrows, ["metric", "net of costs"])
@@ -100,21 +112,35 @@ def render_html(report):
     year_tbl = _table(yrows, ["year"] + YEAR_FIELDS) if yrows else "<p class='muted'>no trades</p>"
 
     isb, oob = s.get("is", {}), s.get("oos", {})
-    io_rows = [[f, _fmt(isb.get(f)), f"<span class='oos'>{_fmt(oob.get(f))}</span>"]
-               for f in ["trades", "avg_net_bps", "profit_factor", "win_rate_pct",
-                         "total_net", "tstat"]]
-    io_tbl = _table(io_rows, ["metric", f"IS {cfg['window']['is'][0]}→{cfg['window']['is'][1]}",
-                              f"OOS {cfg['window']['oos'][0]}→"])
-    io_tbl = io_tbl.replace("&lt;span class='oos'&gt;", "<span class='oos'>") \
-                   .replace("&lt;/span&gt;", "</span>")
+    io_rows = [
+        [f, _fmt(isb.get(f)), f"<span class='oos'>{_fmt(oob.get(f))}</span>"]
+        for f in ["trades", "avg_net_bps", "profit_factor", "win_rate_pct", "total_net", "tstat"]
+    ]
+    io_tbl = _table(
+        io_rows,
+        [
+            "metric",
+            f"IS {cfg['window']['is'][0]}→{cfg['window']['is'][1]}",
+            f"OOS {cfg['window']['oos'][0]}→",
+        ],
+    )
+    io_tbl = io_tbl.replace("&lt;span class='oos'&gt;", "<span class='oos'>").replace(
+        "&lt;/span&gt;", "</span>"
+    )
 
     top = s.get("symbols_top10", {})
     bot = s.get("symbols_bottom10", {})
-    sym_tbl = _table([[k, _fmt(v)] for k, v in list(top.items())[::-1]] +
-                     [[k, f"<span class='neg'>{_fmt(v)}</span>"] for k, v in bot.items()],
-                     ["symbol", "net ₹"]).replace("&lt;span class='neg'&gt;", "<span class='neg'>") \
-                                         .replace("&lt;/span&gt;", "</span>") \
-        if top or bot else ""
+    sym_tbl = (
+        _table(
+            [[k, _fmt(v)] for k, v in list(top.items())[::-1]]
+            + [[k, f"<span class='neg'>{_fmt(v)}</span>"] for k, v in bot.items()],
+            ["symbol", "net ₹"],
+        )
+        .replace("&lt;span class='neg'&gt;", "<span class='neg'>")
+        .replace("&lt;/span&gt;", "</span>")
+        if top or bot
+        else ""
+    )
 
     eq_svg = _equity_svg(s["equity"]) if "equity" in s else "<p class='muted'>no equity data</p>"
 
@@ -158,10 +184,10 @@ footer {{ margin-top:28px; color:var(--ink3); font-size:12px; }}
 code {{ color:var(--ink2); }}
 </style></head><body>
 <h1>{name} {badge}</h1>
-<div class="sub">{html.escape(cfg.get('notes', ''))} exit=<code>{cfg['exit']['type']}</code>
- costs=<code>{cfg['costs']['route']}</code> slip=<code>{cfg['slippage_bp']}bp</code>
- universe=<code>{html.escape(str(cfg['universe']))}</code> tf=<code>{cfg['timeframe']}m</code>
- · run {report['ts']} in {report.get('runtime_s')}s</div>
+<div class="sub">{html.escape(cfg.get("notes", ""))} exit=<code>{cfg["exit"]["type"]}</code>
+ costs=<code>{cfg["costs"]["route"]}</code> slip=<code>{cfg["slippage_bp"]}bp</code>
+ universe=<code>{html.escape(str(cfg["universe"]))}</code> tf=<code>{cfg["timeframe"]}m</code>
+ · run {report["ts"]} in {report.get("runtime_s")}s</div>
 
 <h2>Equity curve (cumulative net ₹, daily)</h2>
 {eq_svg}
@@ -175,7 +201,7 @@ code {{ color:var(--ink2); }}
 <h2>Symbol contribution (top / bottom 10)</h2>
 <div style="max-width:420px">{sym_tbl}</div>
 
-<footer>config <code>{report['config_hash']}</code> · data {html.escape(json.dumps(report['data_stamp']))}
+<footer>config <code>{report["config_hash"]}</code> · data {html.escape(json.dumps(report["data_stamp"]))}
 <br>full config in <code>report.json</code>; trades in <code>trades.csv.gz</code></footer>
 <script>
 (function() {{

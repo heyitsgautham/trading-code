@@ -21,6 +21,7 @@ booleans so the UI can show partial setups.
 Parameters are configurable (env-driven from the server) so the values can be
 tuned to match the indicator settings on the user's Alice Blue chart.
 """
+
 from dataclasses import dataclass, asdict
 
 import numpy as np
@@ -32,10 +33,10 @@ class IndicatorConfig:
     macd_fast: int = 12
     macd_slow: int = 26
     macd_signal: int = 9
-    mac_length: int = 20          # Moving Average Channel EMA length
-    mac_mode: str = "band"        # "band" = EMA(high)/EMA(low); "mid" = EMA(close)
-    vol_length: int = 20          # rolling window for the volume baseline
-    vol_mode: str = "avg"         # "avg" = vs rolling mean; "prev" = vs previous candle
+    mac_length: int = 20  # Moving Average Channel EMA length
+    mac_mode: str = "band"  # "band" = EMA(high)/EMA(low); "mid" = EMA(close)
+    vol_length: int = 20  # rolling window for the volume baseline
+    vol_mode: str = "avg"  # "avg" = vs rolling mean; "prev" = vs previous candle
 
 
 def ema(series: pd.Series, length: int) -> pd.Series:
@@ -151,10 +152,18 @@ def adx(df: pd.DataFrame, di_len: int = 14, adx_len: int = 14) -> pd.Series:
     return dx.ewm(alpha=1.0 / adx_len, adjust=False).mean()
 
 
-def supertrend_flips(df: pd.DataFrame, length: int = 10, mult: float = 3.0,
-                     tf_minutes: int | None = None, src: str = "hl2",
-                     vol_length: int = 20, adx_len: int = 14, di_len: int = 14,
-                     adx_thr: float = 20.0, confirm_bars: int = 2) -> list:
+def supertrend_flips(
+    df: pd.DataFrame,
+    length: int = 10,
+    mult: float = 3.0,
+    tf_minutes: int | None = None,
+    src: str = "hl2",
+    vol_length: int = 20,
+    adx_len: int = 14,
+    di_len: int = 14,
+    adx_thr: float = 20.0,
+    confirm_bars: int = 2,
+) -> list:
     """Confirmed Supertrend reversal events, oldest -> newest, with signal cleaning.
 
     Long-only board. Each event is a raw ST flip; the BUY (entry) additionally
@@ -227,7 +236,7 @@ def supertrend_flips(df: pd.DataFrame, length: int = 10, mult: float = 3.0,
             persisted = enough and all(d[i + k] == -1 for k in range(1, confirm_bars + 1))
             pending = not enough
         else:
-            persisted = True   # SELL = bare-flip exit of the long
+            persisted = True  # SELL = bare-flip exit of the long
             pending = False
 
         # Stamp the signal by the candle's CLOSE (start + tf), the moment the flip
@@ -248,24 +257,26 @@ def supertrend_flips(df: pd.DataFrame, length: int = 10, mult: float = 3.0,
         adx_ok = adx_val is not None and adx_val >= adx_thr
         confirmed = (adx_ok and persisted) if side == "BUY" else True
 
-        out.append({
-            "time": ts.isoformat(),
-            "epoch": ts.timestamp(),
-            "side": side,
-            "price": round(price, 2),
-            "level": round(level, 2),
-            "vwap": round(vw, 2) if vw is not None else None,
-            "aboveVwap": bool(above_vwap),
-            "volRatio": round(vol_ratio, 2) if vol_ratio is not None else None,
-            "volConfirm": bool(vol_confirm),
-            "adx": round(adx_val, 1) if adx_val is not None else None,
-            "adxOk": bool(adx_ok),
-            "persisted": bool(persisted),
-            "pending": bool(pending),
-            "confirmBars": confirm_bars,
-            "gapPct": round((price - level) / level * 100, 2) if level else None,
-            "confirmed": bool(confirmed),
-        })
+        out.append(
+            {
+                "time": ts.isoformat(),
+                "epoch": ts.timestamp(),
+                "side": side,
+                "price": round(price, 2),
+                "level": round(level, 2),
+                "vwap": round(vw, 2) if vw is not None else None,
+                "aboveVwap": bool(above_vwap),
+                "volRatio": round(vol_ratio, 2) if vol_ratio is not None else None,
+                "volConfirm": bool(vol_confirm),
+                "adx": round(adx_val, 1) if adx_val is not None else None,
+                "adxOk": bool(adx_ok),
+                "persisted": bool(persisted),
+                "pending": bool(pending),
+                "confirmBars": confirm_bars,
+                "gapPct": round((price - level) / level * 100, 2) if level else None,
+                "confirmed": bool(confirmed),
+            }
+        )
     return out
 
 

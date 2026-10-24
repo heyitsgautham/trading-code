@@ -1,0 +1,13 @@
+# Research scripts in backtest/ are the record behind each docs/RESEARCH-LOG.md
+# verdict and keep their dense layout, so the formatter skips them.
+# They are still linted with the root rules.
+# backtest/engine and backtest/tests are maintained code and carry their own
+# config that turns formatting back on.
+extend = "../pyproject.toml"
+
+[format]
+exclude = ["*.py"]
+
+[lint]
+# Unformatted research code keeps one-line `if x: continue` and `a; b` forms.
+extend-ignore = ["E701", "E702", "E703"]

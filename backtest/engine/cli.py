@@ -1,11 +1,12 @@
 """bt CLI: run configs, browse the registry.
 
-  bt run <config.yaml> [--force]
-  bt runs list [-n 50]
-  bt runs search <term>
-  bt runs show <id>
-  bt runs compare <id> <id>
+bt run <config.yaml> [--force]
+bt runs list [-n 50]
+bt runs search <term>
+bt runs show <id>
+bt runs compare <id> <id>
 """
+
 import argparse
 import json
 import sys
@@ -50,22 +51,28 @@ def main(argv=None):
     a = ap.parse_args(argv)
 
     from . import registry
+
     if a.cmd == "run":
         from .runner import run
+
         run(a.config, force=a.force)
     elif a.cmd == "wf":
         from .walkforward import run_wf
+
         run_wf(a.config, force=a.force)
     elif a.cmd == "web":
         from .webui import main as web_main
+
         web_main()
     elif a.rcmd == "list":
-        _print_rows(registry.list_runs(a.n),
-                    ["id", "ts", "name", "trades", "net_bps", "pf", "tstat",
-                     "oos_bps", "valid", "hash"])
+        _print_rows(
+            registry.list_runs(a.n),
+            ["id", "ts", "name", "trades", "net_bps", "pf", "tstat", "oos_bps", "valid", "hash"],
+        )
     elif a.rcmd == "search":
-        _print_rows(registry.search(a.term),
-                    ["id", "ts", "name", "trades", "net_bps", "pf", "valid"])
+        _print_rows(
+            registry.search(a.term), ["id", "ts", "name", "trades", "net_bps", "pf", "valid"]
+        )
     elif a.rcmd == "show":
         row = registry.get(a.id)
         if not row:
@@ -77,11 +84,25 @@ def main(argv=None):
         ra, rb = registry.get(a.a), registry.get(a.b)
         if not ra or not rb:
             sys.exit("run id not found")
-        fields = ["name", "universe", "timeframe", "exit_type", "costs_route",
-                  "slippage_bp", "trades", "net_bps", "pf", "tstat", "total_net",
-                  "max_dd", "win_rate", "oos_net_bps", "validated", "run_dir"]
-        _print_rows([[f, ra[f], rb[f]] for f in fields],
-                    ["field", f"run {a.a}", f"run {a.b}"])
+        fields = [
+            "name",
+            "universe",
+            "timeframe",
+            "exit_type",
+            "costs_route",
+            "slippage_bp",
+            "trades",
+            "net_bps",
+            "pf",
+            "tstat",
+            "total_net",
+            "max_dd",
+            "win_rate",
+            "oos_net_bps",
+            "validated",
+            "run_dir",
+        ]
+        _print_rows([[f, ra[f], rb[f]] for f in fields], ["field", f"run {a.a}", f"run {a.b}"])
 
 
 if __name__ == "__main__":

@@ -13,6 +13,7 @@ Trade dicts carry FULL-precision floats; rounding for display/parity happens
 downstream (the old scripts rounded at record time — the parity harness
 replicates that).
 """
+
 from datetime import time as dtime
 
 import numpy as np
@@ -46,16 +47,24 @@ def simulate_intraday(sym, df, p):
         def close_out(i, px, reason):
             nonlocal pos
             d, qty, epx = pos["dir"], pos["qty"], pos["px"]
-            xpx = px * (1 - d * p["slip"])                      # adverse slippage
+            xpx = px * (1 - d * p["slip"])  # adverse slippage
             gross = d * (xpx - epx) * qty
             costs = pos["ecost"] + fill_costs(xpx * qty, is_buy=(d < 0))
-            trades.append({
-                "symbol": sym, "dir": "LONG" if d > 0 else "SHORT",
-                "entry_time": str(pos["t"]), "exit_time": str(dt[i]),
-                "entry_px": epx, "exit_px": xpx, "qty": qty,
-                "gross": gross, "costs": costs,
-                "net": gross - costs, "exit_reason": reason,
-            })
+            trades.append(
+                {
+                    "symbol": sym,
+                    "dir": "LONG" if d > 0 else "SHORT",
+                    "entry_time": str(pos["t"]),
+                    "exit_time": str(dt[i]),
+                    "entry_px": epx,
+                    "exit_px": xpx,
+                    "qty": qty,
+                    "gross": gross,
+                    "costs": costs,
+                    "net": gross - costs,
+                    "exit_reason": reason,
+                }
+            )
             pos = None
 
         for i in range(n):
@@ -70,7 +79,7 @@ def simulate_intraday(sym, df, p):
                     stop = pos["px"] * (1 - d * p["sl"])
                     tgt = pos["px"] * (1 + d * p["tp"])
                     if (d > 0 and lo[i] <= stop) or (d < 0 and h[i] >= stop):
-                        close_out(i, stop, "stop")               # both hit -> stop first
+                        close_out(i, stop, "stop")  # both hit -> stop first
                     elif (d > 0 and h[i] >= tgt) or (d < 0 and lo[i] <= tgt):
                         close_out(i, tgt, "target")
                 elif variant == "trail":
@@ -79,19 +88,29 @@ def simulate_intraday(sym, df, p):
                     if (d > 0 and lo[i] <= stop) or (d < 0 and h[i] >= stop):
                         close_out(i, stop, "trail")
                 if pos is not None and variant == "flip" and sig[i] == -d:
-                    pos["flip"] = True                           # exit at next bar's open
+                    pos["flip"] = True  # exit at next bar's open
             # 2) enter from the PREVIOUS bar's entry signal at this bar's open
-            if (pos is None and 0 < i < sq and esig[i - 1] != 0
-                    and estart <= bar_t[i] <= cutoff
-                    and (not max_pd or entries_today < max_pd)):
+            if (
+                pos is None
+                and 0 < i < sq
+                and esig[i - 1] != 0
+                and estart <= bar_t[i] <= cutoff
+                and (not max_pd or entries_today < max_pd)
+            ):
                 d = int(esig[i - 1])
                 epx = o[i] * (1 + d * p["slip"])
                 qty = int(p["notional"] // epx)
                 if qty > 0:
-                    pos = {"dir": d, "px": epx, "qty": qty, "t": dt[i],
-                           "best": epx, "ecost": fill_costs(epx * qty, is_buy=(d > 0))}
+                    pos = {
+                        "dir": d,
+                        "px": epx,
+                        "qty": qty,
+                        "t": dt[i],
+                        "best": epx,
+                        "ecost": fill_costs(epx * qty, is_buy=(d > 0)),
+                    }
                     entries_today += 1
-        if pos is not None:                                      # data ended early
+        if pos is not None:  # data ended early
             close_out(n - 1, c[n - 1], "eod_close")
     return trades
 
@@ -113,7 +132,7 @@ def simulate_flip_close(sym, df, p):
         if pos is None:
             if esig[i] == 1:
                 pos = i
-        elif i > 0 and sig[i] == -1 and sig[i - 1] == 1:     # SELL flip -> exit
+        elif i > 0 and sig[i] == -1 and sig[i - 1] == 1:  # SELL flip -> exit
             entry = close[pos] * (1 + slip)
             exit_ = close[i] * (1 - slip)
             qty = int(notional // entry)
@@ -121,15 +140,24 @@ def simulate_flip_close(sym, df, p):
                 bv, sv = entry * qty, exit_ * qty
                 gross = sv - bv
                 net = gross - rt_costs(bv, sv)
-                trades.append({
-                    "symbol": sym, "dir": "LONG",
-                    "entry_time": str(dt.iloc[pos]), "exit_time": str(dt.iloc[i]),
-                    "entry_px": entry, "exit_px": exit_, "qty": qty,
-                    "gross": gross, "costs": gross - net, "net": net,
-                    "net_bps": 1e4 * net / bv, "gross_bps": 1e4 * gross / bv,
-                    "days": (dt.iloc[i] - dt.iloc[pos]).total_seconds() / 86400,
-                    "exit_reason": "flip",
-                })
+                trades.append(
+                    {
+                        "symbol": sym,
+                        "dir": "LONG",
+                        "entry_time": str(dt.iloc[pos]),
+                        "exit_time": str(dt.iloc[i]),
+                        "entry_px": entry,
+                        "exit_px": exit_,
+                        "qty": qty,
+                        "gross": gross,
+                        "costs": gross - net,
+                        "net": net,
+                        "net_bps": 1e4 * net / bv,
+                        "gross_bps": 1e4 * gross / bv,
+                        "days": (dt.iloc[i] - dt.iloc[pos]).total_seconds() / 86400,
+                        "exit_reason": "flip",
+                    }
+                )
             pos = None
     return trades
 
@@ -161,11 +189,11 @@ def simulate_next_open(sym, df, p):
 
     trades, used = [], set()
     for i in range(n - 1):
-        if esig[i] != 1:                            # long-only loop (house rule 4;
-            continue                                # no old script shorted overnight)
+        if esig[i] != 1:  # long-only loop (house rule 4;
+            continue  # no old script shorted overnight)
         ei = i + 1
         if p.get("require_same_day_entry") and dates[ei] != dates[i]:
-            continue                                # flip on last bar -> no same-day entry
+            continue  # flip on last bar -> no same-day entry
         if window and not (window[0] <= times[ei] <= window[1]):
             continue
         # dedup key: entry-bar date (== signal date when require_same_day_entry;
@@ -173,7 +201,7 @@ def simulate_next_open(sym, df, p):
         edate = dates[ei]
         if edate in used:
             continue
-        xi = nxt.get(dates[ei])                     # next trading day's first bar
+        xi = nxt.get(dates[ei])  # next trading day's first bar
         if xi is None:
             continue
         entry = op[ei] * (1 + slip)
@@ -184,14 +212,23 @@ def simulate_next_open(sym, df, p):
         bv, sv = entry * qty, exit_ * qty
         gross = sv - bv
         net = gross - rt_costs(bv, sv)
-        trades.append({
-            "symbol": sym, "dir": "LONG",
-            "entry_time": str(dt.iloc[ei]), "exit_time": str(dt.iloc[xi]),
-            "entry_px": entry, "exit_px": exit_, "qty": qty,
-            "gross": gross, "costs": gross - net, "net": net,
-            "gross_bps": 1e4 * gross / bv, "net_bps": 1e4 * net / bv,
-            "days": (dt.iloc[xi] - dt.iloc[ei]).total_seconds() / 86400,
-            "exit_reason": "next_open",
-        })
+        trades.append(
+            {
+                "symbol": sym,
+                "dir": "LONG",
+                "entry_time": str(dt.iloc[ei]),
+                "exit_time": str(dt.iloc[xi]),
+                "entry_px": entry,
+                "exit_px": exit_,
+                "qty": qty,
+                "gross": gross,
+                "costs": gross - net,
+                "net": net,
+                "gross_bps": 1e4 * gross / bv,
+                "net_bps": 1e4 * net / bv,
+                "days": (dt.iloc[xi] - dt.iloc[ei]).total_seconds() / 86400,
+                "exit_reason": "next_open",
+            }
+        )
         used.add(edate)
     return trades

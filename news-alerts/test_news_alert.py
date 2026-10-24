@@ -150,8 +150,14 @@ def test_save_seen_prunes_old_guids(state_dir):
 
 def test_fetch_nse_filings_filters_universe_and_noise(monkeypatch):
     rows = [
-        {"symbol": "TCS", "desc": "Outcome of Board Meeting", "seq_id": 1,
-         "an_dt": "09-Jul-2026 10:00:00", "attchmntText": "Q1 results", "attchmntFile": "f1"},
+        {
+            "symbol": "TCS",
+            "desc": "Outcome of Board Meeting",
+            "seq_id": 1,
+            "an_dt": "09-Jul-2026 10:00:00",
+            "attchmntText": "Q1 results",
+            "attchmntFile": "f1",
+        },
         {"symbol": "TCS", "desc": "Trading Window", "seq_id": 2, "an_dt": "09-Jul-2026 10:00:00"},
         {"symbol": "NOTINUNI", "desc": "Acquisition", "seq_id": 3, "an_dt": "x"},
         {"symbol": "INFY", "desc": "Acquisition", "seq_id": 4, "an_dt": "bad date"},
@@ -181,8 +187,13 @@ def test_run_cycle_logs_everything_and_alerts_only_high_confidence(state_dir, mo
         {"guid": f"g{i}", "title": f"headline {i}", "link": "", "published": now, "source": "s"}
         for i in range(4)
     ]
-    stale = {"guid": "old", "title": "old", "link": "", "source": "s",
-             "published": now - timedelta(minutes=na.MAX_AGE_MIN + 5)}
+    stale = {
+        "guid": "old",
+        "title": "old",
+        "link": "",
+        "source": "s",
+        "published": now - timedelta(minutes=na.MAX_AGE_MIN + 5),
+    }
     monkeypatch.setattr(na, "FAST_LANE_ENABLED", False)
     monkeypatch.setattr(na, "FEEDS", {"s": "http://feed"})
     monkeypatch.setattr(na, "fetch_entries", lambda name, url: entries + [stale])

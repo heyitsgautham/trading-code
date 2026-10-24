@@ -37,8 +37,8 @@ UA = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"}
 MODEL = os.environ.get("NEWS_MODEL", "claude-haiku-4-5")
 POLL_SECONDS = int(os.environ.get("NEWS_POLL_SECONDS", "600"))
 MAX_AGE_MIN = int(os.environ.get("NEWS_MAX_AGE_MIN", "120"))
-BATCH_SIZE = 40          # headlines per LLM call
-MAX_ALERTS_PER_CYCLE = 8 # telegram flood guard
+BATCH_SIZE = 40  # headlines per LLM call
+MAX_ALERTS_PER_CYCLE = 8  # telegram flood guard
 SEEN_RETENTION_DAYS = 3
 
 # verified live 2026-07-10 (business-standard dropped: 403)
@@ -64,20 +64,34 @@ FAST_LANE_ENABLED = os.environ.get("NEWS_FAST_LANE", "1") == "1"
 # noise categories never worth classifying — keep in sync with
 # backtest/news_classify.py DROP_EXACT (that list is the tested master)
 FAST_LANE_NOISE = {
-    "Loss of share certificate", "Duplicate share certificate",
+    "Loss of share certificate",
+    "Duplicate share certificate",
     "Certificate under SEBI (Depositories and Participants) Regulations, 2018",
-    "Closure of trading window", "Trading Window", "Newspaper Advertisements",
-    "Annual General Meeting", "Shareholders meeting", "Postal Ballot",
-    "Record Date", "Book Closure", "Related Party Transaction",
-    "ESOP/ESPS/SBEB Scheme", "Change in Company Secretary/Compliance Officer",
-    "Registrar and Share Transfer Agent", "Investor Presentation",
-    "Communication to shareholders as per Reg 30", "Integrated Filing- Governance",
+    "Closure of trading window",
+    "Trading Window",
+    "Newspaper Advertisements",
+    "Annual General Meeting",
+    "Shareholders meeting",
+    "Postal Ballot",
+    "Record Date",
+    "Book Closure",
+    "Related Party Transaction",
+    "ESOP/ESPS/SBEB Scheme",
+    "Change in Company Secretary/Compliance Officer",
+    "Registrar and Share Transfer Agent",
+    "Investor Presentation",
+    "Communication to shareholders as per Reg 30",
+    "Integrated Filing- Governance",
     "Disclosure under SEBI Takeover Regulations",
     "Schedule of Analysts/Institutional Investor Meet/Con. Call",
     "Recording of Analysts/Institutional Investor Meet/Con. Call",
     "Transcript of Analysts/Institutional Investor Meet/Con. Call",
-    "Board Meeting Intimation", "Daily Buy Back of securities",
-    "Price movement", "Spurt in Volume", "News Verification", "Clarification",
+    "Board Meeting Intimation",
+    "Daily Buy Back of securities",
+    "Price movement",
+    "Spurt in Volume",
+    "News Verification",
+    "Clarification",
 }
 
 CLASSIFY_SCHEMA = {
@@ -159,6 +173,7 @@ def fetch_nse_filings(universe):
     """Fast lane: today's NSE corporate filings for universe symbols, as feed entries."""
     global _nse_session
     from curl_cffi import requests as cr
+
     for attempt in range(2):
         try:
             if _nse_session is None:
@@ -181,13 +196,15 @@ def fetch_nse_filings(universe):
             pub = datetime.strptime(x["an_dt"], "%d-%b-%Y %H:%M:%S").replace(tzinfo=IST)
         except (KeyError, ValueError):
             pub = None
-        out.append({
-            "guid": f"nse-{x.get('seq_id')}",
-            "title": f"{sym}: {x.get('desc') or ''} — {(x.get('attchmntText') or '')[:250]}",
-            "link": x.get("attchmntFile", ""),
-            "published": pub.astimezone(timezone.utc) if pub else None,
-            "source": "NSE-filing",
-        })
+        out.append(
+            {
+                "guid": f"nse-{x.get('seq_id')}",
+                "title": f"{sym}: {x.get('desc') or ''} — {(x.get('attchmntText') or '')[:250]}",
+                "link": x.get("attchmntFile", ""),
+                "published": pub.astimezone(timezone.utc) if pub else None,
+                "source": "NSE-filing",
+            }
+        )
     return out
 
 
@@ -205,13 +222,15 @@ def fetch_entries(name, url):
         t = e.get("published_parsed") or e.get("updated_parsed")
         if t:
             pub = datetime(*t[:6], tzinfo=timezone.utc)
-        out.append({
-            "guid": e.get("id") or e.get("link") or title,
-            "title": title,
-            "link": e.get("link", ""),
-            "published": pub,
-            "source": name,
-        })
+        out.append(
+            {
+                "guid": e.get("id") or e.get("link") or title,
+                "title": title,
+                "link": e.get("link", ""),
+                "published": pub,
+                "source": name,
+            }
+        )
     return out
 
 
@@ -230,14 +249,17 @@ def save_seen(seen):
 
 # ---------------------------------------------------------------- classify
 
+
 def classify(client, system_prompt, entries):
     """Classify entries via Claude; returns {index: result_dict}. Raises on API error."""
     results = {}
     for start in range(0, len(entries), BATCH_SIZE):
-        batch = entries[start:start + BATCH_SIZE]
+        batch = entries[start : start + BATCH_SIZE]
         payload = json.dumps(
-            [{"id": start + i, "title": e["title"], "source": e["source"]}
-             for i, e in enumerate(batch)],
+            [
+                {"id": start + i, "title": e["title"], "source": e["source"]}
+                for i, e in enumerate(batch)
+            ],
             ensure_ascii=False,
         )
         resp = client.messages.create(
@@ -258,14 +280,24 @@ def classify(client, system_prompt, entries):
 
 # ---------------------------------------------------------------- output
 
+
 def is_alertable(r):
-    return bool(r and r["relevant"] and r["confidence"] == "high"
-                and r["direction"] in ("up", "down") and r["symbols"])
+    return bool(
+        r
+        and r["relevant"]
+        and r["confidence"] == "high"
+        and r["direction"] in ("up", "down")
+        and r["symbols"]
+    )
 
 
 def format_alert(entry, r):
     action = "Buy" if r["direction"] == "up" else "Sell"
-    when = entry["published"].astimezone(IST).strftime("%d %b %H:%M IST") if entry["published"] else "n/a"
+    when = (
+        entry["published"].astimezone(IST).strftime("%d %b %H:%M IST")
+        if entry["published"]
+        else "n/a"
+    )
     return (
         f"📰 News — {entry['title']}\n"
         f"Alert — {action} {', '.join(r['symbols'])} ({r['confidence']} confidence)\n"
@@ -278,8 +310,7 @@ def format_alert(entry, r):
 def send_telegram(cfg, text):
     resp = requests.post(
         f"https://api.telegram.org/bot{cfg['telegram_bot_token']}/sendMessage",
-        json={"chat_id": cfg["telegram_chat_id"], "text": text,
-              "disable_web_page_preview": True},
+        json={"chat_id": cfg["telegram_chat_id"], "text": text, "disable_web_page_preview": True},
         timeout=20,
     )
     if not resp.ok:
@@ -293,6 +324,7 @@ def append_history(record):
 
 
 # ---------------------------------------------------------------- cycle
+
 
 def run_cycle(client, system_prompt, cfg, universe, do_rss=True):
     seen = load_seen()
@@ -354,7 +386,10 @@ def run_cycle(client, system_prompt, cfg, universe, do_rss=True):
     for e, r in alerts[:MAX_ALERTS_PER_CYCLE]:
         send_telegram(cfg, format_alert(e, r))
     if len(alerts) > MAX_ALERTS_PER_CYCLE:
-        send_telegram(cfg, f"…and {len(alerts) - MAX_ALERTS_PER_CYCLE} more alerts this cycle (see news_history.jsonl)")
+        send_telegram(
+            cfg,
+            f"…and {len(alerts) - MAX_ALERTS_PER_CYCLE} more alerts this cycle (see news_history.jsonl)",
+        )
 
 
 def main():
@@ -367,8 +402,10 @@ def main():
     uni_set = set(universe)
     system_prompt = build_system_prompt(universe)
     client = anthropic.Anthropic(api_key=cfg["anthropic_api_key"])
-    log(f"news-alerts up: {len(universe)} universe symbols, {len(FEEDS)} feeds "
-        f"+ NSE fast lane every {FAST_POLL_SECONDS}s, model={MODEL}")
+    log(
+        f"news-alerts up: {len(universe)} universe symbols, {len(FEEDS)} feeds "
+        f"+ NSE fast lane every {FAST_POLL_SECONDS}s, model={MODEL}"
+    )
 
     last_rss = 0.0
     while True:
