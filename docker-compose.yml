@@ -1,0 +1,62 @@
+# The three live dashboards, each in its own container from one image.
+# Credentials come from .env (copy .env.example); nothing is baked into the image.
+#
+#   docker compose up --build            # all three
+#   docker compose up option-chain       # just one
+#
+# Alice Blue's OAuth redirect must point at http://127.0.0.1:9000, which the
+# port mapping below keeps working from the host browser.
+
+x-dashboard: &dashboard
+  build: .
+  image: trading-dashboards:local
+  restart: unless-stopped
+  env_file:
+    - path: .env
+      required: false
+
+services:
+  option-chain:
+    <<: *dashboard
+    command: ["python", "option-chain-dashboard/server.py"]
+    environment:
+      OCD_PORT: "8000"
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  buildup-scanner:
+    <<: *dashboard
+    command: ["python", "buildup-scanner/server.py"]
+    environment:
+      BUS_PORT: "8001"
+    ports:
+      - "127.0.0.1:8001:8001"
+    volumes:
+      # intraday snapshots survive restarts, like on the host
+      - ./buildup-scanner/history:/app/buildup-scanner/history
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  alert-system:
+    <<: *dashboard
+    command: ["python", "alert-system/server.py"]
+    environment:
+      ALERT_PORT: "9000"
+    ports:
+      - "127.0.0.1:9000:9000"
+    volumes:
+      # the signal flywheel is append-only and must outlive the container
+      - ./alert-system/signals_history.jsonl:/app/alert-system/signals_history.jsonl
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9000/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
