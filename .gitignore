@@ -4,6 +4,18 @@ __pycache__/
 .venv/
 venv/
 
+# Test, lint and type-check caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# Local environment
+.env
+
 # Tooling / scratch
 .firecrawl/
 excalidraw.log
@@ -14,44 +26,17 @@ excalidraw.log
 # OS
 .DS_Store
 
-# Bulk data archives — re-derivable via backtest/scripts/ (see docs/DATA-INVENTORY.md)
-backtest/data/announcements/
-backtest/data/dhan_options_1m/
-backtest/data/nifty_options_1m/
-backtest/data/idx_1m/
-backtest/data/1m_ext2021/
-backtest/data/bhav_full/
-backtest/data/sec_bhavdata/
-backtest/data/fo_secban/
-backtest/data/ind_close/
-backtest/data/corp_actions/
-backtest/data/fii_dii/
-backtest/data/dhan_scrip_master.csv
-backtest/data/fut_oi.csv.bak
-backtest/data/crypto_1m/
-backtest/data/fx_1m/
-backtest/data/cache_crypto_daily/
-backtest/data/cache_crypto_hourly/
-backtest/data/crypto_funding/
-backtest/data/crypto_funding_wide/
-backtest/data/crypto_perp_1h/
-backtest/data/crypto_quarterly_1h/
-backtest/data/crypto_spot_1h/
-backtest/data/crypto_spot_1h_wide/
-backtest/data/crypto_daily_majors/
-backtest/data/nas100_1h.csv.gz
-backtest/data/_cache_i25/
+# Market data and run results stay out of git.
+# The 1-minute archive is several GB and re-derivable via backtest/scripts/ (see docs/DATA-INVENTORY.md).
+# Tests build small synthetic fixtures instead.
+backtest/data/
+backtest/results/
 
 # Dhan token lives in ~/.dhan_token.txt — never in repo
 dhan_token.txt
-backtest/data/cache_1m/
-backtest/results/runs/
 out/
 
 # Local Claude Code tooling / indexes — not shared project state
 .claude/
 .codegraph/
 CLAUDE.local.md
-
-# Generated panels (rebuilt by backtest/i16_panel.py)
-backtest/data/*.parquet

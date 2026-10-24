@@ -29,7 +29,7 @@ notes are in [`ALICEBLUE_API.md`](ALICEBLUE_API.md).
 ## Setup
 
 ```bash
-pip install -r requirements.txt          # pandas, numpy, requests
+uv sync                                  # from the repo root, installs every component
 cp config.example.json config.json       # then edit with your credentials
 ```
 

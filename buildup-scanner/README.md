@@ -43,7 +43,7 @@ strike level, use the sibling `option-chain-dashboard`.)
 ## Run
 
 ```bash
-pip install -r requirements.txt      # curl_cffi (Chrome TLS impersonation for NSE)
+uv sync                             # from the repo root; curl_cffi does the Chrome TLS impersonation NSE needs
 python server.py                     # -> http://localhost:8001
 ```
 

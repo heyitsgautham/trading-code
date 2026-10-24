@@ -9,7 +9,7 @@ re-derive or rsync them.
 
 ## 1. Prerequisites
 
-- Python 3.10+ (project developed on Windows; everything is plain-Python,
+- Python 3.11+ and [uv](https://docs.astral.sh/uv/) (project developed on Windows; everything is plain-Python,
   works on Linux/macOS too).
 - Git + an SSH key registered with GitHub (repo is **private**:
   `github.com/heyitsgautham/trading`).
@@ -17,10 +17,8 @@ re-derive or rsync them.
 ```bash
 git clone git@github.com:heyitsgautham/trading.git
 cd trading
-pip install -r alert-system/requirements.txt      # pandas, numpy, requests
-pip install -r backtest/requirements.txt          # + curl_cffi
-pip install -r buildup-scanner/requirements.txt   # curl_cffi
-pip install -r option-chain-dashboard/requirements.txt
+uv sync                    # one environment for every component, pinned by uv.lock
+uv sync --extra fetch      # adds dukascopy-python for backtest/scripts/fetch_fx_1m.py
 ```
 
 ## 2. Secrets — the ONE manual step

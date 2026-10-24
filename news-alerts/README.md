@@ -32,7 +32,7 @@ and flywheel capture to detect if the edge migrates into liquid names.
 ## Setup
 
 ```bash
-pip install -r requirements.txt
+uv sync                              # from the repo root
 cp config.example.json config.json   # gitignored — fill in:
 ```
 

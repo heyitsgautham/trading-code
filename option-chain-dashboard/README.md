@@ -4,7 +4,7 @@ Live NSE option chain for 210 F&O stocks + 5 indices, in your browser.
 
 ## Run it
 
-- Install once: `pip install -r requirements.txt`
+- Install once, from the repo root: `uv sync`
 - Start: `python3 server.py`
 - Open: http://localhost:8000
 - Stop: `Ctrl+C` in the terminal
