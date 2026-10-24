@@ -1,11 +1,12 @@
 """Run the built-in self-checks of the research modules under pytest.
 
-Many research scripts carry a `_demo()` or `selftest()` that asserts their core
+Many research scripts carry a `_demo()`, `selftest()` or `self_check()` that asserts their core
 math on synthetic inputs (no data, no network). Until now they only ran when
 someone remembered `--demo`; here CI runs every one that is data-free.
 
 Modules whose self-check reads the real archive (orb_bracket_bt,
-combinations_bt, vix_mr_bt, i25_data, i27_xs) are left out.
+combinations_bt, vix_mr_bt, i25_data, i27_xs, i12_carry_bt, i13_reversal_bt)
+are left out.
 """
 
 import importlib.util
@@ -22,6 +23,7 @@ SELF_CHECKS = [
     ("i24_fx_bt.py", "selftest"),
     ("i24b_micro_bt.py", "selftest"),
     ("i6_alloc.py", "_demo"),
+    ("i14_shortprem_bt.py", "self_check"),
     ("i6_costs.py", "_demo"),
     ("fvg_bt.py", "_demo"),
     ("ifvg_bt.py", "_demo"),
@@ -46,5 +48,8 @@ def test_research_self_check(rel, fn, monkeypatch, capsys):
     monkeypatch.setitem(sys.modules, name, mod)
     spec.loader.exec_module(mod)
     result = getattr(mod, fn)()
-    # selftest() variants return an exit code; _demo() variants return None
-    assert result in (None, 0, True)
+    if isinstance(result, list):  # self_check() returns [(name, passed), ...]
+        failed = [name for name, ok in result if not ok]
+        assert not failed, failed
+    else:  # selftest() returns an exit code, _demo() returns None
+        assert result in (None, 0, True)
