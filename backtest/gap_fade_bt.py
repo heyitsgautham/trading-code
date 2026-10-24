@@ -331,7 +331,7 @@ def main():
 
     print("\n=== PER-YEAR net bps, top 3 WR>=60% arms ===")
     if not top3_wr60:
-        print("  (no arm reaches WR>=60% with n>=%d IS trades)" % MIN_IS_N)
+        print("  (no arm reaches WR>=60%% with n>=%d IS trades)" % MIN_IS_N)
     for a_ in top3_wr60:
         slug = spec_str(a_)
         py = full_reports[slug].get("per_year", {})
