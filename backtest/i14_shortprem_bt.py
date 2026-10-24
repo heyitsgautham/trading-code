@@ -269,8 +269,13 @@ def self_check():
     later_ts = ist_to_ts(D, time(10, 0))
     call_dict = {entry_ts: Row(100.0, 105.0, 95.0, 100.0, 18000.0, 18005.0, D, entry_time, entry_ts)}
     put_dict = {entry_ts: Row(90.0, 95.0, 85.0, 90.0, 18000.0, 18005.0, D, entry_time, entry_ts)}
-    day_bars = {D: (np.array([entry_ts]), [(entry_ts, 100.0, 105.0, 95.0, 100.0,
-                                             90.0, 95.0, 85.0, 90.0, entry_time)])}
+    # exits are only searched on bars strictly AFTER entry, so both scenarios
+    # carry a quiet 15:15 bar that closes the trade at square-off
+    eod_ts = ist_to_ts(D, SQUARE_OFF)
+    eod_bar = (eod_ts, 100.0, 101.0, 99.0, 100.0, 90.0, 91.0, 89.0, 90.0, SQUARE_OFF)
+    day_bars = {D: (np.array([entry_ts, eod_ts]), [(entry_ts, 100.0, 105.0, 95.0, 100.0,
+                                                     90.0, 95.0, 85.0, 90.0, entry_time),
+                                                    eod_bar])}
     days_by_dte = {0: [D]}
     raw_a, _, _ = find_exits_for_combo(entry_time, 0, 2.0, None, call_dict, put_dict, day_bars, days_by_dte)
     # now add a LATER bar implying a completely different ATM strike (18500) - entry
@@ -279,9 +284,10 @@ def self_check():
     put_dict2 = dict(put_dict)
     call_dict2[later_ts] = Row(300.0, 310.0, 290.0, 305.0, 18500.0, 18505.0, D, time(10, 0), later_ts)
     put_dict2[later_ts] = Row(5.0, 6.0, 4.0, 5.0, 18500.0, 18505.0, D, time(10, 0), later_ts)
-    day_bars2 = {D: (np.array([entry_ts, later_ts]),
+    day_bars2 = {D: (np.array([entry_ts, later_ts, eod_ts]),
                       [(entry_ts, 100.0, 105.0, 95.0, 100.0, 90.0, 95.0, 85.0, 90.0, entry_time),
-                       (later_ts, 300.0, 310.0, 290.0, 305.0, 5.0, 6.0, 4.0, 5.0, time(10, 0))])}
+                       (later_ts, 300.0, 310.0, 290.0, 305.0, 5.0, 6.0, 4.0, 5.0, time(10, 0)),
+                       eod_bar])}
     raw_b, _, _ = find_exits_for_combo(entry_time, 0, 2.0, None, call_dict2, put_dict2, day_bars2, days_by_dte)
     check("ATM strike resolved from entry bar only (unaffected by later bar's spot/strike)",
           len(raw_a) == 1 and len(raw_b) == 1 and raw_a[0]["atm_strike"] == 18000.0
