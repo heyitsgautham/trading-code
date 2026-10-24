@@ -26,7 +26,6 @@ import ict_core as ic  # noqa: E402
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 DATA = os.path.join(ROOT, "backtest", "data")
 CACHE = os.path.join(DATA, "_cache_i25")
-os.makedirs(CACHE, exist_ok=True)
 
 # ---------------------------------------------------------------- markets
 
@@ -189,6 +188,7 @@ def load(market, sym, atr_n=14, use_cache=True, tf=1):
             v=r.get("volume", pd.Series(np.zeros(len(r)))).to_numpy()[keep],
             sess=sess[keep], sess_end=sess_end[keep]))
         d = d[np.isfinite(d.c) & np.isfinite(d.h) & np.isfinite(d.l) & (d.c > 0)]
+        os.makedirs(CACHE, exist_ok=True)
         tmp = f"{ck}.tmp{os.getpid()}"    # concurrent workers must not half-write
         d.to_parquet(tmp, index=False)
         os.replace(tmp, ck)

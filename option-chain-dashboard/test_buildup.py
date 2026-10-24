@@ -1,4 +1,7 @@
-"""Self-check for buildup classification + sample.json shape. Run: python3 test_buildup.py"""
+"""Buildup classification (mirror of index.html buildup()) + sample.json shape.
+
+Run from the repo root: `uv run pytest option-chain-dashboard`
+"""
 import json
 from pathlib import Path
 
@@ -11,7 +14,7 @@ def buildup(chg_ltp, chg_oi):
     return ""
 
 
-def demo():
+def test_buildup_quadrants_and_sample_shape():
     # Canonical 4 quadrants (must match index.html buildup()).
     assert buildup(1, 1) == "Long Buildup"
     assert buildup(-1, 1) == "Short Buildup"
@@ -30,4 +33,4 @@ def demo():
 
 
 if __name__ == "__main__":
-    demo()
+    test_buildup_quadrants_and_sample_shape()

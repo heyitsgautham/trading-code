@@ -51,7 +51,7 @@ indicator code for backtest–live parity) decides what is worth trading.
   cleaned long-only board).
 - `ALICEBLUE_API.md` — full a3 open-api protocol notes (auth checksum flow,
   endpoints, rate limits, gotchas). The definitive reference; hard-won.
-- `test_indicators.py` — run `python test_indicators.py` (12/12 must pass).
+- `test_indicators.py` — run `uv run pytest alert-system` from the repo root (12/12 must pass).
 - Machine-local (gitignored): `config.json` (credentials — see docs/SETUP.md),
   `session.json` (daily session cache), `NFO.csv`/`NSE.csv` (contract masters,
   auto-redownloaded daily), `*.log`.

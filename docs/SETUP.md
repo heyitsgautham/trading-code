@@ -79,7 +79,7 @@ python st_study.py            # supertrend filter study
 - **Extend/refresh candles** (needs a logged-in alert-system session, ~2 req/s,
   hours for full history but resumable/incremental): `python download_history.py`
 - **Refresh daily futures OI** (free NSE bhavcopy, 2024+): `python download_fo_oi.py`
-- Tests: `cd alert-system && python test_indicators.py` → must be 12/12.
+- Tests: `uv run pytest` from the repo root runs every suite on synthetic fixtures.
 
 Before writing ANY new research script, read `docs/RESEARCH-LOG.md` — the
 idea has likely been tested, and the engine helpers you need (`load_1m`,

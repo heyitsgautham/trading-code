@@ -116,7 +116,7 @@ trade signal.
 - `server.py` — Alice Blue auth, F&O universe, background scanner, HTTP server
 - `index.html` — the alert dashboard
 - `supertrend.html` — the Supertrend signal feed page
-- `test_indicators.py` — `python test_indicators.py`
+- `test_indicators.py` — `uv run pytest alert-system` from the repo root
 
 ## Notes
 

@@ -44,3 +44,20 @@ dev = [
 [tool.uv]
 # A monorepo of scripts and three servers, not an installable package.
 package = false
+
+[tool.pytest.ini_options]
+testpaths = [
+    "alert-system",
+    "buildup-scanner",
+    "news-alerts",
+    "option-chain-dashboard",
+    "backtest/tests",
+    "backtest/i25_core",
+]
+python_files = ["test_*.py"]
+addopts = "--import-mode=importlib -ra --strict-markers"
+pythonpath = ["alert-system", "news-alerts", "backtest"]
+markers = [
+    "needs_data: reads the real 1m archive under backtest/data, skipped when it is absent",
+]
+filterwarnings = ["ignore::DeprecationWarning:feedparser.*"]

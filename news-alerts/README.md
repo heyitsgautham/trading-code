@@ -46,7 +46,7 @@ cp config.example.json config.json   # gitignored — fill in:
 ```bash
 python3.11 news_alert.py --once   # one cycle (testing)
 python3.11 news_alert.py          # loop, every NEWS_POLL_SECONDS (600)
-python3.11 test_news_alert.py    # self-check, no network/key needed
+uv run pytest news-alerts         # from the repo root, no network or key needed
 ```
 
 Env knobs: `NEWS_POLL_SECONDS` (600), `NEWS_MAX_AGE_MIN` (120 — headlines older

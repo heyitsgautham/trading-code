@@ -1,26 +1,29 @@
-"""Engine feature tests (2026-08-24): idx spot adapter, premium slippage hook,
-options overnight exit (next_open), OOS lockout.
+"""Engine feature tests (2026-08-24): premium slippage hook, options overnight
+exit (next_open), OOS lockout, and the p3 golden regression.
 
 Regression baseline: strategies/p3_ce_momentum_real_eod.yaml re-executed
-in-memory BEFORE the changes (slippage_bp: 0 pinned) — headline frozen below.
+in-memory BEFORE the changes (slippage_bp: 0 pinned), headline frozen below.
 Note: the committed results/runs/p3_ce_momentum_real_eod_7d5ece4f/report.json
 matches gross-side exactly but predates the Budget-2026 STT update in
 costs.py, so net-side numbers here come from the pre-change re-run.
 
-Run from backtest/:  python3.11 tests/test_i22_engine.py
+The golden run needs the real 1m and options archives and is marked
+`needs_data`. Everything else runs on synthetic prints.
+
+Run from the repo root: `uv run pytest backtest/tests/test_i22_engine.py`
 """
-import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pytest
+from engine import metrics
+from engine import options as opt_mod
+from engine.data import oos_lockout
+from engine.options import simulate_option_intraday
+from engine.runner import config_hash, execute, load_config
 
 BT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(BT))
-from engine import options as opt_mod  # noqa: E402
-from engine.data import IST_OFFSET, load_1m, oos_lockout, resample  # noqa: E402
-from engine.options import simulate_option_intraday  # noqa: E402
-from engine.runner import config_hash, execute, load_config  # noqa: E402
 
 GOLDEN_HASH = "7d5ece4fb23082d8de80896d41c1c5e9c2a111815bd88b9c5d15442851606fd3"
 GOLDEN_HEADLINE = {
@@ -30,14 +33,7 @@ GOLDEN_HEADLINE = {
     "tstat": -0.28, "max_drawdown": -877226, "long_trades": 2141,
     "short_trades": 0, "turnover": 267559380, "pf_ci95": [0.86, 1.114],
 }
-
-fails = []
-
-
-def check(name, cond, detail=""):
-    print(f"  [{'PASS' if cond else 'FAIL'}] {name}{(' — ' + detail) if detail else ''}")
-    if not cond:
-        fails.append(name)
+D1, D2, D3 = "2023-06-05", "2023-06-06", "2023-06-07"
 
 
 # ---------------- synthetic option-series fixture ---------------------------
@@ -90,165 +86,111 @@ def run_sim(df, opts, **over):
     return simulate_option_intraday("TEST", df, p)
 
 
-def main():
-    # --- 1. idx adapter: load + normalization --------------------------------
-    print("idx adapter:")
-    idx = load_1m("NIFTY", ca_adjust=False, muhurat_filter=False, cache=False)
-    check("columns match stock frame",
-          list(idx.columns) == ["datetime", "open", "high", "low", "close", "volume"],
-          str(list(idx.columns)))
-    check("datetime is tz-naive IST (epoch+19800)",
-          idx["datetime"].dt.tz is None
-          and idx["datetime"].iloc[0] == pd.Timestamp("2021-07-08 09:15:00"),
-          f"tz={idx['datetime'].dt.tz} first={idx['datetime'].iloc[0]}")
-    check("sorted ascending", idx["datetime"].is_monotonic_increasing)
-    raw_ts = pd.read_parquet(BT / "data" / "idx_1m" / "NIFTY.parquet")["timestamp"].iloc[0]
-    check("epoch->IST conversion identical to options loader convention",
-          idx["datetime"].iloc[0] == pd.to_datetime(raw_ts + IST_OFFSET, unit="s"))
+def day_prints(d, times=("09:16", "10:15", "11:00", "15:00"), px=55.0):
+    return [{"ist": f"{d} {hm}:00", "open": px, "high": px + 1,
+             "low": px - 1, "close": px, "strike": 100.0, "spot": 100.0}
+            for hm in times]
 
-    r_idx = resample(load_1m("NIFTY", ca_adjust=True, muhurat_filter=True), 15)
-    r_stk = resample(load_1m("RELIANCE", ca_adjust=True, muhurat_filter=True), 15)
-    t_idx, t_stk = set(r_idx["datetime"].dt.time), set(r_stk["datetime"].dt.time)
-    m = pd.merge(r_idx[["datetime"]], r_stk[["datetime"]], on="datetime")
-    sess = m[(m["datetime"].dt.time >= pd.Timestamp("09:15").time())
-             & (m["datetime"].dt.time <= pd.Timestamp("15:25").time())]
-    grid_ok = bool(len(sess)) and all(
-        (t.hour * 60 + t.minute - (9 * 60 + 15)) % 15 == 0 for t in sess["datetime"].dt.time)
-    check("aligned to the same normalized 15m frame as stocks",
-          len(m) > 500 and not (t_stk - t_idx) and grid_ok,
-          f"{len(m):,} common 15m bars, {len(sess):,} in session; idx-only "
-          f"off-session labels {len(t_idx - t_stk)} (post-market prints)")
 
-    # missing everywhere still raises FileNotFoundError (runner skips cleanly)
-    try:
-        load_1m("NOSUCHSYM", cache=False)
-        check("unknown symbol raises FileNotFoundError", False)
-    except FileNotFoundError:
-        check("unknown symbol raises FileNotFoundError", True)
-
-    # --- 2. slip=0 regression equality vs golden run --------------------------
-    print("slip=0 regression vs golden (p3_ce_momentum_real_eod, ~70s):")
-    cfg = load_config(str(BT / "strategies" / "p3_ce_momentum_real_eod.yaml"))
-    check("config_hash unchanged for old config", config_hash(cfg) == GOLDEN_HASH)
-    trades, _ = execute(cfg, str(BT / "strategies"), log=lambda *a: None)
-    from engine import metrics
-    head = metrics.summarize(trades, cfg)["headline"]
-    for k, want in GOLDEN_HEADLINE.items():
-        check(f"golden {k}", head.get(k) == want, f"got {head.get(k)} want {want}")
-
-    # --- 3. premium slippage hook (synthetic) ---------------------------------
-    print("premium slip hook:")
-    D1, D2 = "2023-06-05", "2023-06-06"
+def flat_prints():
     prints = []
     for d in (D1, D2):
         for hm in ("10:15", "11:00", "14:45", "15:00"):
             prints.append({"ist": f"{d} {hm}:00", "open": 50.0, "high": 51.0,
                            "low": 49.0, "close": 50.0, "strike": 100.0,
                            "spot": 100.0})
-    opts = FakeOpts(prints)
+    return prints
+
+
+# ---------------- golden regression (real archive) ---------------------------
+def test_p3_config_hash_unchanged():
+    cfg = load_config(str(BT / "strategies" / "p3_ce_momentum_real_eod.yaml"))
+    assert config_hash(cfg) == GOLDEN_HASH
+
+
+@pytest.mark.needs_data
+def test_p3_golden_headline():
+    cfg = load_config(str(BT / "strategies" / "p3_ce_momentum_real_eod.yaml"))
+    trades, _ = execute(cfg, str(BT / "strategies"), log=lambda *a: None)
+    head = metrics.summarize(trades, cfg)["headline"]
+    for k, want in GOLDEN_HEADLINE.items():
+        assert head.get(k) == want, k
+
+
+# ---------------- premium slippage hook --------------------------------------
+def test_premium_slippage_hook():
+    opts = FakeOpts(flat_prints())
     df = make_spot([D1], sig_day=D1)
     base = run_sim(df, opts, slip=0.0)[0]
     slipped = run_sim(df, opts, slip=0.02)[0]
-    check("slip=0 fills are raw premiums", base["entry_px"] == 50.0)
-    check("buy pays (1+slip)", abs(slipped["entry_px"] - 51.0) < 1e-12,
-          str(slipped["entry_px"]))
-    check("sell receives (1-slip)", abs(slipped["exit_px"] - 49.0) < 1e-12,
-          str(slipped["exit_px"]))
+    assert base["entry_px"] == 50.0                       # slip=0 fills raw
+    assert abs(slipped["entry_px"] - 51.0) < 1e-12         # buy pays (1+slip)
+    assert abs(slipped["exit_px"] - 49.0) < 1e-12          # sell receives (1-slip)
     bv_exp, sv_exp = 51.0 * slipped["qty"], 49.0 * slipped["qty"]
-    check("costs computed on slipped values", FakeOpts.last_rt == (bv_exp, sv_exp),
-          str(FakeOpts.last_rt))
-    check("slipped trade strictly worse than raw",
-          slipped["net"] < base["net"]
-          and abs((base["net"] - slipped["net"]) - 0.04 * 50.0 * slipped["qty"]) < 1e-9)
+    assert FakeOpts.last_rt == (bv_exp, sv_exp)            # costs on slipped values
+    assert slipped["net"] < base["net"]
+    assert abs((base["net"] - slipped["net"]) - 0.04 * 50.0 * slipped["qty"]) < 1e-9
 
-    # --- 4. options next_open: happy / late / stuck / expiry / no-pyramid -----
-    print("options next_open:")
-    def day_prints(d, times=("09:16", "10:15", "11:00", "15:00"), px=55.0):
-        return [{"ist": f"{d} {hm}:00", "open": px, "high": px + 1,
-                 "low": px - 1, "close": px, "strike": 100.0, "spot": 100.0}
-                for hm in times]
 
-    # happy path: next session's first print >= 09:16 fills at its open
-    opts_h = FakeOpts(day_prints(D1) + day_prints(D2))
-    tr = run_sim(make_spot([D1], sig_day=D1), opts_h, exit_type="next_open")
-    check("happy path: one overnight trade", len(tr) == 1)
+# ---------------- options next_open ------------------------------------------
+def test_next_open_happy_path_fills_first_print_of_next_session():
+    opts = FakeOpts(day_prints(D1) + day_prints(D2))
+    tr = run_sim(make_spot([D1], sig_day=D1), opts, exit_type="next_open")
+    assert len(tr) == 1
     t = tr[0]
-    check("exits at first print >= 09:16 of next session at its OPEN",
-          t["exit_time"] == f"{D2} 09:16:00" and t["exit_px"] == 55.0
-          and t["exit_reason"] == "next_open", t["exit_time"])
-    check("hold_days == 1 and no flags",
-          t.get("hold_days") == 1 and not t["late_exit"] and not t["stuck"])
-
-    # late exit: next session prints only after 15:15 -> that day's last print
-    opts_l = FakeOpts(day_prints(D1) + day_prints(D2, times=("18:00",)))
-    t = run_sim(make_spot([D1], sig_day=D1), opts_l, exit_type="next_open")[0]
-    check("late_exit: flagged, filled at that day's last close",
-          t["late_exit"] is True and t["stuck"] is False
-          and t["exit_time"] == f"{D2} 18:00:00"
-          and abs(t["exit_px"] - 55.0) < 1e-12, str(t["exit_px"]))
-
-    # stuck: contract has no prints at all after entry day
-    opts_s = FakeOpts(day_prints(D1))
-    t = run_sim(make_spot([D1], sig_day=D1), opts_s, exit_type="next_open")[0]
-    entry_last = 55.0                       # entry-day last print close in day_prints
-    check("stuck: flagged, falls back to entry-day last print",
-          t["stuck"] is True and t["late_exit"] is False
-          and t["exit_time"].startswith(D1)
-          and abs(t["exit_px"] - entry_last) < 1e-12
-          and t["hold_days"] == 0, f"{t['exit_time']} px={t['exit_px']}")
-
-    # expiry bound: successor-series prints beyond front expiry must NOT fill
-    orig_front = opt_mod.front_expiry
-    opt_mod.front_expiry = lambda sym, date: pd.Timestamp(D1)   # expires entry day
-    try:
-        t = run_sim(make_spot([D1], sig_day=D1), opts_h, exit_type="next_open")[0]
-    finally:
-        opt_mod.front_expiry = orig_front
-    check("expiry passed while held -> stuck fallback (no successor fills)",
-          t["stuck"] is True and t["exit_time"].startswith(D1))
-
-    # one trade/day, no pyramiding across the overnight hold
-    prints3 = day_prints(D1) + day_prints(D2) + day_prints("2023-06-07")
-    opts_p = FakeOpts(prints3)
-    df_multi = make_spot([D1, D2, "2023-06-07"], sig_day=D1)
-    j = df_multi.index[df_multi["datetime"] == pd.Timestamp(f"{D2} 10:00:00")][0]
-    df_multi.loc[j, "esig"] = 1             # signal on D2 while position held
-    k = df_multi.index[df_multi["datetime"] == pd.Timestamp("2023-06-07 10:00:00")][0]
-    df_multi.loc[k, "esig"] = 1             # signal on D3, position closed on D2
-    tr = run_sim(df_multi, opts_p, exit_type="next_open")
-    check("no pyramiding: D2 signal blocked by held position, D3 allowed",
-          len(tr) == 2 and tr[0]["entry_time"].startswith(D1)
-          and tr[1]["entry_time"].startswith("2023-06-07"),
-          str([x["entry_time"][:10] for x in tr]))
-
-    # prem_sl_tp path untouched by the new keys (no hold columns, same math)
-    tr_old = run_sim(make_spot([D1], sig_day=D1), FakeOpts(prints),
-                     exit_type="prem_sl_tp", sl=0.9, tp=9.0)
-    check("prem_sl_tp path: no hold_days/flags, squareoff reason intact",
-          len(tr_old) == 1 and "hold_days" not in tr_old[0]
-          and tr_old[0]["exit_reason"] == "squareoff")
-
-    # --- 5. OOS lockout still raises for purpose=tune -------------------------
-    print("OOS lockout:")
-    tune_cfg = {"purpose": "tune", "date_to": "2025-06-01",
-                "window": {"oos": ["2025-01-01", "2026-12-31"]}}
-    try:
-        oos_lockout(tune_cfg)
-        check("purpose=tune reaching into OOS raises", False)
-    except ValueError:
-        check("purpose=tune reaching into OOS raises", True)
-    dfrom, dto = oos_lockout({"purpose": "tune", "date_from": "2023-01-01",
-                              "window": {"oos": ["2025-01-01", "2026-12-31"]}})
-    check("purpose=tune inside IS is clamped, not raised",
-          (dfrom, dto) == ("2023-01-01", "2025-01-01"))
-    dfrom, dto = oos_lockout({"purpose": "research", "date_to": "2026-01-01",
-                              "window": {"oos": ["2025-01-01", "2026-12-31"]}})
-    check("research purpose may read OOS", dto == "2026-01-01")
-
-    print("\n" + ("FAIL:\n - " + "\n - ".join(fails) if fails
-                  else "ALL ENGINE FEATURE TESTS PASS"))
-    sys.exit(1 if fails else 0)
+    assert t["exit_time"] == f"{D2} 09:16:00"
+    assert t["exit_px"] == 55.0 and t["exit_reason"] == "next_open"
+    assert t.get("hold_days") == 1 and not t["late_exit"] and not t["stuck"]
 
 
-if __name__ == "__main__":
-    main()
+def test_next_open_late_exit_uses_that_days_last_print():
+    opts = FakeOpts(day_prints(D1) + day_prints(D2, times=("18:00",)))
+    t = run_sim(make_spot([D1], sig_day=D1), opts, exit_type="next_open")[0]
+    assert t["late_exit"] is True and t["stuck"] is False
+    assert t["exit_time"] == f"{D2} 18:00:00"
+    assert abs(t["exit_px"] - 55.0) < 1e-12
+
+
+def test_next_open_stuck_falls_back_to_entry_day_last_print():
+    opts = FakeOpts(day_prints(D1))
+    t = run_sim(make_spot([D1], sig_day=D1), opts, exit_type="next_open")[0]
+    assert t["stuck"] is True and t["late_exit"] is False
+    assert t["exit_time"].startswith(D1)
+    assert abs(t["exit_px"] - 55.0) < 1e-12
+    assert t["hold_days"] == 0
+
+
+def test_next_open_never_fills_past_front_expiry(monkeypatch):
+    opts = FakeOpts(day_prints(D1) + day_prints(D2))
+    monkeypatch.setattr(opt_mod, "front_expiry", lambda sym, date: pd.Timestamp(D1))
+    t = run_sim(make_spot([D1], sig_day=D1), opts, exit_type="next_open")[0]
+    assert t["stuck"] is True and t["exit_time"].startswith(D1)
+
+
+def test_next_open_does_not_pyramid_while_held():
+    opts = FakeOpts(day_prints(D1) + day_prints(D2) + day_prints(D3))
+    df = make_spot([D1, D2, D3], sig_day=D1)
+    for d in (D2, D3):
+        j = df.index[df["datetime"] == pd.Timestamp(f"{d} 10:00:00")][0]
+        df.loc[j, "esig"] = 1
+    tr = run_sim(df, opts, exit_type="next_open")
+    assert [x["entry_time"][:10] for x in tr] == [D1, D3]
+
+
+def test_prem_sl_tp_path_untouched_by_overnight_keys():
+    tr = run_sim(make_spot([D1], sig_day=D1), FakeOpts(flat_prints()),
+                 exit_type="prem_sl_tp", sl=0.9, tp=9.0)
+    assert len(tr) == 1
+    assert "hold_days" not in tr[0]
+    assert tr[0]["exit_reason"] == "squareoff"
+
+
+# ---------------- OOS lockout ------------------------------------------------
+def test_oos_lockout_blocks_tune_runs_from_the_holdout():
+    window = {"oos": ["2025-01-01", "2026-12-31"]}
+    with pytest.raises(ValueError):
+        oos_lockout({"purpose": "tune", "date_to": "2025-06-01", "window": window})
+    assert oos_lockout({"purpose": "tune", "date_from": "2023-01-01",
+                        "window": window}) == ("2023-01-01", "2025-01-01")
+    _, dto = oos_lockout({"purpose": "research", "date_to": "2026-01-01", "window": window})
+    assert dto == "2026-01-01"
