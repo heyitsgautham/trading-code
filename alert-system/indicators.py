@@ -206,7 +206,7 @@ def supertrend_flips(
     df = df.sort_values("datetime").reset_index(drop=True)
     if tf_minutes:
         last_start = df["datetime"].iloc[-1]
-        if last_start + pd.Timedelta(minutes=tf_minutes) > pd.Timestamp.now(tz=last_start.tz):
+        if last_start + pd.Timedelta(tf_minutes, unit="min") > pd.Timestamp.now(tz=last_start.tz):
             df = df.iloc[:-1]
             if len(df) < warmup + 2:
                 return []
@@ -245,7 +245,7 @@ def supertrend_flips(
         # 15:00 — would read "14:45" and look 15 minutes delayed.
         ts = df["datetime"].iloc[i]
         if tf_minutes:
-            ts = ts + pd.Timedelta(minutes=tf_minutes)
+            ts = ts + pd.Timedelta(tf_minutes, unit="min")
         price = float(close[i])
         level = float(_st.iloc[i])
         vw = float(vwap[i]) if not np.isnan(vwap[i]) else None

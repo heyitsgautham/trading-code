@@ -241,7 +241,7 @@ def simulate_option_intraday(sym, df, p):
                     continue
                 pct = (c - entry_prem) / entry_prem
                 if pct <= -p["sl"] or pct >= p["tp"]:
-                    exit_prem, exit_ts = float(c), b + pd.Timedelta(minutes=15)
+                    exit_prem, exit_ts = float(c), b + pd.Timedelta(15, unit="min")
                     reason = "stop" if pct <= -p["sl"] else "target"
                     break
         elif p["exit_type"] == "next_open":
