@@ -38,7 +38,7 @@ with **Redirect URL = `http://127.0.0.1:9000`** and your public IP whitelisted.
 It gives an **App Key** and **App Secret Key**. Fill `config.json` (git-ignored):
 
 ```json
-{ "user_id": "185321", "app_code": "APP_KEY", "api_secret": "APP_SECRET_KEY" }
+{ "user_id": "CLIENT_ID", "app_code": "APP_KEY", "api_secret": "APP_SECRET_KEY" }
 ```
 
 (Or use env vars `ALICE_USER_ID` / `ALICE_APP_CODE` / `ALICE_API_SECRET`.)

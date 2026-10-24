@@ -38,7 +38,7 @@ All REST endpoints below are **relative to `BASE_URL`** unless a full URL is sho
    you a changing IP (home broadband / mobile), otherwise the whitelist breaks
    when your IP rotates.
 4. After Submit, **My Apps** shows two secrets:
-   - **App Key**  → this is the **`appCode`** (short, e.g. `ggL9s1SxYO`)
+   - **App Key**  → this is the **`appCode`** (short, about 10 characters)
    - **App Secret Key** → this is the **`apiSecret`** (long)
 5. **App activation may require Alice Blue admin approval** before the API
    works. A `Status: Active` row generally means it's ready.
@@ -90,9 +90,9 @@ All REST endpoints below are **relative to `BASE_URL`** unless a full URL is sho
 import hashlib, requests
 
 BASE = "https://a3.aliceblueonline.com/"
-user_id   = "185321"
-app_code  = "ggL9s1SxYO"          # App Key
-api_secret= "yyDT...long..."      # App Secret Key
+user_id   = "<client-id>"
+app_code  = "<app-key>"           # App Key
+api_secret= "<app-secret-key>"     # App Secret Key
 auth_code = "<from redirect>"     # ?authCode=... after browser login
 
 checksum = hashlib.sha256(f"{user_id}{auth_code}{api_secret}".encode()).hexdigest()
@@ -223,7 +223,7 @@ Market-data websocket: `wss://ws1.aliceblueonline.com/NorenWS/`.
 
 ```python
 from TradeMaster.TradeSync import <Client>          # see module for class name
-c = <Client>(user_id="185321", auth_code="<authCode>", secret_key="<apiSecret>")
+c = <Client>(user_id="<client-id>", auth_code="<authCode>", secret_key="<apiSecret>")
 c.get_session_id()                                    # exchanges checksum -> userSession
 # reuse a saved token instead of logging in again:
 c.get_session_id(session_id="<previous userSession>")

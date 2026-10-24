@@ -30,7 +30,7 @@ cd alert-system
 cp config.example.json config.json   # then fill in:
 ```
 
-- `user_id` — Alice Blue client ID (185321)
+- `user_id` — your Alice Blue client ID
 - `app_code` — the App Key of the "FnO Alerts" app created at
   <https://a3.aliceblueonline.com/> → Apps. **Gotcha: the key ends in a ZERO,
   not the letter O** — a wrong appcode gives the same misleading "Invalid

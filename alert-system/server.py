@@ -23,7 +23,7 @@ on a 401). A background thread continuously refreshes a shared snapshot the page
 reads instantly.
 
 Credentials (never committed) via config.json next to this file:
-    { "user_id": "185321", "app_code": "ggL9s1SxYO", "api_secret": "..." }
+    { "user_id": "<client-id>", "app_code": "<app-key>", "api_secret": "..." }
 or env: ALICE_USER_ID, ALICE_APP_CODE, ALICE_API_SECRET.
 
 Config via env: ALERT_PORT (9000), ALERT_TIMEFRAMES ("3,15"), ALERT_MIN_INTERVAL,
