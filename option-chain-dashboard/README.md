@@ -5,9 +5,26 @@ Live NSE option chain for 210 F&O stocks + 5 indices, in your browser.
 ## Run it
 
 - Install once, from the repo root: `uv sync`
-- Start: `python3 server.py`
+- Start: `uv run python option-chain-dashboard/server.py`
 - Open: http://localhost:8000
 - Stop: `Ctrl+C` in the terminal
+
+## Server API
+
+| Route | What it returns |
+|---|---|
+| `GET /api/chain?symbol=&type=&expiry=` | The NSE chain, tagged `_source` fresh, cache, stale or sample |
+| `GET /api/symbols` | Indices and F&O stocks, with a five-stock fallback when NSE is down |
+| `GET /healthz` | Liveness plus cache size and freshness |
+
+`/api/chain` answers 400 before calling NSE unless `symbol` is an NSE ticker (letters, digits, `&`, `-`), `type` is `equity` or `index`, and `expiry` is empty or looks like `30-Dec-2025`.
+
+| Env var | Default | Meaning |
+|---|---|---|
+| `OCD_PORT` | `8000` | HTTP port |
+| `OCD_CACHE_TTL` | `2` | seconds an identical request is served from memory |
+| `OCD_MIN_INTERVAL` | `0.35` | minimum seconds between NSE hits |
+| `LOG_LEVEL` | `INFO` | Python logging level |
 
 ## Controls
 

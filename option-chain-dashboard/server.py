@@ -18,7 +18,9 @@ Config via env: OCD_PORT, OCD_CACHE_TTL, OCD_MIN_INTERVAL.
 
 import http.server
 import json
+import logging
 import os
+import re
 import socketserver
 import threading
 import time
@@ -42,8 +44,11 @@ OC_REF = "https://www.nseindia.com/option-chain"
 INDICES = ["NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY", "NIFTYNXT50"]
 
 
+logger = logging.getLogger("option-chain-dashboard")
+
+
 def log(*a):
-    print(time.strftime("%H:%M:%S"), *a, flush=True)
+    logger.info(" ".join(str(x) for x in a))
 
 
 # ---- NSE session (thread-safe prime + throttle) ---------------------------
@@ -156,6 +161,42 @@ FAVICON = (
 )
 
 
+# ---- Request validation ---------------------------------------------------
+# Query values are pasted into NSE URLs, so only accept the shapes NSE uses:
+# tickers like M&M or BAJAJ-AUTO, and expiries like 30-Dec-2025.
+SYMBOL_RE = re.compile(r"^[A-Z0-9&-]{1,20}$")
+EXPIRY_RE = re.compile(r"^\d{1,2}-[A-Za-z]{3}-\d{4}$")
+KINDS = ("equity", "index")
+
+
+def parse_chain_query(query):
+    """Validate /api/chain params. Returns (symbol, kind, expiry); raises ValueError."""
+    q = parse_qs(query)
+    symbol = q.get("symbol", [""])[0].strip().upper()
+    kind = q.get("type", ["equity"])[0].strip().lower()
+    expiry = q.get("expiry", [""])[0].strip()
+    if not SYMBOL_RE.match(symbol):
+        raise ValueError("symbol must be an NSE ticker such as NIFTY or M&M")
+    if kind not in KINDS:
+        raise ValueError(f"type must be one of {', '.join(KINDS)}")
+    if expiry and not EXPIRY_RE.match(expiry):
+        raise ValueError("expiry must look like 30-Dec-2025")
+    return symbol, kind, expiry
+
+
+def health():
+    """Liveness for /healthz: how many NSE payloads are cached and how fresh."""
+    with _cache_lock:
+        ages = [time.time() - ts for ts, _ in _cache.values()]
+    return {
+        "status": "ok",
+        "service": "option-chain-dashboard",
+        "curlCffi": _HAVE_CURL_CFFI,
+        "cachedKeys": len(ages),
+        "newestCacheAgeSeconds": round(min(ages), 1) if ages else None,
+    }
+
+
 class Handler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **k):
         super().__init__(*a, directory=str(HERE), **k)
@@ -196,16 +237,20 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 )
             return
 
+        if path == "/healthz":
+            return self._json(health())
+
         if path == "/api/chain":
-            q = parse_qs(urlparse(self.path).query)
-            symbol = q.get("symbol", [""])[0].upper()
-            kind = q.get("type", ["equity"])[0]
-            expiry = q.get("expiry", [""])[0]
+            try:
+                symbol, kind, expiry = parse_chain_query(urlparse(self.path).query)
+            except ValueError as e:
+                return self._json({"error": str(e)}, 400)
             key = f"chain:{symbol}:{kind}:{expiry}"
             try:
                 data, src = cached(key, CACHE_TTL, lambda: fetch_chain(symbol, kind, expiry))
                 self._json(data, source=src)
             except Exception as e:
+                logger.warning("chain fetch failed for %s: %s", key, e)
                 sample = HERE / "sample.json"
                 if sample.exists():
                     d = json.loads(sample.read_text())
@@ -224,6 +269,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    logging.basicConfig(
+        level=os.environ.get("LOG_LEVEL", "INFO").upper(),
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+    )
     if not _HAVE_CURL_CFFI:
         log("WARNING: curl_cffi missing -> live data disabled. pip install curl_cffi")
     socketserver.ThreadingTCPServer.allow_reuse_address = True
