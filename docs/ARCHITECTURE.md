@@ -42,10 +42,12 @@ indicator code for backtest–live parity) decides what is worth trading.
   `supertrend_flips()` (raw flips + ADX≥20/2-bar-confirm cleaning, `pending`
   handling so history only stores settled values). **The backtest engine
   imports this file — keep it pure and in sync with live.**
-- `server.py` — Alice Blue a3 OAuth login, F&O universe from contract masters,
-  background scanner thread (~2 req/s throttle, 1m fetch → local resample to
-  3m/15m), HTTP server + JSON APIs, appends settled flips to
-  `signals_history.jsonl`.
+- `aliceblue.py` — Alice Blue a3 client: credentials, OAuth checksum exchange,
+  daily session cache, throttled 1m chart history, F&O universe from contract
+  masters. Read-only; it never places orders.
+- `server.py` — background scanner thread (~2 req/s throttle, 1m fetch → local
+  resample to 3m/15m), HTTP server + JSON APIs, `/healthz`, appends settled
+  flips to `signals_history.jsonl`.
 - UIs: `index.html` (4-cond alert board), `supertrend.html` (`/supertrend`,
   RAW ungated flip monitor), `supertrend_clean.html` (`/supertrend/clean`,
   cleaned long-only board).

@@ -67,7 +67,8 @@ Windows: `taskkill /F /IM python.exe` (or find the PID via
 
 ## 4. Backtesting
 
-Data is already in the repo (`backtest/data/1m/`, 211 symbols, 2022-01→2026-07).
+The `trading-code` copy of this repo ships without `backtest/data/` and `backtest/results/` (several GB).
+Restore them from the capture machine or rebuild them with `backtest/scripts/` (see `docs/DATA-INVENTORY.md`) before running research scripts.
 Scripts run directly, e.g.:
 
 ```bash
@@ -90,8 +91,8 @@ idea has likely been tested, and the engine helpers you need (`load_1m`,
 | In git (portable) | Machine-local (recreated) |
 |---|---|
 | All code, all docs | `config.json`, `session.json` (secrets/cache) |
-| `backtest/data/` 1m archive + OI | `NFO.csv`/`NSE.csv` (auto-downloaded daily) |
-| `backtest/results/` all verdict data | `*.log`, `__pycache__` |
+| `backtest/data/` 1m archive + OI (not in `trading-code`) | `NFO.csv`/`NSE.csv` (auto-downloaded daily) |
+| `backtest/results/` all verdict data (not in `trading-code`) | `*.log`, `__pycache__` |
 | `signals_history.jsonl` (flywheel) | `.claude/settings.local.json` |
 | `buildup-scanner/history/` snapshots | |
 
