@@ -250,3 +250,13 @@ def test_scan_loop_drops_to_login_on_expired_session(srv, monkeypatch):
     with pytest.raises(Done):
         srv.scan_loop()
     assert cleared and srv.STATE["needsLogin"] is True and "log in again" in srv.STATE["error"]
+
+
+def test_every_response_carries_a_request_id(served):
+    """common.logging_setup binds one id per request and echoes it back."""
+    req = urllib.request.Request(served + "/healthz", headers={"X-Request-ID": "probe-7"})
+    with urllib.request.urlopen(req, timeout=5) as r:
+        assert r.headers["X-Request-ID"] == "probe-7"
+    with urllib.request.urlopen(served + "/healthz", timeout=5) as r:
+        rid = r.headers["X-Request-ID"]
+    assert rid and rid != "probe-7" and len(rid) == 16

@@ -38,11 +38,14 @@ import logging
 import os
 import re
 import socketserver
+import sys
 import threading
 import time
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+# The repo root holds common/, shared by every live service.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from aliceblue import (
     MIN_INTERVAL,
     AuthError,
@@ -57,6 +60,8 @@ from aliceblue import (
     login_url,
     save_session,
 )
+from common.logging_setup import RequestContextMixin  # noqa: E402
+from common.logging_setup import configure as configure_logging  # noqa: E402
 from indicators import IndicatorConfig, analyze, supertrend_flips
 
 HERE = Path(__file__).parent
@@ -334,7 +339,7 @@ def calendar_events_cached(days=60):
         return _cal_cache["events"], _cal_cache["ts"]
 
 
-class Handler(http.server.SimpleHTTPRequestHandler):
+class Handler(RequestContextMixin, http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **k):
         super().__init__(*a, directory=str(HERE), **k)
 
@@ -430,10 +435,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    logging.basicConfig(
-        level=os.environ.get("LOG_LEVEL", "INFO").upper(),
-        format="%(asctime)s %(levelname)s %(name)s %(message)s",
-    )
+    configure_logging("alert-system")
     _load_logged_keys()
     threading.Thread(target=scan_loop, daemon=True).start()
     socketserver.ThreadingTCPServer.allow_reuse_address = True
