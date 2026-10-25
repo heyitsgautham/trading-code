@@ -65,15 +65,20 @@ def simulate_symbol(sym, front, nxt, perp, T, T_exit, roll, dte_min, direction, 
             continue
 
         hop = pos["hops"][-1]
-        same = f_name[i] == hop["contract"]
-        if not same:
-            # contract fell out of front coverage without our settlement/roll
-            # branch catching it - should not happen given continuous
-            # listing (asserted in load_universe); drop the dangling trade.
+        if f_name[i] == hop["contract"]:
+            dte_now, ab_now, close_now = f_dte[i], f_ab[i], f_close[i]
+        elif n_name[i] == hop["contract"]:
+            # rolled into the next quarter while the old front still prints:
+            # the position now lives in the next series until that contract
+            # becomes the front
+            dte_now, ab_now, close_now = n_dte[i], n_ab[i], n_close[i]
+        else:
+            # contract fell out of front and next coverage without our
+            # settlement/roll branch catching it - should not happen given
+            # continuous listing (asserted in load_universe); drop the
+            # dangling trade.
             pos = None
             continue
-
-        dte_now, ab_now, close_now = f_dte[i], f_ab[i], f_close[i]
 
         # 1) settlement - hold to contractual expiry, basis forced to 0
         if dte_now <= 1e-9:
@@ -93,7 +98,8 @@ def simulate_symbol(sym, front, nxt, perp, T, T_exit, roll, dte_min, direction, 
 
         # 3) roll, ROLL=on cells only
         if roll and dte_now <= ROLL_CUTOFF_DAYS:
-            can_roll = (isinstance(n_name[i], str) and n_dte[i] > 0
+            can_roll = (isinstance(n_name[i], str) and n_name[i] != hop["contract"]
+                        and n_dte[i] > 0
                         and not np.isnan(n_ab[i]) and fires(n_ab[i]))
             if can_roll:
                 hop["q1"] = close_now
