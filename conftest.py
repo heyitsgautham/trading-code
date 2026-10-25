@@ -18,7 +18,8 @@ import pandas as pd
 import pytest
 
 ROOT = Path(__file__).resolve().parent
-REAL_ARCHIVE = ROOT / "backtest" / "data" / "1m"
+BT_DIR = ROOT / "backtest"
+REAL_ARCHIVE = BT_DIR / "data" / "1m"
 
 NSE_SESSION = ("09:15", "15:29")
 
@@ -173,6 +174,29 @@ def load_by_path(name, path):
 @pytest.fixture
 def load_module():
     return load_by_path
+
+
+def load_legacy(name, path):
+    """Import a research script that does `from backtest import ...`.
+
+    Those scripts mean backtest/backtest.py, the module beside them. Under
+    pytest the repo root is on sys.path, where `backtest` is the folder, so
+    the legacy module stands in for the duration of the import only.
+    """
+    saved = sys.modules.get("backtest")
+    sys.modules["backtest"] = load_by_path("legacy_backtest_for_import", BT_DIR / "backtest.py")
+    try:
+        return load_by_path(name, path)
+    finally:
+        if saved is None:
+            sys.modules.pop("backtest", None)
+        else:
+            sys.modules["backtest"] = saved
+
+
+@pytest.fixture(scope="session")
+def legacy_module():
+    return load_legacy
 
 
 @pytest.fixture

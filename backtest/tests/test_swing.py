@@ -3,41 +3,20 @@
 Run from the repo root: `uv run pytest backtest/tests/test_swing.py`
 """
 
-import importlib.util
-import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
-BT = Path(__file__).resolve().parents[1]
+swing = None  # set by _load_swing before any test runs
 
 
-def _load_swing():
-    """swing.py does `from backtest import ...`, meaning backtest.py beside it.
+@pytest.fixture(autouse=True, scope="module")
+def _load_swing(legacy_module):
+    global swing
+    swing = legacy_module("swing_under_test", Path(__file__).resolve().parents[1] / "swing.py")
 
-    Under pytest the repo root is on sys.path, where `backtest` is the folder,
-    so the legacy module is put in place for the duration of the import.
-    """
-    saved = sys.modules.get("backtest")
-    spec = importlib.util.spec_from_file_location("backtest", BT / "backtest.py")
-    legacy = importlib.util.module_from_spec(spec)
-    sys.modules["backtest"] = legacy
-    try:
-        spec.loader.exec_module(legacy)
-        spec = importlib.util.spec_from_file_location("swing_under_test", BT / "swing.py")
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-    finally:
-        if saved is None:
-            sys.modules.pop("backtest", None)
-        else:
-            sys.modules["backtest"] = saved
-    return mod
-
-
-swing = _load_swing()
 
 P = {"entry": "open", "max_hold": 20, "sl": 0.02, "tp": 0.04, "trail": 0.03}
 
