@@ -94,15 +94,26 @@ Without the archive the dashboards and the test suite work, and the research scr
 ## Test
 
 ```bash
-uv run pytest                          # every suite, about 15 seconds
+uv run pytest                          # every suite, about 40 seconds
 uv run pytest --cov                    # with coverage and the fail_under gate
 uv run ruff check . && uv run ruff format --check .
 uv run mypy
 ```
 
+| Where | What it covers |
+|---|---|
+| `alert-system/`, `buildup-scanner/`, `news-alerts/`, `option-chain-dashboard/` | Each live system's parsing, validation and HTTP handlers, next to its code |
+| `backtest/tests/test_engine_*.py` | The engine: costs, data layer, simulators, options, runner, walk-forward, web UI |
+| `backtest/tests/test_signal_*.py` | Each engine signal, checked bar for bar against the study script it ports |
+| `backtest/tests/test_*.py` (the rest) | The research studies and their shared libraries, on hand-built or synthetic bars |
+| `backtest/i23_core/`, `backtest/i25_core/` | The crypto and FX sweep harnesses |
+
 Tests never touch the network.
 `conftest.py` blocks any socket past loopback and every `curl_cffi` request, builds a small synthetic NSE archive for the data-layer and engine tests, and serves each dashboard on a loopback port for its HTTP tests.
 One golden-regression test needs the real archive and skips without it.
+`test_strategy_configs.py` runs the signal of every committed strategy YAML with that YAML's own params.
+`test_prereg_yaml_generators.py` fails if a locked I22 grid drifts from the script that generated it.
+NumPy's generic-timedelta deprecation is an error under pytest, so code that would break on the next NumPy fails here first.
 
 CI runs lint, mypy, pytest with coverage on Python 3.11 and 3.12, `pip-audit` on the locked tree and `gitleaks` on the full history, on every push and pull request.
 

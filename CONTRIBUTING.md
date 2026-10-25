@@ -31,6 +31,8 @@ Raise it when you add tests, never lower it to get a change through.
 - Never read the real 1-minute archive. Use the `synthetic_archive` fixture or build a small frame with the `synth` fixture.
   If a check only makes sense on real data, mark it `@pytest.mark.needs_data` and it will skip in CI.
 - For a server, load it with the `load_module` fixture (three components ship a `server.py`) and drive its handler on a `127.0.0.1:0` socket.
+- For a research script that does `from backtest import ...`, load it with the `legacy_module` fixture, which stands `backtest/backtest.py` in for that import.
+- When an engine signal ports a study script, add a test that runs both on the same synthetic bars and compares them bar for bar, as `backtest/tests/test_signal_fourcond.py` does.
 - A bug fix lands with a test that fails without the fix.
 
 ## Code layout
