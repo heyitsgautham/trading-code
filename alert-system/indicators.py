@@ -23,9 +23,52 @@ tuned to match the indicator settings on the user's Alice Blue chart.
 """
 
 from dataclasses import dataclass
+from typing import Literal, NotRequired, TypedDict
 
 import numpy as np
 import pandas as pd
+
+
+class FlipEvent(TypedDict):
+    """One Supertrend reversal on a closed candle, as the /supertrend feed serves it."""
+
+    time: str  # candle CLOSE time, ISO
+    epoch: float
+    side: Literal["BUY", "SELL"]
+    price: float
+    level: float  # Supertrend stop level at the flip
+    vwap: float | None
+    aboveVwap: bool
+    volRatio: float | None
+    volConfirm: bool
+    adx: float | None
+    adxOk: bool
+    persisted: bool
+    pending: bool  # BUY too new to judge persistence; not logged until settled
+    confirmBars: int
+    gapPct: float | None
+    confirmed: bool
+
+
+class Analysis(TypedDict):
+    """analyze() verdict for the latest closed candle."""
+
+    signal: Literal["BUY", "SELL", "NEUTRAL", "NODATA"]
+    candles: int
+    buy: NotRequired[dict[str, bool]]
+    sell: NotRequired[dict[str, bool]]
+    buyCount: NotRequired[int]
+    sellCount: NotRequired[int]
+    freshCross: NotRequired[bool]
+    close: NotRequired[float]
+    vwap: NotRequired[float]
+    macUpper: NotRequired[float]
+    macLower: NotRequired[float]
+    macd: NotRequired[float]
+    hist: NotRequired[float]
+    volume: NotRequired[int]
+    volRef: NotRequired[int | None]
+    candleTime: NotRequired[str]
 
 
 @dataclass
@@ -163,7 +206,7 @@ def supertrend_flips(
     di_len: int = 14,
     adx_thr: float = 20.0,
     confirm_bars: int = 2,
-) -> list:
+) -> list[FlipEvent]:
     """Confirmed Supertrend reversal events, oldest -> newest, with signal cleaning.
 
     Long-only board. Each event is a raw ST flip; the BUY (entry) additionally
@@ -221,11 +264,11 @@ def supertrend_flips(
     adx_series = adx(df, di_len, adx_len).to_numpy()
 
     last = len(df) - 1
-    out = []
+    out: list[FlipEvent] = []
     for i in range(max(warmup, 1), len(df)):
         if d[i] == d[i - 1]:
             continue
-        side = "BUY" if d[i] == -1 else "SELL"
+        side: Literal["BUY", "SELL"] = "BUY" if d[i] == -1 else "SELL"
 
         if side == "BUY":
             # cleaned entry gate: ADX at the flip bar AND the up-flip must PERSIST
@@ -280,7 +323,7 @@ def supertrend_flips(
     return out
 
 
-def analyze(df: pd.DataFrame, cfg: IndicatorConfig | None = None) -> dict:
+def analyze(df: pd.DataFrame, cfg: IndicatorConfig | None = None) -> Analysis:
     """Compute indicators on the latest closed candle and classify BUY/SELL.
 
     Returns a dict with the signal, the per-condition booleans, and the raw
@@ -328,6 +371,7 @@ def analyze(df: pd.DataFrame, cfg: IndicatorConfig | None = None) -> dict:
         "volume": vol < vref if not np.isnan(vref) else False,
     }
 
+    signal: Literal["BUY", "SELL", "NEUTRAL"]
     if all(buy.values()):
         signal = "BUY"
     elif all(sell.values()):
