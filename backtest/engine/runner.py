@@ -4,6 +4,7 @@ import hashlib
 import json
 import logging
 import time
+from collections.abc import Callable
 from datetime import datetime
 from datetime import time as dtime
 from pathlib import Path
@@ -18,6 +19,7 @@ from .data import RUNS_DIR, load_1m, oos_lockout, resample, universe
 from .report import render_html
 from .schema import validate_config
 from .signals import load_signal
+from .types import DataStamp
 
 logger = logging.getLogger("engine")
 
@@ -106,7 +108,9 @@ def _prepare(df, sigs, cfg):
     return df.reset_index(drop=True)
 
 
-def execute(cfg, config_dir, log=None):
+def execute(
+    cfg: dict, config_dir: str | Path, log: Callable[[str], None] | None = None
+) -> tuple[pd.DataFrame, DataStamp]:
     """Run one resolved config in-memory -> (trades_df, data_stamp).
     No registry, no report — run() and walkforward both build on this."""
     from .sim import simulate_flip_close, simulate_intraday, simulate_next_open
@@ -230,7 +234,7 @@ def execute(cfg, config_dir, log=None):
     from .data import CA_PATH
 
     ca_sha = hashlib.sha256(CA_PATH.read_bytes()).hexdigest()[:12]
-    data_stamp = {
+    data_stamp: DataStamp = {
         "data_dir": "data/1m",
         "symbols_loaded": n_loaded,
         "symbols_skipped": skipped,
@@ -242,7 +246,9 @@ def execute(cfg, config_dir, log=None):
     return pd.DataFrame(all_trades), data_stamp
 
 
-def run(config_path, force=False, log=None):
+def run(
+    config_path: str | Path, force: bool = False, log: Callable[[str], None] | None = None
+) -> dict | None:
     log = log or logger.info
     cfg = load_config(config_path)
     name = cfg["name"]

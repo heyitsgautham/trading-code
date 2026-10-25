@@ -25,6 +25,7 @@ from collections import OrderedDict
 import pandas as pd
 
 from .data import HERE
+from .types import Trade
 
 OPT_DIR = HERE / "data" / "dhan_options_1m"
 BHAV_DIR = HERE / "data" / "bhav_full"
@@ -181,7 +182,7 @@ def _overnight_exit(sym, opts, strike, side, entry_date, day_path):
     return float(r["close"]), pd.Timestamp(r["ist"]), "late_exit", True, False
 
 
-def simulate_option_intraday(sym, df, p):
+def simulate_option_intraday(sym, df, p) -> list[Trade]:
     """Spot esig on closed 15m bar i -> buy the option at bar i+1's first
     minute (real 1m open), exit on premium sl/tp checked at 15m closes of the
     tracked contract, square off at the 15:15 bar (first trade >= 15:15, else
@@ -204,7 +205,8 @@ def simulate_option_intraday(sym, df, p):
     sq_time = p["sq_time"]
     slip = float(p.get("slip") or 0.0)
 
-    trades, used, skipped = [], set(), 0
+    trades: list[Trade] = []
+    used, skipped = set(), 0
     busy_until = None  # date a held overnight position blocks re-entry
     for i in range(1, len(df)):
         if esig[i - 1] != 1 or dates[i] != dates[i - 1] or dates[i] in used:
@@ -255,11 +257,12 @@ def simulate_option_intraday(sym, df, p):
             else:  # thin series: last print
                 exit_prem, exit_ts = float(path["close"].iloc[-1]), path["ist"].iloc[-1]
             reason = "squareoff" if reason == "eod" else reason
+        assert exit_prem is not None and exit_ts is not None  # every branch above sets both
         entry_fill, exit_fill = entry_prem * (1 + slip), exit_prem * (1 - slip)
         bv, sv = entry_fill * lot, exit_fill * lot
         gross = sv - bv
         costs = p["rt_costs"](bv, sv)
-        trade = {
+        trade: Trade = {
             "symbol": sym,
             "dir": "LONG",
             "opt_side": side,

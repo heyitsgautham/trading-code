@@ -14,13 +14,15 @@ downstream (the old scripts rounded at record time — the parity harness
 replicates that).
 """
 
+from .types import Trade
 
-def simulate_intraday(sym, df, p):
+
+def simulate_intraday(sym, df, p) -> list[Trade]:
     """Port of backtest.py simulate_symbol. p keys:
     exit_type eod|flip|sl_tp|trail, estart, cutoff, sq_time, sl, tp, trail,
     slip, notional, max_per_day, fill_costs(value, is_buy).
     """
-    trades = []
+    trades: list[Trade] = []
     variant = p["exit_type"]
     fill_costs = p["fill_costs"]
     estart, cutoff, sq_time = p["estart"], p["cutoff"], p["sq_time"]
@@ -111,7 +113,7 @@ def simulate_intraday(sym, df, p):
     return trades
 
 
-def simulate_flip_close(sym, df, p):
+def simulate_flip_close(sym, df, p) -> list[Trade]:
     """Port of st_clean_bt.py / st_study.py: long-only flip-to-flip, entry at
     the CLOSE of the confirmed BUY-flip bar, exit at the CLOSE of the SELL-flip
     bar (the old studies' entry-at-close convention, kept as-is for
@@ -123,7 +125,8 @@ def simulate_flip_close(sym, df, p):
     close = df["close"].to_numpy(dtype=float)
     dt = df["datetime"]
     slip, notional, rt_costs = p["slip"], p["notional"], p["rt_costs"]
-    trades, pos = [], None
+    trades: list[Trade] = []
+    pos = None
     for i in range(len(df)):
         if pos is None:
             if esig[i] == 1:
@@ -158,7 +161,7 @@ def simulate_flip_close(sym, df, p):
     return trades
 
 
-def simulate_next_open(sym, df, p):
+def simulate_next_open(sym, df, p) -> list[Trade]:
     """Port of st_overnight_bt.py / overnight_bt.py: signal on closed bar i ->
     enter at bar i+1 open -> exit at next trading day's first bar open.
     One trade per signal date; the date is consumed only on a successful fill.
@@ -173,7 +176,7 @@ def simulate_next_open(sym, df, p):
     dates = dt.dt.date.to_numpy()
     times = dt.dt.time.to_numpy()
 
-    day_first = {}
+    day_first: dict = {}
     for i in range(n):
         day_first.setdefault(dates[i], i)
     days_sorted = sorted(day_first)
@@ -183,7 +186,8 @@ def simulate_next_open(sym, df, p):
     rt_costs = p["rt_costs"]
     window = p.get("entry_window")
 
-    trades, used = [], set()
+    trades: list[Trade] = []
+    used = set()
     for i in range(n - 1):
         if esig[i] != 1:  # long-only loop (house rule 4;
             continue  # no old script shorted overnight)
