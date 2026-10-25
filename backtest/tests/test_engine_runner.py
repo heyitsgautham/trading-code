@@ -107,13 +107,21 @@ def test_prepare_masks_shorts_warmup_and_dates():
     [
         ({"exit": {"type": "eod"}}, "per-fill cost route"),
         ({"exit": {"type": "next_open"}, "costs": {"route": "intraday_equity"}}, "roundtrip"),
-        ({"exit": {"type": "teleport"}}, "unknown exit type"),
         ({"instrument": {"type": "option"}}, "options_premium"),
     ],
 )
 def test_execute_rejects_incoherent_configs(engine_env, extra, match):
     cfg = runner.load_config(write_config(engine_env, **extra))
     with pytest.raises(ValueError, match=match):
+        runner.execute(cfg, engine_env, log=lambda *a: None)
+
+
+def test_execute_still_guards_configs_built_in_memory(engine_env):
+    # load_config rejects an unknown exit type; execute() keeps its own check
+    # for configs that walk-forward builds by editing a loaded dict
+    cfg = runner.load_config(write_config(engine_env))
+    cfg["exit"]["type"] = "teleport"
+    with pytest.raises(ValueError, match="unknown exit type"):
         runner.execute(cfg, engine_env, log=lambda *a: None)
 
 

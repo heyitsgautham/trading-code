@@ -15,6 +15,7 @@ from . import costs as costs_mod
 from . import metrics, registry
 from .data import RUNS_DIR, load_1m, oos_lockout, resample, universe
 from .report import render_html
+from .schema import validate_config
 from .signals import load_signal
 
 DEFAULTS = {
@@ -59,6 +60,7 @@ def load_config(path):
     merged = _merge(DEFAULTS, cfg)
     if "warmup" in cfg:  # replace, don't merge — {bars: N} must not
         merged["warmup"] = cfg["warmup"]  # inherit the default {days: 30}
+    validate_config(merged)  # typed check only; the dict itself is returned
     return merged
 
 

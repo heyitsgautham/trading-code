@@ -35,6 +35,7 @@ from . import metrics, registry
 from .data import RUNS_DIR
 from .report import render_html
 from .runner import execute, load_config
+from .schema import validate_wf_config
 
 GRID_WARN = 16
 
@@ -67,6 +68,7 @@ def _metric(trades, name):
 
 def run_wf(wf_path, force=False, log=print):
     wf = yaml.safe_load(Path(wf_path).read_text())
+    validate_wf_config(wf)
     name = wf["name"]
     base_path = (Path(wf_path).resolve().parent / wf["base"]).resolve()
     base = load_config(base_path)  # selection only reads train slices;
