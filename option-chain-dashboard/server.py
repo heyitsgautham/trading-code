@@ -25,6 +25,7 @@ import socketserver
 import threading
 import time
 from pathlib import Path
+from typing import Literal, NamedTuple
 from urllib.parse import parse_qs, urlparse
 
 try:
@@ -169,8 +170,16 @@ EXPIRY_RE = re.compile(r"^\d{1,2}-[A-Za-z]{3}-\d{4}$")
 KINDS = ("equity", "index")
 
 
-def parse_chain_query(query):
-    """Validate /api/chain params. Returns (symbol, kind, expiry); raises ValueError."""
+class ChainQuery(NamedTuple):
+    """A validated /api/chain request."""
+
+    symbol: str  # NSE ticker, upper-cased
+    kind: Literal["equity", "index"]
+    expiry: str  # "" = nearest listed expiry
+
+
+def parse_chain_query(query: str) -> ChainQuery:
+    """Validate /api/chain params; raises ValueError naming the bad one."""
     q = parse_qs(query)
     symbol = q.get("symbol", [""])[0].strip().upper()
     kind = q.get("type", ["equity"])[0].strip().lower()
@@ -181,7 +190,7 @@ def parse_chain_query(query):
         raise ValueError(f"type must be one of {', '.join(KINDS)}")
     if expiry and not EXPIRY_RE.match(expiry):
         raise ValueError("expiry must look like 30-Dec-2025")
-    return symbol, kind, expiry
+    return ChainQuery(symbol, kind, expiry)  # type: ignore[arg-type]  # kind checked above
 
 
 def health():

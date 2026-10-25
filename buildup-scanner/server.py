@@ -40,6 +40,7 @@ import socketserver
 import threading
 import time
 from pathlib import Path
+from typing import NotRequired, TypedDict
 from urllib.parse import parse_qs, urlparse
 
 try:
@@ -64,6 +65,40 @@ OI_SPURTS = "https://www.nseindia.com/api/live-analysis-oi-spurts-underlyings"
 BHAV = "https://archives.nseindia.com/products/content/sec_bhavdata_full_{d}.csv"
 # indices appear in the OI feed too; this is a STOCK scanner, so drop them
 INDICES = {"NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY", "NIFTYNXT50", "NIFTYIT"}
+
+
+# ---- Records -------------------------------------------------------------
+class BuildupRow(TypedDict):
+    """One stock in the scan table, as /api/scan serves it."""
+
+    symbol: str
+    spot: float | None  # live LTP from the OI-spurts feed
+    prevClose: float | None  # from the latest security bhavcopy
+    spotChg: float | None  # % vs prevClose, 2 dp
+    volume: float | None  # F&O volume
+    oiChg: float | None  # total F&O OI change
+    signal: str  # buildup quadrant, "" when an axis did not move
+    reversal: NotRequired[str]  # "BUY" | "SELL" | ""
+    revStars: NotRequired[int]  # 0-3
+
+
+class SpurtRecord(TypedDict, total=False):
+    """The fields this scanner reads from NSE's live-analysis-oi-spurts feed."""
+
+    symbol: str
+    underlyingValue: float
+    changeInOI: float
+    volume: float
+
+
+class ScanState(TypedDict):
+    """Scan progress, served as /api/scan meta and summarised by /healthz."""
+
+    cycle: int
+    count: int
+    updated: float | None
+    prevAsOf: str | None
+    error: str | None
 
 
 logger = logging.getLogger("buildup-scanner")
@@ -123,7 +158,7 @@ def nse_get(url, referer=OC_REF, accept="application/json, text/plain, */*"):
 
 
 # ---- Buildup classification ------------------------------------------------
-def classify(spot_chg, oi_chg):
+def classify(spot_chg: float | None, oi_chg: float | None) -> str:
     """4-quadrant buildup from spot price change vs total OI change."""
     if spot_chg is None or oi_chg is None:
         return ""
@@ -174,7 +209,7 @@ def load_prev_close():
 
 
 # ---- Live OI + spot (one bulk call) ---------------------------------------
-def fetch_oi_spurts():
+def fetch_oi_spurts() -> list[SpurtRecord]:
     """[{symbol, changeInOI, underlyingValue}, ...] for all F&O underlyings."""
     data = json.loads(nse_get(OI_SPURTS, referer=HOME)).get("data", [])
     out = []
@@ -187,8 +222,10 @@ def fetch_oi_spurts():
 
 # ---- Background scanner (fills the shared snapshot) ------------------------
 _snap_lock = threading.Lock()
-SNAPSHOT: list[dict] = []  # list of row dicts
-STATE = {"cycle": 0, "count": 0, "updated": None, "prevAsOf": None, "error": None}
+
+
+SNAPSHOT: list[BuildupRow] = []
+STATE: ScanState = {"cycle": 0, "count": 0, "updated": None, "prevAsOf": None, "error": None}
 
 
 # ---- Intraday history (record every cycle -> replay by time) ---------------
@@ -204,7 +241,7 @@ def _hist_file(day):
     return HIST_DIR / f"history-{day}.jsonl"
 
 
-def _hist_row(r):
+def _hist_row(r: BuildupRow) -> dict:
     """Only the displayed fields (prevClose is a constant baseline -> dropped)."""
     return {
         "symbol": r["symbol"],
@@ -338,9 +375,9 @@ def compute_reversal(sym):
     return "", 0
 
 
-def build_rows(prev, spurts):
+def build_rows(prev: dict[str, float], spurts: list[SpurtRecord]) -> list[BuildupRow]:
     """Join prev-close with the live OI-spurts feed into classified table rows."""
-    rows = []
+    rows: list[BuildupRow] = []
     for r in spurts:
         sym = r["symbol"]
         spot = r.get("underlyingValue")
@@ -361,7 +398,7 @@ def build_rows(prev, spurts):
     return rows
 
 
-def scan_once(now=None):
+def scan_once(now: float | None = None) -> list[BuildupRow]:
     """One refresh: fetch, classify, score reversals, publish, record history."""
     prev, asof = load_prev_close()
     rows = build_rows(prev, fetch_oi_spurts())
@@ -374,11 +411,13 @@ def scan_once(now=None):
     with _snap_lock:
         SNAPSHOT[:] = rows
         STATE.update(
-            cycle=STATE["cycle"] + 1,
-            count=len(rows),
-            updated=now,
-            prevAsOf=asof,
-            error=None,
+            {
+                "cycle": STATE["cycle"] + 1,
+                "count": len(rows),
+                "updated": now,
+                "prevAsOf": asof,
+                "error": None,
+            }
         )
     record_history(now, rows)
     log(f"cycle {STATE['cycle']}: {len(rows)} stocks (prev close {asof})")
