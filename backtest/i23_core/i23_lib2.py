@@ -63,7 +63,9 @@ def sig_fundz(df, fund_settlements, L, Z, maxh):
     sd = f.rolling(180).std()
     z = (roll_mean - mu) / sd
     z_d = z.groupby(z.index.normalize()).last()
-    zd = z_d.reindex(pd.to_datetime(df["datetime"]).dt.normalize()).bfill().fillna(0.0).to_numpy()
+    # A day without a z (warmup, or no settlements that day) carries the last
+    # known value forward. Back-filling it would read a later settlement.
+    zd = z_d.reindex(pd.to_datetime(df["datetime"]).dt.normalize()).ffill().fillna(0.0).to_numpy()
     out = np.zeros(len(df))
     texit_dates = []
     st = 0
