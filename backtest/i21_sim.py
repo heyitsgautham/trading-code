@@ -87,8 +87,8 @@ def _walk_bracket(sd, jday, direc, sl, tp, cap):
             i = int(np.argmax(tgt))
             gap = (so[i] >= tp) if direc == 1 else (so[i] <= tp)
             return k, a + i, (so[i] if gap else tp), "tp"
-    xb = sd.day_first[end_day]
-    return end_day, xb, sd.c[sd.day_last[end_day]], "eod"
+    xb = sd.day_last[end_day]
+    return end_day, xb, sd.c[xb], "eod"
 
 
 def _walk_chandelier(sd, jday, direc, cap):
@@ -122,7 +122,8 @@ def _walk_chandelier(sd, jday, direc, cap):
             i = int(np.argmax(hit))
             gap = (so[i] <= lvl) if direc == 1 else (so[i] >= lvl)
             return k, a + i, (so[i] if gap else lvl), "trail"
-    return end_day, sd.day_first[end_day], sd.c[sd.day_last[end_day]], "eod"
+    xb = sd.day_last[end_day]
+    return end_day, xb, sd.c[xb], "eod"
 
 
 def run_stream(sd, sig_rows, exit_spec, direc):
