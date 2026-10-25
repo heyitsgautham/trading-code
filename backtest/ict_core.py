@@ -4,8 +4,7 @@ Everything here is strictly non-repainting: a value at index i uses only bars <=
 Swing points are the one exception and they carry an explicit confirmation lag (see
 `swings`) -- callers must use the confirmed-at index, never the swing's own index.
 
-Shared by the discovery script (ict_mtf_bt.py) and the engine signal fn
-(strategies/signals/ict_mtf.py).
+Used by the discovery script ict_mtf_bt.py.
 """
 import heapq
 
@@ -29,7 +28,8 @@ def swings(h, l, k):
 
     Returns (sh_idx, sh_px, sl_idx, sl_px) where *_idx are the bar indices of the
     swing itself. The swing is only KNOWN at index idx + k -- callers must respect
-    that lag. Centre-window comparison, ties broken so the first extreme wins.
+    that lag. Centre-window comparison; every bar tied with the window extreme
+    counts, so a flat top of two equal highs yields two swings at one price.
     """
     n = len(h)
     w = 2 * k + 1
@@ -389,7 +389,7 @@ def ifvg_triggers(o, h, l, c, a, min_gap_atr=0.10, full_body=False, max_age=30):
     A BULLISH trigger at bar i = some bearish FVG (formed within max_age bars) has
     a candle body close completely through its top:
         close[i] > zone_top          (full_body=False)
-        min(open,close)[i] >= top    (full_body=True)
+        min(open,close)[i] > top     (full_body=True)
     The inverted zone becomes the trigger's structural floor.
 
     Returns (trig_long, trig_short, src_idx_l, zbot_l, ztop_l, src_idx_s, zbot_s,
