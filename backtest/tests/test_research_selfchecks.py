@@ -25,6 +25,7 @@ SELF_CHECKS = [
     ("i6_alloc.py", "_demo"),
     ("i14_shortprem_bt.py", "self_check"),
     ("i6_costs.py", "_demo"),
+    ("i6_beta_control.py", "_self_check"),
     ("fvg_bt.py", "_demo"),
     ("ifvg_bt.py", "_demo"),
     ("pead_ear_bt.py", "_demo"),
