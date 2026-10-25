@@ -231,3 +231,13 @@ def test_http_scan_health_and_validation(bus, served):
     assert code == 200 and body.startswith(b"<svg")
     code, body = _get(served + "/")
     assert code == 200 and b"<html" in body.lower()
+
+
+def test_history_write_failure_is_logged(bus, tmp_path, monkeypatch, caplog):
+    blocker = tmp_path / "not-a-dir"
+    blocker.write_text("x")
+    monkeypatch.setattr(bus, "HIST_DIR", blocker)
+    bus.record_history(time.time(), [])
+    rec = [r for r in caplog.records if "history write failed" in r.getMessage()]
+    assert rec and rec[0].levelname == "ERROR"
+    assert len(bus.HISTORY) == 1  # the in-memory replay still has the snapshot

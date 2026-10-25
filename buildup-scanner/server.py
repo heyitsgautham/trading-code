@@ -188,7 +188,8 @@ def load_prev_close():
         stamp = d.strftime("%d%m%Y")
         try:
             raw = nse_get(BHAV.format(d=stamp), referer=HOME, accept="text/csv,*/*")
-        except Exception:
+        except Exception as e:  # holiday (404) or a blocked fetch: try the day before
+            logger.debug("no bhavcopy for %s: %s", stamp, e)
             continue
         if len(raw) < 1000:
             continue
@@ -282,8 +283,8 @@ def record_history(ts, rows):
         HIST_DIR.mkdir(exist_ok=True)
         with open(_hist_file(day), "a", encoding="utf-8") as fh:
             fh.write(json.dumps(snap) + "\n")
-    except OSError as e:
-        log(f"history write failed: {e}")
+    except OSError:
+        logger.exception("history write failed; replay for this cycle is lost")
 
 
 def history_at(hhmm):

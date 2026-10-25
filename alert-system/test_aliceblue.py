@@ -228,3 +228,9 @@ def test_throttle_spaces_out_calls(monkeypatch):
     t = time.time()
     ab._throttle()
     assert time.time() - t >= 0.04
+
+
+def test_unreadable_session_cache_is_ignored_with_a_warning(isolated, caplog):
+    ab.SESSION_FILE.write_text("{torn")
+    assert ab.load_cached_session() is False
+    assert "ignoring unreadable session.json" in caplog.text

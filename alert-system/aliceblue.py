@@ -81,7 +81,8 @@ def load_cached_session():
         return False
     try:
         d = json.loads(SESSION_FILE.read_text())
-    except Exception:
+    except (OSError, ValueError):
+        logger.warning("ignoring unreadable %s", SESSION_FILE.name)
         return False
     if d.get("day") == today() and d.get("token"):
         _apply_session(d["token"], d.get("user_id"))
@@ -102,8 +103,8 @@ def clear_session():
     _have_session.clear()
     try:
         SESSION_FILE.unlink(missing_ok=True)
-    except Exception:
-        pass
+    except OSError:
+        logger.warning("could not delete %s", SESSION_FILE.name, exc_info=True)
 
 
 def exchange_authcode(user_id, auth_code):

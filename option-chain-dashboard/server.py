@@ -124,7 +124,7 @@ def cached(key, ttl, producer):
         return data, "fresh"
     except Exception as e:
         if hit:
-            log(f"fetch failed ({e}); serving STALE for {key}")
+            logger.warning("fetch failed (%s); serving STALE for %s", e, key)
             return hit[1], "stale"
         raise
 
@@ -236,6 +236,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 data, src = cached("symbols", 3600, fetch_symbols)
                 self._json(data, source=src)
             except Exception as e:
+                logger.warning("symbol list fetch failed: %s; serving fallback list", e)
                 self._json(
                     {
                         "indices": INDICES[:3],

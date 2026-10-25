@@ -138,10 +138,10 @@ def _load_logged_keys():
             try:
                 e = json.loads(line)
                 _logged.add(f"{e['symbol']}|{e['tf']}|{e['time']}")
-            except Exception:
-                continue
-    except Exception as e:
-        log(f"history preload failed: {e}")
+            except (ValueError, KeyError, TypeError):
+                continue  # a torn or foreign line; the rest of the file still counts
+    except OSError:
+        logger.exception("history preload failed; already-logged flips may be re-appended")
     if _logged:
         log(f"loaded {len(_logged)} prior signals from history")
 
@@ -151,8 +151,9 @@ def _append_history(events):
         with HISTORY_FILE.open("a", encoding="utf-8") as f:
             for e in events:
                 f.write(json.dumps(e) + "\n")
-    except Exception as e:
-        log(f"history write failed: {e}")
+    except (OSError, TypeError, ValueError):
+        # the flywheel file is irreplaceable, so a failed append is an error
+        logger.exception("history write failed for %d events", len(events))
 
 
 def _merge_signals(sym, tf_minutes, events):
@@ -258,7 +259,7 @@ def scan_loop():
         try:
             universe = build_universe()
         except Exception as e:
-            log(f"universe build failed: {e}; retry in {CYCLE_PAUSE}s")
+            logger.warning("universe build failed: %s; retry in %ss", e, CYCLE_PAUSE, exc_info=True)
             _set_state(error=f"universe: {e}")
             time.sleep(CYCLE_PAUSE)
             continue
@@ -279,6 +280,9 @@ def scan_loop():
                 relogin = True
                 break
             except Exception as e:
+                # one stock's bad payload must not stop the cycle: keep its last
+                # good row, flag the error on it, and keep the traceback at debug
+                logger.debug("scan of %s failed", sym, exc_info=True)
                 with _snap_lock:
                     prev = SNAPSHOT.get(sym)
                 res = {**(prev or {"symbol": sym, "tf": {}}), "err": str(e)}
@@ -404,6 +408,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 events, ts = calendar_events_cached()
                 return self._send(json.dumps({"events": events, "fetched": ts}), "application/json")
             except Exception as e:
+                logger.warning("calendar fetch failed: %s", e)
                 return self._send(json.dumps({"error": str(e)}), "application/json", code=502)
 
         if path in ("/calendar", "/calendar/"):

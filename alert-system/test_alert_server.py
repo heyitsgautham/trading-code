@@ -185,3 +185,68 @@ def test_http_serves_dashboard_pages(srv, served):
     for path in ("/", "/supertrend", "/supertrend/clean", "/calendar"):
         code, headers, body = _get(served + path)
         assert code == 200 and b"<html" in body.lower(), path
+
+
+def test_history_write_failure_is_logged_as_an_error(srv, tmp_path, monkeypatch, caplog):
+    monkeypatch.setattr(srv, "HISTORY_FILE", tmp_path)  # a directory: open("a") fails
+    srv._append_history([{"symbol": "TCS"}])
+    rec = [r for r in caplog.records if "history write failed" in r.getMessage()]
+    assert rec and rec[0].levelname == "ERROR" and rec[0].exc_info
+
+
+def test_scan_loop_keeps_last_good_row_when_one_symbol_fails(srv, monkeypatch):
+    monkeypatch.setattr(srv, "load_credentials", lambda: ("U", "APP", "SECRET"))
+    monkeypatch.setattr(srv, "load_cached_session", lambda: True)
+    monkeypatch.setattr(srv, "login_url", lambda: "")
+    srv._have_session.set()
+    monkeypatch.setattr(srv, "build_universe", lambda: [("TCS", 1, "NSE"), ("INFY", 2, "NSE")])
+    srv.SNAPSHOT["INFY"] = {"symbol": "INFY", "tf": {"15": {"signal": "BUY"}}}
+
+    def scan(sym, token, exch):
+        if sym == "INFY":
+            raise ValueError("bad candle payload")
+        return {"symbol": sym, "ts": 1.0, "tf": {}}
+
+    class Done(Exception):
+        pass
+
+    def stop(_):
+        raise Done
+
+    monkeypatch.setattr(srv, "scan_symbol", scan)
+    monkeypatch.setattr(srv.time, "sleep", stop)  # end after the first full cycle
+    with pytest.raises(Done):
+        srv.scan_loop()
+    srv._have_session.clear()
+    assert srv.SNAPSHOT["TCS"]["tf"] == {}
+    assert srv.SNAPSHOT["INFY"]["tf"] == {"15": {"signal": "BUY"}}
+    assert srv.SNAPSHOT["INFY"]["err"] == "bad candle payload"
+    assert srv.STATE["scanned"] == 2
+
+
+def test_scan_loop_drops_to_login_on_expired_session(srv, monkeypatch):
+    monkeypatch.setattr(srv, "load_credentials", lambda: ("U", "APP", "SECRET"))
+    monkeypatch.setattr(srv, "load_cached_session", lambda: True)
+    monkeypatch.setattr(srv, "login_url", lambda: "https://login")
+    srv._have_session.set()
+    monkeypatch.setattr(srv, "build_universe", lambda: [("TCS", 1, "NSE")])
+
+    def expired(*a):
+        raise srv.AuthError("session expired (401)")
+
+    cleared = []
+    monkeypatch.setattr(srv, "scan_symbol", expired)
+    monkeypatch.setattr(
+        srv, "clear_session", lambda: (cleared.append(1), srv._have_session.clear())
+    )
+
+    class Done(Exception):
+        pass
+
+    def wait(timeout):
+        raise Done
+
+    monkeypatch.setattr(srv._have_session, "wait", wait)
+    with pytest.raises(Done):
+        srv.scan_loop()
+    assert cleared and srv.STATE["needsLogin"] is True and "log in again" in srv.STATE["error"]
