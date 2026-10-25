@@ -119,10 +119,14 @@ def _positions_A(d, kind, param):
 
 def _ledger_and_segments(pair, d, pos):
     """Daily turnover ledgers (baseline + x1.5-stress) + segment trades attributed
-    EXACTLY from the baseline ledger (segment net = sum of net_daily over
-    [entry..exit]; boundary turnover halves land on adjacent segments, cancelling
-    across a full cycle). One source of truth -- printed Sharpes/year figures and
-    trade stats cannot disagree."""
+    EXACTLY from the baseline ledger. One source of truth -- printed
+    Sharpes/year figures and trade stats cannot disagree.
+
+    A segment opened at the close of day a and closed at the close of day t
+    earns its position's return on days a+1..t. Each boundary day's turnover
+    cost is split: all of it to the segment when the other side is flat, half
+    to each segment when one position replaces another (a flip or a resize).
+    So the segments' net sums to the ledger's net, day for day."""
     held = pos.shift(1).fillna(0.0)
     ret = d["close"].pct_change().fillna(0.0)
     turn = (pos - held).abs()
@@ -130,29 +134,35 @@ def _ledger_and_segments(pair, d, pos):
     net_daily = held * ret - turn * half
     net_daily_x15 = held * ret - turn * half * STRESS
     p = pos.values
-    nd = net_daily.values
-    ns = net_daily_x15.values
+    pnl = (held * ret).values
+    cost = (turn * half).values
     idx = d.index
     segs = []
     a = None
 
-    def close_seg(t):
+    def share(t, other):
+        return cost[t] if abs(other) <= 1e-12 else 0.5 * cost[t]
+
+    def close_seg(t, exit_cost):
         s = int(np.sign(p[a]))
+        prev = p[a - 1] if a else 0.0
+        c = share(a, prev) + exit_cost
+        gross = float(pnl[a + 1:t + 1].sum())
         segs.append({
             "pair": pair, "side": s, "entry_ts": idx[a],
-            "exit_ts": idx[t], "net_bps": float(nd[a:t + 1].sum()) * 1e4,
-            "net_stress": float(ns[a:t + 1].sum()) * 1e4,
+            "exit_ts": idx[t], "net_bps": (gross - c) * 1e4,
+            "net_stress": (gross - c * STRESS) * 1e4,
             "reason": "signal", "year": idx[a].year})
 
     for t in range(len(p)):
         cur, prev = p[t], (p[t - 1] if t else 0.0)
         if a is not None and abs(cur - prev) > 1e-12:
-            close_seg(t)
+            close_seg(t, share(t, cur))
             a = t if abs(cur) > 1e-12 else None
         elif a is None and abs(cur) > 1e-12:
             a = t
     if a is not None:
-        close_seg(len(p) - 1)
+        close_seg(len(p) - 1, 0.0)
     return net_daily, net_daily_x15, pd.DataFrame(segs)
 
 
