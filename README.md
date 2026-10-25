@@ -36,6 +36,9 @@ Each one is a stdlib `http.server` that serves a static HTML page and a JSON API
 
 The backtest engine runs one YAML config plus one signal function per strategy.
 It enforces the house rules in code: costs are always netted, `purpose: tune` cannot read the out-of-sample window, signals fire on closed bars and fill at the next open, and shorts need an explicit `allow_short`.
+`backtest/engine/schema.py` validates every config with pydantic before any data loads, so a typo like `exit: {type: eodd}` fails at load time with the field named.
+Trades, data stamps, scanner rows and indicator results are typed (`TypedDict`), and mypy checks them in CI.
+Every service logs through the `logging` module; set `LOG_LEVEL=DEBUG` to see per-symbol tracebacks.
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full map and [`docs/BACKTEST-ENGINE-PLAN.md`](docs/BACKTEST-ENGINE-PLAN.md) for the engine design.
 
 ## Install
