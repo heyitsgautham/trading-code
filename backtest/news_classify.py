@@ -16,6 +16,7 @@ import argparse
 import gzip
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -218,7 +219,8 @@ def rules_classify(r):
         return "default_distress", "down", "high"
     if "action(s) initiated or orders passed" in d or has("show cause", "penalty imposed", "seizure", "search operation", "raid"):
         return "regulatory_action", "down", "medium"
-    if has("usfda", "eir ", "establishment inspection", "final approval", "anda approval", "who-gmp"):
+    if has("usfda", "establishment inspection", "final approval", "anda approval", "who-gmp") \
+            or re.search(r"\beir\b", text):  # whole word, so "their" and "Weir" never match
         return "regulatory_approval", "up", "medium"
     if d in ("acquisition", "amalgamation/merger", "joint venture", "scheme of arrangement") or has("slump sale", "divestment", "stake sale"):
         return "ma_stake_jv", "unclear", "medium"
