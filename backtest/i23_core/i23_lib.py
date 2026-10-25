@@ -161,7 +161,10 @@ def _trade_returns(fills, dt, c, o, leg, fd):
         idx = np.where(mask)[0]
         gross = np.prod(1.0 + _daily_contrib(idx, fills[k], t_out, ts, c, o)) - 1.0
         legs = leg * 2.0
-        fund = float(fd[idx].sum()) if len(idx) else 0.0
+        # Funding is paid on days the position is held at the close, the same
+        # days simulate() charges; the exit fill at the open pays none.
+        paid = idx[ts[idx] != t_out] if t_out is not None else idx
+        fund = float(fd[paid].sum()) if len(paid) else 0.0
         trades.append({"entry": t_in, "exit": t_out,
                        "ret_net": gross - legs - fund,
                        "days_held": int(len(idx)),

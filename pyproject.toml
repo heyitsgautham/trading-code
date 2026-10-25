@@ -53,6 +53,7 @@ testpaths = [
     "news-alerts",
     "option-chain-dashboard",
     "backtest/tests",
+    "backtest/i23_core",
     "backtest/i25_core",
 ]
 python_files = ["test_*.py"]
