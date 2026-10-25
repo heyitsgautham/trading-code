@@ -60,12 +60,16 @@ def _no_network(monkeypatch):
     monkeypatch.setattr(curl_cffi.requests.Session, "request", no_curl)
 
 
-def nse_minutes(days, session=NSE_SESSION):
-    """Every 1m bar start between session open and close for each day."""
+def nse_minutes(days, session=NSE_SESSION, freq="1min"):
+    """Every bar start between session open and close for each day.
+
+    The default is the raw 1m archive. Signal tests pass freq="15min" with a
+    ("09:15", "15:15") session to get the bars a strategy sees after resampling.
+    """
     a, b = session
     out = []
     for d in days:
-        out.append(pd.date_range(f"{d} {a}", f"{d} {b}", freq="1min"))
+        out.append(pd.date_range(f"{d} {a}", f"{d} {b}", freq=freq))
     return pd.DatetimeIndex(np.concatenate([x.values for x in out]))
 
 
