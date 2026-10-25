@@ -21,6 +21,7 @@ services:
     command: ["python", "option-chain-dashboard/server.py"]
     environment:
       OCD_PORT: "8000"
+      LOG_FORMAT: json   # one JSON object per line, see common/logging_setup.py
     ports:
       - "127.0.0.1:8000:8000"
     healthcheck:
@@ -34,6 +35,7 @@ services:
     command: ["python", "buildup-scanner/server.py"]
     environment:
       BUS_PORT: "8001"
+      LOG_FORMAT: json   # one JSON object per line, see common/logging_setup.py
     ports:
       - "127.0.0.1:8001:8001"
     volumes:
@@ -50,6 +52,7 @@ services:
     command: ["python", "alert-system/server.py"]
     environment:
       ALERT_PORT: "9000"
+      LOG_FORMAT: json   # one JSON object per line, see common/logging_setup.py
     ports:
       - "127.0.0.1:9000:9000"
     volumes:

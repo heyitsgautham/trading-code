@@ -24,10 +24,14 @@ from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal
 
+# The repo root holds common/, shared by every live service.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import anthropic
 import feedparser
 import requests
 from pydantic import BaseModel, ValidationError
+
+from common.logging_setup import configure as configure_logging  # noqa: E402
 
 BASE = Path(__file__).resolve().parent
 CONFIG_PATH = BASE / "config.json"
@@ -426,10 +430,7 @@ def run_cycle(client, system_prompt, cfg, universe, do_rss=True):
 
 
 def main():
-    logging.basicConfig(
-        level=os.environ.get("LOG_LEVEL", "INFO").upper(),
-        format="%(asctime)s %(levelname)s %(name)s %(message)s",
-    )
+    configure_logging("news-alerts")
     ap = argparse.ArgumentParser()
     ap.add_argument("--once", action="store_true", help="run one cycle and exit")
     args = ap.parse_args()
