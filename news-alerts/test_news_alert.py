@@ -243,3 +243,72 @@ def test_send_telegram_posts_to_bot_api(monkeypatch):
     assert na.send_telegram({"telegram_bot_token": "T", "telegram_chat_id": 7}, "hi")
     assert posted["url"] == "https://api.telegram.org/botT/sendMessage"
     assert posted["body"]["chat_id"] == 7 and posted["body"]["text"] == "hi"
+
+
+class RawResp:
+    stop_reason = "end_turn"
+
+    def __init__(self, text):
+        self.content = [FakeBlock(text)]
+
+
+def raw_client(text):
+    return SimpleNamespace(messages=SimpleNamespace(create=lambda **kw: RawResp(text)))
+
+
+def test_classify_drops_malformed_items_and_keeps_the_rest(caplog):
+    good = {
+        "id": 0,
+        "relevant": True,
+        "symbols": ["TCS"],
+        "direction": "up",
+        "confidence": "high",
+        "reason": "order win",
+    }
+    missing = {"id": 1, "relevant": True, "symbols": ["INFY"], "direction": "up"}
+    wrong = {**good, "id": 2, "direction": "sideways"}
+    res = na.classify(
+        raw_client(json.dumps({"items": [good, missing, wrong]})),
+        "sys",
+        [{"title": f"h{i}", "source": "s"} for i in range(3)],
+    )
+    assert list(res) == [0] and res[0] == good
+    assert caplog.text.count("dropping malformed classification") == 2
+
+
+def test_classify_skips_an_unparseable_batch(caplog):
+    res = na.classify(raw_client("not json"), "sys", [{"title": "h", "source": "s"}])
+    assert res == {} and "unparseable classification" in caplog.text
+
+
+def test_run_cycle_survives_a_malformed_item(state_dir, monkeypatch):
+    # Before validation, one item missing "confidence" raised KeyError inside
+    # run_cycle after seen_state was saved, so every headline in the cycle was
+    # marked seen but never written to history.
+    now = datetime.now(UTC)
+    entries = [
+        {"guid": f"g{i}", "title": f"h{i}", "link": "", "published": now, "source": "s"}
+        for i in range(2)
+    ]
+    good = {
+        "id": 0,
+        "relevant": True,
+        "symbols": ["TCS"],
+        "direction": "up",
+        "confidence": "high",
+        "reason": "r",
+    }
+    bad = {"id": 1, "relevant": True, "symbols": ["TCS"], "direction": "up", "reason": "r"}
+    monkeypatch.setattr(na, "FAST_LANE_ENABLED", False)
+    monkeypatch.setattr(na, "FEEDS", {"s": "http://feed"})
+    monkeypatch.setattr(na, "fetch_entries", lambda name, url: entries)
+    sent = []
+    monkeypatch.setattr(na, "send_telegram", lambda cfg, text: sent.append(text) or True)
+
+    na.run_cycle(raw_client(json.dumps({"items": [good, bad]})), "sys", {}, {"TCS"})
+
+    history = [json.loads(x) for x in na.HISTORY_PATH.read_text().splitlines()]
+    assert [h["title"] for h in history] == ["h0", "h1"]
+    assert [h["alerted"] for h in history] == [True, False]
+    assert history[1]["relevant"] is None  # unclassified, recorded as such
+    assert len(sent) == 1

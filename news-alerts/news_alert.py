@@ -16,15 +16,18 @@ Env knobs: NEWS_POLL_SECONDS (600), NEWS_MAX_AGE_MIN (120), NEWS_MODEL.
 
 import argparse
 import json
+import logging
 import os
 import sys
 import time
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
+from typing import Literal
 
 import anthropic
 import feedparser
 import requests
+from pydantic import BaseModel, ValidationError
 
 BASE = Path(__file__).resolve().parent
 CONFIG_PATH = BASE / "config.json"
@@ -119,8 +122,26 @@ CLASSIFY_SCHEMA = {
 }
 
 
+logger = logging.getLogger("news-alerts")
+
+
 def log(msg):
-    print(f"[{datetime.now(IST):%Y-%m-%d %H:%M:%S}] {msg}", flush=True)
+    logger.info(msg)
+
+
+class Classification(BaseModel):
+    """One headline's verdict from the classifier (mirrors CLASSIFY_SCHEMA).
+
+    The model is asked for this shape, but its output is still untrusted
+    input: one malformed item must not take the rest of the batch with it.
+    """
+
+    id: int
+    relevant: bool
+    symbols: list[str]
+    direction: Literal["up", "down", "unclear"]
+    confidence: Literal["high", "medium", "low"]
+    reason: str
 
 
 def load_config():
@@ -270,11 +291,23 @@ def classify(client, system_prompt, entries):
             output_config={"format": {"type": "json_schema", "schema": CLASSIFY_SCHEMA}},
         )
         if resp.stop_reason == "max_tokens":
-            log(f"WARN: classification truncated (batch at {start}) — skipping batch")
+            logger.warning("classification truncated (batch at %d), skipping batch", start)
             continue
         text = next(b.text for b in resp.content if b.type == "text")
-        for item in json.loads(text)["items"]:
-            results[item["id"]] = item
+        try:
+            items = json.loads(text)["items"]
+        except (ValueError, KeyError, TypeError) as e:
+            logger.warning("unparseable classification (batch at %d): %s; skipping batch", start, e)
+            continue
+        for item in items:
+            try:
+                c = Classification.model_validate(item)
+            except ValidationError as e:
+                logger.warning(
+                    "dropping malformed classification %r: %s", item, e.errors()[0]["msg"]
+                )
+                continue
+            results[c.id] = c.model_dump()
     return results
 
 
@@ -314,7 +347,7 @@ def send_telegram(cfg, text):
         timeout=20,
     )
     if not resp.ok:
-        log(f"WARN: telegram send failed: {resp.status_code} {resp.text[:200]}")
+        logger.warning("telegram send failed: %s %s", resp.status_code, resp.text[:200])
     return resp.ok
 
 
@@ -336,13 +369,13 @@ def run_cycle(client, system_prompt, cfg, universe, do_rss=True):
         try:
             batches.append(fetch_nse_filings(universe))
         except Exception as exc:
-            log(f"WARN: NSE fast lane failed: {exc}")
+            logger.warning("NSE fast lane failed: %s", exc)
     if do_rss:
         for name, url in FEEDS.items():
             try:
                 batches.append(fetch_entries(name, url))
             except Exception as exc:
-                log(f"WARN: feed {name} failed: {exc}")
+                logger.warning("feed %s failed: %s", name, exc)
 
     fresh = []
     for entries in batches:
@@ -393,6 +426,10 @@ def run_cycle(client, system_prompt, cfg, universe, do_rss=True):
 
 
 def main():
+    logging.basicConfig(
+        level=os.environ.get("LOG_LEVEL", "INFO").upper(),
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+    )
     ap = argparse.ArgumentParser()
     ap.add_argument("--once", action="store_true", help="run one cycle and exit")
     args = ap.parse_args()
@@ -415,7 +452,7 @@ def main():
             if do_rss:
                 last_rss = time.time()
         except Exception as exc:
-            log(f"ERROR: cycle failed: {exc}")
+            logger.exception("cycle failed: %s", exc)
         if args.once:
             break
         time.sleep(FAST_POLL_SECONDS)
