@@ -241,3 +241,13 @@ def test_history_write_failure_is_logged(bus, tmp_path, monkeypatch, caplog):
     rec = [r for r in caplog.records if "history write failed" in r.getMessage()]
     assert rec and rec[0].levelname == "ERROR"
     assert len(bus.HISTORY) == 1  # the in-memory replay still has the snapshot
+
+
+def test_every_response_carries_a_request_id(served):
+    """common.logging_setup binds one id per request and echoes it back."""
+    req = urllib.request.Request(served + "/healthz", headers={"X-Request-ID": "probe-7"})
+    with urllib.request.urlopen(req, timeout=5) as r:
+        assert r.headers["X-Request-ID"] == "probe-7"
+    with urllib.request.urlopen(served + "/healthz", timeout=5) as r:
+        rid = r.headers["X-Request-ID"]
+    assert rid and rid != "probe-7" and len(rid) == 16
