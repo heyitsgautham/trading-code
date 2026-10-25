@@ -97,17 +97,24 @@ def simulate_swing(sym, df, variant, p):
             elif nday and held >= nday:
                 close_out(i, c[i], f"nday{nday}")
             elif variant == "sl_tp":
+                # a daily bar that opens through a level fills at that open
                 stop = pos["px"] * (1 - d * p["sl"])
                 tgt = pos["px"] * (1 + d * p["tp"])
                 if (d > 0 and lo[i] <= stop) or (d < 0 and h[i] >= stop):
-                    close_out(i, stop, "stop")
+                    gap = (o[i] <= stop) if d > 0 else (o[i] >= stop)
+                    close_out(i, o[i] if gap else stop, "stop")
                 elif (d > 0 and h[i] >= tgt) or (d < 0 and lo[i] <= tgt):
-                    close_out(i, tgt, "target")
+                    gap = (o[i] >= tgt) if d > 0 else (o[i] <= tgt)
+                    close_out(i, o[i] if gap else tgt, "target")
             elif variant == "trail":
-                pos["best"] = max(pos["best"], h[i]) if d > 0 else min(pos["best"], lo[i])
-                stop = pos["best"] * (1 - d * p["trail"])
-                if (d > 0 and lo[i] <= stop) or (d < 0 and h[i] >= stop):
-                    close_out(i, stop, "trail")
+                prev_stop = pos["best"] * (1 - d * p["trail"])
+                if (d > 0 and o[i] <= prev_stop) or (d < 0 and o[i] >= prev_stop):
+                    close_out(i, o[i], "trail")  # opened through yesterday's stop
+                else:
+                    pos["best"] = max(pos["best"], h[i]) if d > 0 else min(pos["best"], lo[i])
+                    stop = pos["best"] * (1 - d * p["trail"])
+                    if (d > 0 and lo[i] <= stop) or (d < 0 and h[i] >= stop):
+                        close_out(i, stop, "trail")
             if pos is not None and i - pos["i"] >= p["max_hold"]:
                 close_out(i, c[i], "max_hold")
             elif pos is not None and variant == "flip" and sig[i] == -d:
