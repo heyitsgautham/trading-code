@@ -9,6 +9,7 @@ bt runs compare <id> <id>
 
 import argparse
 import json
+import logging
 import sys
 
 
@@ -49,6 +50,9 @@ def main(argv=None):
     cp.add_argument("b", type=int)
 
     a = ap.parse_args(argv)
+    # engine progress goes through logging; bare messages keep the CLI output
+    # exactly as it was when the engine printed
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
 
     from . import registry
 

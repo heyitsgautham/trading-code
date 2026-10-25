@@ -212,3 +212,24 @@ def test_cli_lists_shows_and_compares_runs(engine_env, capsys):
     assert "(none)" in capsys.readouterr().out
     with pytest.raises(SystemExit):
         cli.main(["runs", "show", "99"])
+
+
+def test_skipped_symbols_are_reported_not_hidden(engine_env, caplog):
+    (engine_env / "flaky.py").write_text(
+        "def entries(df, params):\n    raise RuntimeError('signal bug')\n"
+    )
+    cfg = runner.load_config(
+        write_config(engine_env, name="flaky", signal="flaky.py::entries", universe=["AAA", "NOPE"])
+    )
+    with caplog.at_level("INFO", logger="engine"):
+        trades, stamp = runner.execute(cfg, engine_env)  # default log -> logging
+    assert trades.empty
+    assert stamp["symbols_skipped"] == {"AAA": "RuntimeError: signal bug", "NOPE": "no data"}
+    assert "AAA: SKIP (signal bug)" in caplog.text and "NOPE: no data" in caplog.text
+
+
+def test_cli_run_prints_progress_through_logging(engine_env, caplog):
+    path = write_config(engine_env, name="cli_run")
+    with caplog.at_level("INFO", logger="engine"):
+        cli.main(["run", str(path)])
+    assert "== cli_run ==" in caplog.text and "report:" in caplog.text

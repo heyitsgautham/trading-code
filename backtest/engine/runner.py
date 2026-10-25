@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import logging
 import time
 from datetime import datetime
 from datetime import time as dtime
@@ -17,6 +18,8 @@ from .data import RUNS_DIR, load_1m, oos_lockout, resample, universe
 from .report import render_html
 from .schema import validate_config
 from .signals import load_signal
+
+logger = logging.getLogger("engine")
 
 DEFAULTS = {
     "universe": "all210",
@@ -103,7 +106,7 @@ def _prepare(df, sigs, cfg):
     return df.reset_index(drop=True)
 
 
-def execute(cfg, config_dir, log=print):
+def execute(cfg, config_dir, log=None):
     """Run one resolved config in-memory -> (trades_df, data_stamp).
     No registry, no report — run() and walkforward both build on this."""
     from .sim import simulate_flip_close, simulate_intraday, simulate_next_open
@@ -179,11 +182,13 @@ def execute(cfg, config_dir, log=print):
     else:
         raise ValueError(f"unknown exit type: {exit_type}")
 
+    log = log or logger.info
     signal_fn = load_signal(cfg["signal"], config_dir)
     syms = universe(cfg["universe"])
 
     dflags = cfg["data"]
     all_trades, last_bar, n_loaded = [], None, 0
+    skipped = {}  # symbol -> why it contributed no trades (missing data or an error)
     for k, sym in enumerate(syms, 1):
         try:
             df = resample(
@@ -212,8 +217,13 @@ def execute(cfg, config_dir, log=print):
             all_trades.extend(sim(sym, df, p))
         except FileNotFoundError:
             log(f"  {sym}: no data, skipped")
+            skipped[sym] = "no data"
         except Exception as e:
+            # one bad symbol must not kill a 210-symbol run, but it must not
+            # vanish either: the traceback is logged and the report lists it
             log(f"  {sym}: SKIP ({e})")
+            logger.debug("symbol %s failed", sym, exc_info=True)
+            skipped[sym] = f"{type(e).__name__}: {e}"
         if k % 40 == 0 or k == len(syms):
             log(f"  ({k}/{len(syms)}) {sym}  trades so far {len(all_trades):,}")
 
@@ -223,6 +233,7 @@ def execute(cfg, config_dir, log=print):
     data_stamp = {
         "data_dir": "data/1m",
         "symbols_loaded": n_loaded,
+        "symbols_skipped": skipped,
         "last_bar": str(last_bar),
         "ca_table_sha": ca_sha,
         "flags": dflags,
@@ -231,7 +242,8 @@ def execute(cfg, config_dir, log=print):
     return pd.DataFrame(all_trades), data_stamp
 
 
-def run(config_path, force=False, log=print):
+def run(config_path, force=False, log=None):
+    log = log or logger.info
     cfg = load_config(config_path)
     name = cfg["name"]
 

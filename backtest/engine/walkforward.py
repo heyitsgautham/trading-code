@@ -24,6 +24,7 @@ boundaries — selection only ever *reads* the train slice.
 import hashlib
 import itertools
 import json
+import logging
 import time
 from datetime import datetime
 from pathlib import Path
@@ -38,6 +39,7 @@ from .runner import execute, load_config
 from .schema import validate_wf_config
 
 GRID_WARN = 16
+logger = logging.getLogger("engine.walkforward")
 
 
 def _set_dotted(cfg, key, value):
@@ -66,7 +68,8 @@ def _metric(trades, name):
     raise ValueError(f"unknown metric {name}")
 
 
-def run_wf(wf_path, force=False, log=print):
+def run_wf(wf_path, force=False, log=None):
+    log = log or logger.info
     wf = yaml.safe_load(Path(wf_path).read_text())
     validate_wf_config(wf)
     name = wf["name"]
