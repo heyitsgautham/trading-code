@@ -98,10 +98,12 @@ warn_unused_ignores = true
 warn_redundant_casts = true
 
 [tool.coverage.run]
-# Coverage is measured on the maintained code: the engine, the i25 sweep
-# engine and the live systems. One-off research scripts are excluded.
+# Coverage is measured on the maintained code: the engine, the strategy
+# signals it loads, the i25 sweep engine and the live systems. One-off
+# research scripts are excluded.
 source = [
     "backtest/engine",
+    "backtest/strategies",
     "backtest/i25_core",
     "alert-system",
     "buildup-scanner",
