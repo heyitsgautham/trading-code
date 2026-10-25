@@ -55,13 +55,13 @@ def _one(sym):
 
 def walk_forward(df, lookback, rebal, warmup_days=180):
     """Pick the candidate with the best trailing net, re-decided every `rebal` days."""
-    t0 = df.ent.min() + pd.Timedelta(days=warmup_days)
+    t0 = df.ent.min() + pd.Timedelta(warmup_days, unit="D")
     tend = df.ent.max()
-    edges = pd.date_range(t0, tend + pd.Timedelta(days=rebal), freq=f"{rebal}D")
+    edges = pd.date_range(t0, tend + pd.Timedelta(rebal, unit="D"), freq=f"{rebal}D")
     picks, taken = [], []
     for a, bnd in zip(edges[:-1], edges[1:]):
         # decision uses only trades CLOSED strictly before the block opens
-        hist = df[(df.ex < a) & (df.ent >= a - pd.Timedelta(days=lookback))]
+        hist = df[(df.ex < a) & (df.ent >= a - pd.Timedelta(lookback, unit="D"))]
         if len(hist) < 50:
             continue
         score = hist.groupby("cand").net.mean()
