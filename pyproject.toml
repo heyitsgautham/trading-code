@@ -48,6 +48,7 @@ package = false
 
 [tool.pytest.ini_options]
 testpaths = [
+    "common",
     "alert-system",
     "buildup-scanner",
     "news-alerts",
@@ -58,7 +59,7 @@ testpaths = [
 ]
 python_files = ["test_*.py"]
 addopts = "--import-mode=importlib -ra --strict-markers"
-pythonpath = ["alert-system", "news-alerts", "backtest"]
+pythonpath = [".", "alert-system", "news-alerts", "backtest"]
 markers = [
     "needs_data: reads the real 1m archive under backtest/data, skipped when it is absent",
 ]
@@ -94,6 +95,7 @@ python_version = "3.11"
 ignore_missing_imports = true
 mypy_path = ["backtest", "alert-system", "news-alerts"]
 files = [
+    "common",
     "backtest/engine",
     "alert-system/aliceblue.py",
     "alert-system/indicators.py",
@@ -109,6 +111,7 @@ warn_redundant_casts = true
 # signals it loads, the i25 sweep engine and the live systems. One-off
 # research scripts are excluded.
 source = [
+    "common",
     "backtest/engine",
     "backtest/strategies",
     "backtest/i25_core",

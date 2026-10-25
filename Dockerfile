@@ -16,6 +16,7 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev --no-install-project
 
+COPY common/ common/
 COPY alert-system/ alert-system/
 COPY buildup-scanner/ buildup-scanner/
 COPY option-chain-dashboard/ option-chain-dashboard/
