@@ -22,11 +22,17 @@ import logging
 import os
 import re
 import socketserver
+import sys
 import threading
 import time
 from pathlib import Path
 from typing import Literal, NamedTuple
 from urllib.parse import parse_qs, urlparse
+
+# The repo root holds common/, shared by every live service.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from common.logging_setup import RequestContextMixin  # noqa: E402
+from common.logging_setup import configure as configure_logging  # noqa: E402
 
 try:
     from curl_cffi import requests as creq
@@ -206,7 +212,7 @@ def health():
     }
 
 
-class Handler(http.server.SimpleHTTPRequestHandler):
+class Handler(RequestContextMixin, http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **k):
         super().__init__(*a, directory=str(HERE), **k)
 
@@ -279,10 +285,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    logging.basicConfig(
-        level=os.environ.get("LOG_LEVEL", "INFO").upper(),
-        format="%(asctime)s %(levelname)s %(name)s %(message)s",
-    )
+    configure_logging("option-chain-dashboard")
     if not _HAVE_CURL_CFFI:
         log("WARNING: curl_cffi missing -> live data disabled. pip install curl_cffi")
     socketserver.ThreadingTCPServer.allow_reuse_address = True
