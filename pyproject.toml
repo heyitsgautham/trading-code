@@ -1,6 +1,6 @@
 [project]
 name = "trading"
-version = "0.1.0"
+version = "0.2.0"
 description = "NSE F&O research monorepo: a 1-minute backtest engine, research scripts, and three live OI and alert dashboards."
 readme = "README.md"
 requires-python = ">=3.11,<3.14"
