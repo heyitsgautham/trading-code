@@ -138,7 +138,7 @@ def build_permanent_positions(spot, perp, fund, used_map, universe_by_year, meta
 
         held_idx = valid_idx[valid_idx >= entry_t]
         exit_t = held_idx[-1]
-        delisted = (IS_END - exit_t) > pd.Timedelta(hours=48)
+        delisted = (IS_END - exit_t) > pd.Timedelta(48, unit="h")
 
         interval_h = funding_interval_hours(sym, meta)
         if interval_h is None:
@@ -161,7 +161,7 @@ def build_permanent_positions(spot, perp, fund, used_map, universe_by_year, meta
 
         positions.append(dict(
             sym=sym, entry_t=entry_t, exit_t=exit_t,
-            held_days=(exit_t - entry_t) / pd.Timedelta(days=1),
+            held_days=(exit_t - entry_t) / pd.Timedelta(1, unit="D"),
             delisted=bool(delisted),
             interval_h=interval_h,
             sp0=sp0, sp1=sp1, pp0=pp0, pp1=pp1,

@@ -441,8 +441,8 @@ def main():
         # the identical bracket-free demeaning code used for the IS default.
         IS_START = pd.Timestamp("2025-01-01")
         OOS_START = pd.Timestamp("2027-01-01")   # exclusive upper bound covering all of 2026
-        LOAD_START = IS_START - pd.Timedelta(days=40)
-        LOAD_END = OOS_START + pd.Timedelta(hours=max(HORIZONS_H)) + pd.Timedelta(days=1)
+        LOAD_START = IS_START - pd.Timedelta(40, unit="D")
+        LOAD_END = OOS_START + pd.Timedelta(max(HORIZONS_H), unit="h") + pd.Timedelta(1, unit="D")
         # load_df15() and event_fields() live in i7_signal_data and read that
         # module's window, so re-point it there too
         for name in ("IS_START", "OOS_START", "LOAD_START", "LOAD_END"):

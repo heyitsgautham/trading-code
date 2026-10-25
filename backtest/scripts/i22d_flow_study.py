@@ -286,7 +286,7 @@ def main():
     print(f"\nELIGIBILITY VERDICT: {'ELIGIBLE -> one OOS read earned' if eligible else 'NOT ELIGIBLE -> NO READ EARNED'}")
 
     if eligible:
-        oos = tr[(tr.et >= OOS_START) & (tr.et <= OOS_END + pd.Timedelta(days=1))].copy()
+        oos = tr[(tr.et >= OOS_START) & (tr.et <= OOS_END + pd.Timedelta(1, unit="D"))].copy()
         oos = oos[oos["intensity"].map(tert) == "T3"]
         so = stats(oos, (2025, 2026))
         ci_lo_oos = float(so.get("ci", "[1,0]").strip("[]").split(",")[0])

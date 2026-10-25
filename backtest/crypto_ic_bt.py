@@ -90,7 +90,7 @@ def selftest():
 
     print("selftest: entry-index-after-close rule (label='left' trap)...")
     ts5 = pd.Timestamp("2024-01-01 10:00:00")     # 5m bar LABEL (start); closes 10:05
-    t_entry1 = ts5 + pd.Timedelta(minutes=5)
+    t_entry1 = ts5 + pd.Timedelta(5, unit="min")
     ts1 = pd.date_range("2024-01-01 09:55:00", periods=20, freq="1min").to_numpy()
     j0 = int(np.searchsorted(ts1, np.datetime64(t_entry1), side="left"))
     assert pd.Timestamp(ts1[j0]) == t_entry1, "exit walk must start exactly at label+5min"

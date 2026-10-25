@@ -51,7 +51,7 @@ def validate_one(sym, df):
     gaps = []
     if n > 1:
         deltas = df["datetime"].diff().dropna()
-        big = deltas[deltas > pd.Timedelta(hours=6)]
+        big = deltas[deltas > pd.Timedelta(6, unit="h")]
         for idx, gap in big.items():
             pos = df.index.get_loc(idx)
             gaps.append({

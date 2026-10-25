@@ -11,7 +11,7 @@ from i23_lib2 import random_null2, simulate2
 from i23_oos import ANCHOR, OOS, oos_stats
 from i23_run_g import btc_signal, qqq_daily
 
-ANCHOR_QQ = ANCHOR - pd.Timedelta(days=5)
+ANCHOR_QQ = ANCHOR - pd.Timedelta(5, unit="D")
 
 
 def main():
@@ -23,7 +23,7 @@ def main():
     qq = qqq_daily()
     sig = btc_signal(qq, lookback)
     dt = pd.to_datetime(btc["datetime"])
-    s_for_day = sig.reindex(dt - pd.Timedelta(days=1))
+    s_for_day = sig.reindex(dt - pd.Timedelta(1, unit="D"))
     pos_full = pd.Series((s_for_day > 0).astype(float).to_numpy(),
                          index=btc.index).fillna(0.0)
 

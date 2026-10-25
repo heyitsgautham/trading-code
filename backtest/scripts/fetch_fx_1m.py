@@ -126,7 +126,7 @@ def assemble(pair_dir, start_date, end_date, months):
     df = (df.drop_duplicates(subset="datetime", keep="first")
             .sort_values("datetime").reset_index(drop=True))
     lo = pd.Timestamp(start_date)
-    hi = pd.Timestamp(end_date) + pd.Timedelta(days=1)
+    hi = pd.Timestamp(end_date) + pd.Timedelta(1, unit="D")
     df = df[(df["datetime"] >= lo) & (df["datetime"] < hi)].reset_index(drop=True)
     return df[cols]
 

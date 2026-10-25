@@ -180,7 +180,7 @@ def _self_check():
     # 1. no lookahead
     print("-- self-check 1: no lookahead --")
     la_ok = all(t["entry_time"] > t["sig_time"] and
-                t["entry_time"] == t["sig_time"] + pd.Timedelta(hours=1)
+                t["entry_time"] == t["sig_time"] + pd.Timedelta(1, unit="h")
                 for t in real[:500])
     check("entry == signal bar open + 60m, strictly after signal open", la_ok)
 

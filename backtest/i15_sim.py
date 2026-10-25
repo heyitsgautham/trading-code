@@ -140,7 +140,7 @@ def null_random_trades(sym, real_trades, front, perp, rng):
             dte0 = front["dte"].iat[j]
             if np.isnan(dte0) or dte0 <= 0:
                 continue
-            t1 = t0 + pd.Timedelta(hours=round(tr["hold_h"]))
+            t1 = t0 + pd.Timedelta(round(tr["hold_h"]), unit="h")
             if t1 > IS_END or t1 not in idx:
                 continue
             if front["name"].loc[t1] != hop_contract:

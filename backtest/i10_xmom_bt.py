@@ -87,7 +87,7 @@ def run(px, fund, formation_d, hold_d, n_side, start, end, universe,
     for k in range(0, len(idx) - hold_d, hold_d):
         t, t1 = idx[k], idx[k + hold_d]
         # formation return, strictly historical: uses px at t-formation .. t
-        t0 = t - pd.Timedelta(days=formation_d)
+        t0 = t - pd.Timedelta(formation_d, unit="D")
         if t0 < p.index[0]:
             continue
         past = p.loc[:t]

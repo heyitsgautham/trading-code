@@ -39,7 +39,7 @@ def test_mc_size_filter_compares_with_the_20_bars_before_the_mother():
     assert [e["ic_idx"] for e in off] == [10, 23]
     assert [e["ic_idx"] for e in on] == [23]
     assert (on[0]["mc_high"], on[0]["mc_low"]) == (103.0, 97.0)
-    assert on[0]["ic_close_time"] == df30["datetime"].iloc[23] + pd.Timedelta(minutes=30)
+    assert on[0]["ic_close_time"] == df30["datetime"].iloc[23] + pd.Timedelta(30, unit="min")
 
 
 @pytest.fixture(scope="module")
@@ -84,7 +84,7 @@ def test_every_arm_obeys_the_fill_rules(P, arm):
     for t in trades:
         entry, exit_ = pd.Timestamp(t["entry_time"]), pd.Timestamp(t["exit_time"])
         assert exit_ >= entry
-        assert (exit_ - entry) <= pd.Timedelta(minutes=spec["max_hold_min"])
+        assert (exit_ - entry) <= pd.Timedelta(spec["max_hold_min"], unit="min")
         assert prev_exit is None or entry > prev_exit  # one position at a time
         prev_exit = exit_
         assert t["reason"] in {"sl", "tp", "time", "be"}

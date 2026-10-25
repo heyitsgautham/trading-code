@@ -36,7 +36,9 @@ def test_recost_swaps_the_fee_tier_and_applies_tax_and_tds(trades):
 
 def test_published_capital_model_reproduces_simple_carry(trades):
     out = cap.reprice(trades, 2, "2024-01-01", "2024-12-31", usdt_apr=0.0, base_asset_apr=0.0)
-    years = (pd.Timestamp("2024-12-31") - pd.Timestamp("2024-01-01")) / pd.Timedelta(days=365.25)
+    years = (pd.Timestamp("2024-12-31") - pd.Timestamp("2024-01-01")) / pd.Timedelta(
+        365.25, unit="D"
+    )
     net, _ = cap._recost_trades(trades, "taker", 0, 0)
     assert out["carry_pct_yr"] == pytest.approx(round(net.sum() / 2 / years * 100, 4))
     assert out["excess_pct_yr"] == out["total_pct_yr"] == out["carry_pct_yr"]

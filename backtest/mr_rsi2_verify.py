@@ -109,7 +109,7 @@ def simulate_symbol(sym, slip=0.0003, entry_lag_minutes=0, tiebreak="stop_first"
         raw["d"] = raw["datetime"].dt.date
         raw["t"] = raw["datetime"].dt.time
         target_t = pd.Timestamp("09:30").time() if entry_lag_minutes == 15 \
-            else (pd.Timestamp("09:15") + pd.Timedelta(minutes=entry_lag_minutes)).time()
+            else (pd.Timestamp("09:15") + pd.Timedelta(entry_lag_minutes, unit="min")).time()
         sub = raw[raw["t"] == target_t].set_index("d")["open"]
         m1_open_0930 = sub
 

@@ -27,7 +27,7 @@ REGIME_STUDY = os.path.join(RESULTS_DIR, "crypto_regime_study.json")
 IS_START = pd.Timestamp("2022-01-01 00:00:00")
 IS_END = pd.Timestamp("2024-12-31 23:00:00")
 OOS_BOUNDARY = pd.Timestamp("2025-01-01 00:00:00")   # hard wall - never touched
-IS_HOURS = float((IS_END + pd.Timedelta(hours=1) - IS_START) / pd.Timedelta(hours=1))
+IS_HOURS = float((IS_END + pd.Timedelta(1, unit="h") - IS_START) / pd.Timedelta(1, unit="h"))
 
 UNIVERSE = ["BTCUSDT", "ETHUSDT"]
 
@@ -108,7 +108,7 @@ def build_front_next(sym, contracts, perp):
     def pick(rank_):
         sub = allc[allc["rank"] == rank_].set_index("t")[["name", "close", "expiry"]]
         sub = sub.reindex(perp.index)
-        dte = (sub["expiry"] - sub.index) / pd.Timedelta(days=1)
+        dte = (sub["expiry"] - sub.index) / pd.Timedelta(1, unit="D")
         ab = (sub["close"] / perp - 1.0) * 365.0 / dte.replace(0, np.nan)
         sub["dte"] = dte
         sub["ann_basis"] = ab * 100.0   # store as percent, matching T_GRID units

@@ -177,7 +177,7 @@ def main():
 
     regime_map = i12v.load_regime_map()
 
-    oos_hours = (pd.Timestamp(OOS_END) - pd.Timestamp(OOS_START)) / pd.Timedelta(hours=1)
+    oos_hours = (pd.Timestamp(OOS_END) - pd.Timestamp(OOS_START)) / pd.Timedelta(1, unit="h")
 
     out_json = os.path.join(RESULTS_DIR, "i12_oos_read.json")
     results = dict(

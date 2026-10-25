@@ -43,8 +43,8 @@ GRID_MIN = 15             # master demeaning-grid granularity (minutes)
 # timestamp" rule this sliver of Jan-2025 price data is unavoidable and
 # sanctioned; it is NOT used to detect any event and no 2025+ event is ever
 # included (is_mask below filters on the SIGNAL bar timestamp).
-LOAD_START = IS_START - pd.Timedelta(days=40)
-LOAD_END = OOS_START + pd.Timedelta(hours=max(HORIZONS_H)) + pd.Timedelta(days=1)
+LOAD_START = IS_START - pd.Timedelta(40, unit="D")
+LOAD_END = OOS_START + pd.Timedelta(max(HORIZONS_H), unit="h") + pd.Timedelta(1, unit="D")
 
 
 # ---------------------------------------------------------------- data prep

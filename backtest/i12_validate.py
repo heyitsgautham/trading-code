@@ -109,7 +109,7 @@ def build_equity(tr, spot, perp, fund, n_pairs, start, end):
         return pd.Series(1.0, index=days), np.zeros(n_days)
 
     syms = sorted(tr["sym"].unique())
-    day_eod = days + pd.Timedelta(hours=23)
+    day_eod = days + pd.Timedelta(23, unit="h")
 
     daily_spot = spot[syms].resample("D").last().reindex(days).ffill().bfill()
     daily_perp = perp[syms].resample("D").last().reindex(days).ffill().bfill()

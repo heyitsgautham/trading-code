@@ -61,7 +61,7 @@ def load_index_1m(name):
     """idx_1m parquet: epoch 'timestamp' (IST = utc-naive + 5:30), no reliable
     spot volume pre-2025. Returns engine-shaped df (datetime + ohlcv)."""
     df = pd.read_parquet(IDX_1M_DIR / f"{name}.parquet")
-    df["datetime"] = pd.to_datetime(df["timestamp"], unit="s") + pd.Timedelta("5:30:00")
+    df["datetime"] = pd.to_datetime(df["timestamp"], unit="s") + pd.Timedelta(330, unit="min")
     return df[["datetime", "open", "high", "low", "close", "volume"]] \
         .sort_values("datetime").reset_index(drop=True)
 

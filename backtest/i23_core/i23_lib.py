@@ -76,7 +76,7 @@ def sig_weekly_tsmom(df, lw):
     wr = wk.pct_change()
     sig_wk = (wr.rolling(lw).sum() > 0).astype(float)
     eff = sig_wk.shift(1)
-    mondays = wk.index - pd.Timedelta(days=6)
+    mondays = wk.index - pd.Timedelta(6, unit="D")
     eff.index = mondays
     daily = eff.reindex(df["datetime"], method="ffill").fillna(0.0)
     return pd.Series(daily.to_numpy(), index=df.index)

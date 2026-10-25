@@ -324,7 +324,7 @@ def self_check():
 
     def mk(vol, start_date):
         d = pd.DataFrame({"close": ones.copy(), "volume": ones.copy() * vol}, index=idx3)
-        d.loc[:pd.Timestamp(start_date) - pd.Timedelta(days=1)] = np.nan
+        d.loc[:pd.Timestamp(start_date) - pd.Timedelta(1, unit="D")] = np.nan
         return d.dropna()
 
     daily_syn = {
@@ -395,15 +395,15 @@ def self_check():
     pos = fdf[fdf["rate"] > 0]
     assert not pos.empty
     i_mid = len(pos) // 2
-    t0b = pos["datetime"].iloc[i_mid] - pd.Timedelta(hours=2)
-    t1b = pos["datetime"].iloc[i_mid] + pd.Timedelta(hours=10)
+    t0b = pos["datetime"].iloc[i_mid] - pd.Timedelta(2, unit="h")
+    t1b = pos["datetime"].iloc[i_mid] + pd.Timedelta(10, unit="h")
     long_bps_ref = _cf.funding_bps("BTCUSDT", t0b, t1b, +1)
     short_bps_ref = _cf.funding_bps("BTCUSDT", t0b, t1b, -1)
     assert long_bps_ref > 0 > short_bps_ref, (long_bps_ref, short_bps_ref)
     assert abs(long_bps_ref + short_bps_ref) < 1e-9
 
-    full_idx6 = pd.date_range(t0b.floor("h") - pd.Timedelta(hours=5),
-                               t1b.floor("h") + pd.Timedelta(hours=5), freq="1h")
+    full_idx6 = pd.date_range(t0b.floor("h") - pd.Timedelta(5, unit="h"),
+                               t1b.floor("h") + pd.Timedelta(5, unit="h"), freq="1h")
     fgrid6 = build_funding_grid(["BTCUSDT"], full_idx6)
     fcum6 = funding_cumsum_grid(fgrid6).to_numpy()
     eb6 = bar_index(full_idx6, t0b.floor("h"))

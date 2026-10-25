@@ -32,7 +32,7 @@ def btc_regime():
 def load_coin(sym):
     df = pd.read_csv(ONE_M / f"{sym}.csv.gz", parse_dates=["datetime"])
     df = df.dropna(subset=["close"])
-    df = df[(df.datetime >= S - pd.Timedelta(days=40)) & (df.datetime <= E)]
+    df = df[(df.datetime >= S - pd.Timedelta(40, unit="D")) & (df.datetime <= E)]
     return df.sort_values("datetime").reset_index(drop=True)
 
 

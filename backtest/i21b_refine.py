@@ -77,7 +77,7 @@ def main():
                 xday = cal_days[iE + H]
                 bad = False
                 for dd in ca_days.get(sym, ()):
-                    if d_in - pd.Timedelta(days=4) <= dd <= xday + pd.Timedelta(days=1):
+                    if d_in - pd.Timedelta(4, unit="D") <= dd <= xday + pd.Timedelta(1, unit="D"):
                         bad = True
                         break
                 if bad:

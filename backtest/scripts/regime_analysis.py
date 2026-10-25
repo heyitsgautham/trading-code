@@ -27,7 +27,7 @@ START = "2022-01-03"       # align to the 1m stock archive
 
 def nifty_daily():
     df = pd.read_parquet(DATA_DIR.parent / "idx_1m" / "NIFTY.parquet")
-    df["dt"] = pd.to_datetime(df["timestamp"], unit="s") + pd.Timedelta("5:30:00")
+    df["dt"] = pd.to_datetime(df["timestamp"], unit="s") + pd.Timedelta(330, unit="min")
     daily = df.set_index("dt")["close"].resample("1D").last().dropna()
     return daily[daily.index >= START]
 

@@ -185,7 +185,7 @@ def reprice(tr, n_pairs, start, end, denominator_mult=2.00,
     excess %/yr, maxDD, Sharpe, and return/|maxDD|. See module docstring for
     the capital-structure derivation.
     """
-    years = (pd.Timestamp(end) - pd.Timestamp(start)) / pd.Timedelta(days=365.25)
+    years = (pd.Timestamp(end) - pd.Timestamp(start)) / pd.Timedelta(365.25, unit="D")
     if tr.empty:
         return dict(n=0)
 
@@ -317,7 +317,7 @@ def _self_check():
     # exact same cost to reproduce it precisely instead of a fee-tier proxy.
     net_house = tr["gross_bps"].to_numpy() / 1e4 - (4 * 8.0) / 2.0 / 1e4
     tot_house = net_house.sum() / n_pairs
-    years = (pd.Timestamp(end) - pd.Timestamp(start)) / pd.Timedelta(days=365.25)
+    years = (pd.Timestamp(end) - pd.Timestamp(start)) / pd.Timedelta(365.25, unit="D")
     cagr_house = tot_house / float(years) * 100.0
     assert abs(cagr_house - published_cagr) < 0.05, (cagr_house, published_cagr)
     print(f"     house-fee exact reproduction: {round(cagr_house, 4)}% "

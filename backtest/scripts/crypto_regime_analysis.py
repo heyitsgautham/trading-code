@@ -184,7 +184,7 @@ for s in SYMS:
         fdf = fdf[fdf["datetime"] <= MATIC_FUNDING_CUTOFF]
     fund_rows.append(fdf)
 fund = pd.concat(fund_rows, ignore_index=True)
-fund = fund[fund["datetime"] <= pd.Timestamp(FULL_END) + pd.Timedelta(days=1)]
+fund = fund[fund["datetime"] <= pd.Timestamp(FULL_END) + pd.Timedelta(1, unit="D")]
 print(f"funding rows total: {len(fund)}", flush=True)
 
 

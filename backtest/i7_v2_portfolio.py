@@ -169,7 +169,7 @@ def build_portfolio(real_trades_split, P_by_sym, notional, gross_cap_x,
     unhedged_metrics = portfolio_metrics(daily, eq, capital)
 
     grid, net_exp, gross_exp = exposure_series(accepted, notional, start,
-                                                end + pd.Timedelta(hours=1))
+                                                end + pd.Timedelta(1, unit="h"))
     net_frac = net_exp / capital
     gross_frac = gross_exp / capital
     exposure_stats = dict(

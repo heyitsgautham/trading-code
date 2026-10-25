@@ -240,7 +240,7 @@ def self_check():
 
     def mk(vol, start_date):
         d = pd.DataFrame({"close": ones.copy(), "volume": ones.copy() * vol}, index=idx2)
-        d.loc[:pd.Timestamp(start_date) - pd.Timedelta(days=1)] = np.nan
+        d.loc[:pd.Timestamp(start_date) - pd.Timedelta(1, unit="D")] = np.nan
         return d.dropna()
 
     daily_syn = {
@@ -344,14 +344,14 @@ def self_check():
     pos = fdf[fdf["rate"] > 0]
     assert not pos.empty
     i_mid = len(pos) // 2
-    t0 = pos["datetime"].iloc[i_mid] - pd.Timedelta(hours=1)
-    t1 = pos["datetime"].iloc[i_mid] + pd.Timedelta(hours=1)
+    t0 = pos["datetime"].iloc[i_mid] - pd.Timedelta(1, unit="h")
+    t1 = pos["datetime"].iloc[i_mid] + pd.Timedelta(1, unit="h")
     long_cost_bps = _funding_bps("BTCUSDT", t0, t1, +1)
     short_cost_bps = _funding_bps("BTCUSDT", t0, t1, -1)
     assert long_cost_bps > 0 > short_cost_bps, (long_cost_bps, short_cost_bps)
 
     day0 = pd.Timestamp(t0.date())
-    day1 = day0 + pd.Timedelta(days=1)
+    day1 = day0 + pd.Timedelta(1, unit="D")
     weights_long = pd.DataFrame({"BTCUSDT": [1.0, 1.0]}, index=[day0, day1])
     weights_short = pd.DataFrame({"BTCUSDT": [-1.0, -1.0]}, index=[day0, day1])
     close_flat = pd.DataFrame({"BTCUSDT": [100.0, 100.0]}, index=[day0, day1])

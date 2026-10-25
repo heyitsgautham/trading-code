@@ -27,7 +27,7 @@ CIDX = {cfg: i for i, cfg in enumerate(CELLS)}
 def prepare(sym):
     fp = ONE_M / f"{sym}.csv.gz"
     df = pd.read_csv(fp, parse_dates=["datetime"]).dropna(subset=["close"])
-    df = df[(df.datetime >= S - pd.Timedelta(days=40)) & (df.datetime <= E)]
+    df = df[(df.datetime >= S - pd.Timedelta(40, unit="D")) & (df.datetime <= E)]
     df = df.sort_values("datetime").reset_index(drop=True)
     if len(df) < 500000:
         return None

@@ -46,7 +46,7 @@ DPER_CACHE = HERE / "data" / "cache_1m" / "i20a_dper_panel.parquet"
 SEC_DIR = HERE / "data" / "sec_bhavdata"
 OOS_START = pd.Timestamp("2025-01-01")
 PIT_N = 160
-SESSION_START = pd.Timedelta(hours=9, minutes=15)
+SESSION_START = pd.Timedelta(555, unit="min")
 
 RESULTS_RX = re.compile(
     r"(?i)(financial result|audited financial|limited review|quarterly result|q[1-4] results?)")

@@ -65,7 +65,7 @@ def test_entry_needs_the_dte_floor():
 def test_basis_collapse_exit_inside_the_band():
     front, nxt, perp = market()
     # A converges onto the perp by day 5, so its basis collapses to zero.
-    days = (front.index - HOURS[0]) / pd.Timedelta(days=1)
+    days = (front.index - HOURS[0]) / pd.Timedelta(1, unit="D")
     front.loc[front["name"] == "A", "close"] = np.maximum(100.0, 101.0 - days / 5)[
         (front["name"] == "A").to_numpy()
     ]
@@ -83,7 +83,7 @@ def test_roll_chains_the_position_into_the_next_quarter():
     (tr,) = run(front, nxt, perp, roll=True)
     assert tr["n_hops"] == 2
     assert (tr["t0"], tr["t1"]) == (HOURS[0], B_EXP)
-    roll_t = A_EXP - pd.Timedelta(days=D.ROLL_CUTOFF_DAYS)
+    roll_t = A_EXP - pd.Timedelta(D.ROLL_CUTOFF_DAYS, unit="D")
     a_leg = 1 - front.loc[roll_t, "close"] / 101.0
     b_leg = 1 - 100.0 / nxt.loc[roll_t, "close"]
     assert tr["price_bps"] == pytest.approx((a_leg + b_leg) / 2 * 1e4, abs=1e-3)

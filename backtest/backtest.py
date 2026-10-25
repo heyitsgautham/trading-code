@@ -234,7 +234,7 @@ def prepare_symbol(sym, timeframe, date_from=None, date_to=None,
     df = build_signals(components(resample(load_1m(sym), timeframe)),
                        vol_mult=vol_mult, hist_rising=hist_rising,
                        fresh_only=fresh_only, fade=fade, direction=direction)
-    start = df["datetime"].min() + pd.Timedelta(days=WARMUP_DAYS)
+    start = df["datetime"].min() + pd.Timedelta(WARMUP_DAYS, unit="D")
     if date_from:
         start = max(start, pd.Timestamp(date_from))
     df = df[df["datetime"] >= start]

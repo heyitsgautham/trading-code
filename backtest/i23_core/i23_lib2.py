@@ -48,7 +48,7 @@ def _weekly_signed(df, lw):
     wr = wk.pct_change()
     sgn = np.sign(wr.rolling(int(lw)).sum())
     eff = sgn.shift(1)
-    eff.index = wk.index - pd.Timedelta(days=6)
+    eff.index = wk.index - pd.Timedelta(6, unit="D")
     daily = eff.reindex(df["datetime"], method="ffill").fillna(0.0)
     return pd.Series(daily.to_numpy(), index=df.index)
 

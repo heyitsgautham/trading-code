@@ -121,7 +121,7 @@ def run(spot, perp, fund, lookback, thresh_bps, max_hold_h, n_max,
         # ---- exits first, so a closing slot frees up for a new entry
         for s in list(open_pos):
             p = open_pos[s]
-            held_h = (t - p["t0"]) / pd.Timedelta(hours=1)
+            held_h = (t - p["t0"]) / pd.Timedelta(1, unit="h")
             sig_s = sig.get(s, np.nan)
             expired = held_h >= max_hold_h
             turned = (not np.isnan(sig_s)) and sig_s < 0
@@ -167,7 +167,7 @@ def run(spot, perp, fund, lookback, thresh_bps, max_hold_h, n_max,
 def metrics(tr, n_max, start, end):
     if tr.empty:
         return dict(n=0)
-    yrs = (pd.Timestamp(end) - pd.Timestamp(start)) / pd.Timedelta(days=365.25)
+    yrs = (pd.Timestamp(end) - pd.Timestamp(start)) / pd.Timedelta(365.25, unit="D")
     net = tr["net"].values
     sd = net.std(ddof=1)
     # portfolio: capital split across n_max slots, returns compound per slot

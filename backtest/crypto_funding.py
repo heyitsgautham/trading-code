@@ -74,7 +74,7 @@ def _self_check():
 
     # hand-computed 24h window matches the helper
     e0 = dt.iloc[100]
-    e1 = e0 + pd.Timedelta(hours=24)
+    e1 = e0 + pd.Timedelta(24, unit="h")
     hand = df.loc[(dt > e0) & (dt <= e1), "rate"].sum() * 1e4
     assert abs(hand - funding_bps(sym, e0, e1, +1)) < 1e-9, "hand-computed window != helper"
 

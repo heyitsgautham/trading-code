@@ -133,7 +133,7 @@ def each_symbol(syms, timeframe):
         except Exception as e:
             print(f"  {sym}: SKIP ({e})", flush=True)
             continue
-        start = cdf["datetime"].min() + pd.Timedelta(days=WARMUP_DAYS)
+        start = cdf["datetime"].min() + pd.Timedelta(WARMUP_DAYS, unit="D")
         yield k, sym, cdf[cdf["datetime"] >= start].reset_index(drop=True)
 
 

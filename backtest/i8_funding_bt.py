@@ -188,7 +188,7 @@ def self_check(closes, fund):
     s = fund[sym].dropna()
     pos = s[s > 0]
     ts = pos.index[len(pos) // 2]
-    a, b = ts - pd.Timedelta(hours=1), ts + pd.Timedelta(hours=1)
+    a, b = ts - pd.Timedelta(1, unit="h"), ts + pd.Timedelta(1, unit="h")
     long_cost = funding_bps(sym, a, b, +1)
     short_cost = funding_bps(sym, a, b, -1)
     assert long_cost > 0 > short_cost, (long_cost, short_cost)

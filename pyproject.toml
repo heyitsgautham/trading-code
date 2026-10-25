@@ -62,7 +62,13 @@ pythonpath = ["alert-system", "news-alerts", "backtest"]
 markers = [
     "needs_data: reads the real 1m archive under backtest/data, skipped when it is absent",
 ]
-filterwarnings = ["ignore::DeprecationWarning:feedparser.*"]
+filterwarnings = [
+    "ignore::DeprecationWarning:feedparser.*",
+    # NumPy 2.5 deprecates generic-unit timedeltas and will make them an error.
+    # Fail on any in this repo's code; pandas' own resampler still emits one.
+    "error:The 'generic' unit for NumPy timedelta:DeprecationWarning",
+    "ignore:The 'generic' unit for NumPy timedelta:DeprecationWarning:pandas",
+]
 
 [tool.ruff]
 target-version = "py311"

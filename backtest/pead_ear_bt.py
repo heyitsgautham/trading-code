@@ -82,8 +82,8 @@ FUTURES_RT = ROUTES["futures"]["fn"]
 NOTIONAL = 100_000
 SLIP = 0.0003
 OOS_START = pd.Timestamp("2025-01-01")
-SESSION_START = pd.Timedelta(hours=9, minutes=15)
-SESSION_CLOSE = pd.Timedelta(hours=15, minutes=30)
+SESSION_START = pd.Timedelta(555, unit="min")
+SESSION_CLOSE = pd.Timedelta(930, unit="min")
 
 DECILE_CUTS = [0.10, 0.20, 0.30]
 HOLDS = [1, 3, 5, 10]

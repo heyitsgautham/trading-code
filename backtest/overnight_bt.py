@@ -63,7 +63,7 @@ SCENARIOS = {"cash_btst": (cash_costs, 0.0002),
 def simulate_symbol(sym):
     df = build_signals(components(resample(load_1m(sym), 15)),
                        vol_mult=1.5, fresh_only=True, direction="long")
-    start = df["datetime"].min() + pd.Timedelta(days=WARMUP_DAYS)
+    start = df["datetime"].min() + pd.Timedelta(WARMUP_DAYS, unit="D")
     df = df[df["datetime"] >= start].reset_index(drop=True)
     if df.empty:
         return []

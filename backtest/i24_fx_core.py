@@ -233,7 +233,7 @@ def fam_B1(data, p_win, direction, o_end):
             if s == 0:
                 continue
             tr.append(_event_trade(
-                pair, s, pd.Timestamp(day) + pd.Timedelta(hours=8),
+                pair, s, pd.Timestamp(day) + pd.Timedelta(8, unit="h"),
                 bars[8]["open"], bars[o_end]["close"], "time"))
     return pd.DataFrame(tr)
 
@@ -285,7 +285,7 @@ def fam_B2(data, w_start, w_end):
             if nxt not in bars or 20 not in bars:
                 continue
             tr.append(_event_trade(
-                pair, s, pd.Timestamp(day) + pd.Timedelta(hours=nxt),
+                pair, s, pd.Timestamp(day) + pd.Timedelta(nxt, unit="h"),
                 bars[nxt][1]["open"], bars[20][1]["close"], "time"))
     return pd.DataFrame(tr)
 

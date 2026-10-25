@@ -154,7 +154,7 @@ def self_check():
 
     def mk(vol, start_date):
         d = pd.DataFrame({"close": ones.copy(), "volume": ones.copy() * vol}, index=idx2)
-        d.loc[:pd.Timestamp(start_date) - pd.Timedelta(days=1)] = np.nan
+        d.loc[:pd.Timestamp(start_date) - pd.Timedelta(1, unit="D")] = np.nan
         return d.dropna()
 
     daily_syn = {
@@ -204,8 +204,8 @@ def self_check():
     pos = fdf[fdf["rate"] > 0]
     assert not pos.empty
     i_mid = len(pos) // 2
-    t0b = pos["datetime"].iloc[i_mid] - pd.Timedelta(hours=1)
-    t1b = pos["datetime"].iloc[i_mid] + pd.Timedelta(hours=1)
+    t0b = pos["datetime"].iloc[i_mid] - pd.Timedelta(1, unit="h")
+    t1b = pos["datetime"].iloc[i_mid] + pd.Timedelta(1, unit="h")
     long_cost_bps = _funding_bps("BTCUSDT", t0b, t1b, +1)
     short_cost_bps = _funding_bps("BTCUSDT", t0b, t1b, -1)
     assert long_cost_bps > 0 > short_cost_bps, (long_cost_bps, short_cost_bps)

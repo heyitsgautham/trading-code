@@ -250,7 +250,7 @@ def validate_contract_file(path, interval):
     gaps = []
     if n > 1:
         deltas = df["datetime"].diff().dropna()
-        big = deltas[deltas > pd.Timedelta(hours=6)]
+        big = deltas[deltas > pd.Timedelta(6, unit="h")]
         for idx, gap in big.items():
             pos = df.index.get_loc(idx)
             gaps.append({"from": df["datetime"].iloc[pos - 1].strftime("%Y-%m-%d %H:%M:%S"),

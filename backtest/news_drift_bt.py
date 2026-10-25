@@ -38,8 +38,8 @@ HORIZONS = ["h30", "eod", "t1_open", "t1_close", "t3_close"]
 BURST_DEDUPE_MIN = 30                    # same symbol+class within this window = one event
 IS_YEARS = {2022, 2023, 2024}
 GLITCH_DATE = pd.Timestamp("2024-11-01")
-SESSION_LAST_ENTRY = pd.Timedelta(hours=15, minutes=5)   # no intraday entries after 15:05
-EOD_EXIT = pd.Timedelta(hours=15, minutes=15)
+SESSION_LAST_ENTRY = pd.Timedelta(905, unit="min")   # no intraday entries after 15:05
+EOD_EXIT = pd.Timedelta(915, unit="min")
 
 
 def load_events(path):
@@ -55,7 +55,7 @@ def load_events(path):
     ev = ev.sort_values(["symbol", "event_class", "ts"])
     # burst dedupe: keep first filing of a same-class burst
     gap = ev.groupby(["symbol", "event_class"])["ts"].diff()
-    ev = ev[(gap.isna()) | (gap > pd.Timedelta(minutes=BURST_DEDUPE_MIN))]
+    ev = ev[(gap.isna()) | (gap > pd.Timedelta(BURST_DEDUPE_MIN, unit="min"))]
     return ev.sort_values("ts").reset_index(drop=True)
 
 
@@ -98,7 +98,7 @@ def simulate_symbol(sym, events, ca_dates):
         )
         lags = LAGS_MIN if in_session else [0]
         for lag in lags:
-            t_entry = np.datetime64(ts + pd.Timedelta(minutes=lag)) if in_session else None
+            t_entry = np.datetime64(ts + pd.Timedelta(lag, unit="min")) if in_session else None
             if in_session:
                 i0 = np.searchsorted(dts, t_entry, side="left")
                 if i0 >= len(dts) or dates[i0] != d0:      # lag pushed past session end

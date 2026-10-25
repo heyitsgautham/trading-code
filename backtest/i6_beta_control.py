@@ -264,8 +264,8 @@ def _self_check():
     # rather than inventing a date.
     days = [ddate(2026, 2, 2), ddate(2026, 2, 3), ddate(2026, 2, 6),  # 4,5 = weekend gap
             ddate(2026, 2, 9)]                                         # 7,8 = another gap
-    day_table2 = {d: dict(last_close=100.0 + i, last_ts=pd.Timestamp(d) + pd.Timedelta("15h15min"),
-                          first_open=100.0 + i, first_ts=pd.Timestamp(d) + pd.Timedelta("9h15min"))
+    day_table2 = {d: dict(last_close=100.0 + i, last_ts=pd.Timestamp(d) + pd.Timedelta(915, unit="min"),
+                          first_open=100.0 + i, first_ts=pd.Timestamp(d) + pd.Timedelta(555, unit="min"))
                  for i, d in enumerate(days)}
     nd2 = next_day_map(day_table2, days[0], days[-1])
     assert nd2[days[0]]["exit_date"] == days[1]

@@ -24,8 +24,8 @@ RESULTS_DIR = os.path.join(BASE, "results")
 
 IS_START, IS_END = "2022-01-01", "2024-12-31"
 OOS_START, OOS_END = "2025-01-01", "2026-07-31"
-IS_HOURS = int((pd.Timestamp(IS_END) + pd.Timedelta(hours=23) - pd.Timestamp(IS_START))
-               / pd.Timedelta(hours=1)) + 1  # 26304 for the locked window
+IS_HOURS = int((pd.Timestamp(IS_END) + pd.Timedelta(23, unit="h") - pd.Timestamp(IS_START))
+               / pd.Timedelta(1, unit="h")) + 1  # 26304 for the locked window
 
 VOL_WINDOW_H = 30 * 24   # trailing 30-day HOURLY return vol, 720 hours
 MIN_DAYS = 200            # house default, matches i11_core/i11/i12

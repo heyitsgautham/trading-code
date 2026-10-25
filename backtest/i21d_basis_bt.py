@@ -209,7 +209,7 @@ def build_name_windows():
             if e["xpry"] != x["xpry"]:          # roll guard: same contract
                 n_roll += 1
                 continue
-            bad = any(d_e - pd.Timedelta(days=1) <= dd <= d_x + pd.Timedelta(days=1)
+            bad = any(d_e - pd.Timedelta(1, unit="D") <= dd <= d_x + pd.Timedelta(1, unit="D")
                       for dd in ca_days.get(sym, ()))
             if bad:
                 n_ca += 1

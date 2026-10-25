@@ -20,7 +20,7 @@ K_ENT, K_EX = 3.0, 0.5
 def run_coin(sym, regime):
     df = pd.read_csv(ONE_M / f"{sym}.csv.gz", parse_dates=["datetime"]).dropna(
         subset=["close"])
-    df = df[(df.datetime >= S - pd.Timedelta(days=40)) & (df.datetime <= E)]
+    df = df[(df.datetime >= S - pd.Timedelta(40, unit="D")) & (df.datetime <= E)]
     df = df.sort_values("datetime").reset_index(drop=True)
     if len(df) < 500000:
         return None

@@ -338,7 +338,7 @@ def _self_check():
     check("bar0 label = first bar's own timestamp (left)",
           df15["datetime"].iloc[0] == ts1[0])
     check("bar1 label = 15 min after bar0 (left, contiguous)",
-          df15["datetime"].iloc[1] == ts1[0] + pd.Timedelta(minutes=15))
+          df15["datetime"].iloc[1] == ts1[0] + pd.Timedelta(15, unit="min"))
     check("bar0 open = first constituent 1m open",
           df15["open"].iloc[0] == df1["open"].iloc[0])
     check("bar0 close = last (14th) constituent 1m close",
@@ -368,7 +368,7 @@ def _self_check():
         ent = pd.Timestamp(t["entry_time"])
         # entry must be the very next 15m bar's open == signal bar's close,
         # and strictly after the signal bar's own opening label.
-        if not (ent > sig and ent == sig + pd.Timedelta(minutes=15)):
+        if not (ent > sig and ent == sig + pd.Timedelta(15, unit="min")):
             lookahead_ok = False
             break
     check("entry == signal_open+15m, strictly after signal_open", lookahead_ok)

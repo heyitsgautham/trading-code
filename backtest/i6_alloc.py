@@ -225,7 +225,7 @@ def _execute(t, state, sizing, sizing_param, risk_target, calib, capital, compou
 
     if sym_window_cap is not None:
         hist = state["sym_window_hist"].setdefault(t["sym"], [])
-        window_start = t["ent"] - pd.Timedelta(days=sym_window_days)
+        window_start = t["ent"] - pd.Timedelta(sym_window_days, unit="D")
         hist[:] = [(ts, n) for ts, n in hist if ts >= window_start]
         used = sum(n for _, n in hist)
         # rolling-window cap CLIPS too -- same per-symbol-concentration family
@@ -438,7 +438,7 @@ def _demo():
         sym=rng.choice(["AAA", "BBB", "CCC"], n),
         dir=rng.choice([1, -1], n),
         entry_time=dates.astype(str),
-        exit_time=(dates + pd.Timedelta(hours=3)).astype(str),
+        exit_time=(dates + pd.Timedelta(3, unit="h")).astype(str),
         entry=100 + rng.normal(0, 5, n).cumsum() * 0 + 100,
         risk_pct=np.abs(rng.normal(0.02, 0.008, n)) + 0.002,
     ))

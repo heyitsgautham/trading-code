@@ -39,8 +39,8 @@ def main():
 
     bt = btc.set_index("datetime")["close"]
     bret_next = bt.pct_change().shift(-1)
-    qprev = qq.reindex(pd.to_datetime(btc["datetime"]) - pd.Timedelta(days=1)).to_numpy()
-    qprev2 = qq.reindex(pd.to_datetime(btc["datetime"]) - pd.Timedelta(days=2)).to_numpy()
+    qprev = qq.reindex(pd.to_datetime(btc["datetime"]) - pd.Timedelta(1, unit="D")).to_numpy()
+    qprev2 = qq.reindex(pd.to_datetime(btc["datetime"]) - pd.Timedelta(2, unit="D")).to_numpy()
     qcur_prev = np.append(np.nan, qprev[:-1])
     m = ~np.isnan(qprev) & ~np.isnan(qprev2)
     x = qprev[m] / qprev2[m] - 1.0
@@ -59,7 +59,7 @@ def main():
     for name, lookback, side in (("G1_qq1d_L", 1, 1), ("G1-S_qq1d_S", 1, -1),
                                  ("G2_qq3d_L", 3, 1)):
         sig = btc_signal(qq, lookback)
-        s_for_day = sig.reindex(pd.to_datetime(btc["datetime"]) - pd.Timedelta(days=1))
+        s_for_day = sig.reindex(pd.to_datetime(btc["datetime"]) - pd.Timedelta(1, unit="D"))
         pos_full = pd.Series(((s_for_day > 0).astype(float) if side == 1
                               else (s_for_day < 0).astype(float)).to_numpy(),
                              index=btc.index).fillna(0.0)

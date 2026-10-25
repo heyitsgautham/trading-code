@@ -108,11 +108,11 @@ def _self_check():
     feb_days = pd.bdate_range("2024-02-01", "2024-02-29")   # 21 business days
     rows = []
     for i, d in enumerate(jan_days):
-        rows.append(dict(datetime=d + pd.Timedelta(hours=9, minutes=15),
+        rows.append(dict(datetime=d + pd.Timedelta(555, unit="min"),
                           open=100.0, high=100.0, low=100.0, close=float(100 + i),
                           volume=1000.0))
     for i, d in enumerate(feb_days):
-        rows.append(dict(datetime=d + pd.Timedelta(hours=9, minutes=15),
+        rows.append(dict(datetime=d + pd.Timedelta(555, unit="min"),
                           open=200.0, high=200.0, low=200.0, close=200.0,
                           volume=float(500 + i)))
     synth = pd.DataFrame(rows)

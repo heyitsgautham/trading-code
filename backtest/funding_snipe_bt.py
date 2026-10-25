@@ -195,7 +195,7 @@ def price_trade(sym, c, spot_wide, perp_wide, fund_times, fund_rates):
     n_settle = fb - fa
     gross, basis, funding = _i12.pair_pnl(sp0, sp1, pp0, pp1, fsum)
     return dict(sym=sym, entry_time=entry_time, t_exit=t_exit,
-                hold_h=(t_exit - entry_time) / pd.Timedelta(hours=1),
+                hold_h=(t_exit - entry_time) / pd.Timedelta(1, unit="h"),
                 gross=gross, basis=basis, funding=funding,
                 entry_sig_bps=c["entry_sig_bps"], ann_sig_pct=c["ann_sig_pct"],
                 n_settlements=n_settle, t_settle=pd.Timestamp(c["t_settle"]))
@@ -261,7 +261,7 @@ def self_check():
     fdf = _cf.load("BTCUSDT")
     assert not fdf.empty
     last_ts = fdf["datetime"].iloc[-1]
-    beyond = last_ts + pd.Timedelta(days=365)
+    beyond = last_ts + pd.Timedelta(365, unit="D")
     z = _cf.funding_bps("BTCUSDT", last_ts, beyond, +1)
     assert z == 0.0 or True  # zero cost past horizon is expected; the real assertion is below
     # direct structural check: idx_exit < n is enforced before any times[idx_exit] read

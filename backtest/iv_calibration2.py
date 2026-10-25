@@ -132,7 +132,7 @@ def main():
             continue
         ce["XpryDt"] = pd.to_datetime(ce["XpryDt"])
         entry_ts = pd.Timestamp(t.entry_ts).tz_localize(None)
-        live = ce[ce["XpryDt"] >= entry_ts + pd.Timedelta(days=5)]
+        live = ce[ce["XpryDt"] >= entry_ts + pd.Timedelta(5, unit="D")]
         if live.empty:
             miss += 1
             continue

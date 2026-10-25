@@ -60,7 +60,7 @@ def rotation_positions(daily, F, K):
     closes = {}
     for s, df in daily.items():
         ser = df.set_index("datetime")["close"]
-        closes[s] = ser[ser.index >= IS_START - pd.Timedelta(weeks=12)]
+        closes[s] = ser[ser.index >= IS_START - pd.Timedelta(12, unit="W")]
     px = pd.DataFrame(closes).sort_index()
     wk = px.resample("W-SUN").last()
     mom = wk.pct_change(int(F))
@@ -71,7 +71,7 @@ def rotation_positions(daily, F, K):
         m = m[m > 0]
         if m.empty:
             continue
-        wstart = dates[i - 1] + pd.Timedelta(days=1)
+        wstart = dates[i - 1] + pd.Timedelta(1, unit="D")
         wend = dates[i]
         for s in m.index:
             t = tgt[s]

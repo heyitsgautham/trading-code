@@ -180,7 +180,7 @@ def _session_frame(df):
 
 def _nifty_companion():
     df = pd.read_parquet(DATA_DIR.parent / "idx_1m" / "NIFTY.parquet")
-    ts = pd.to_datetime(df["timestamp"], unit="s") + pd.Timedelta(hours=5, minutes=30)
+    ts = pd.to_datetime(df["timestamp"], unit="s") + pd.Timedelta(330, unit="min")
     frame = pd.DataFrame({
         "datetime": ts, "open": df["open"], "high": df["high"],
         "low": df["low"], "close": df["close"], "volume": df["volume"].fillna(0.0),

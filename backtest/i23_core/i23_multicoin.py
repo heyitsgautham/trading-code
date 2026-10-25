@@ -48,7 +48,7 @@ def signals(o, h, l, c):
     out["RSI_S"] = -(rsi < 50).astype(float).where(rsi.notna(), 0.0)
     wk = c.resample("W-SUN").last().pct_change(4)
     sg = np.sign(wk).shift(1)
-    sg.index = wk.index - pd.Timedelta(days=6)
+    sg.index = wk.index - pd.Timedelta(6, unit="D")
     out["WTSMOM"] = pd.Series(sg.reindex(pd.to_datetime(o.index), method="ffill").fillna(0).to_numpy(), index=o.index)
     mb, tb = c.rolling(20).mean(), c.rolling(20).std()
     lower, upper = mb - 2 * tb, mb + 2 * tb
@@ -89,13 +89,13 @@ def main():
         sym = fp.name[len("perp_1h__"):-len(".csv.gz")]
         try:
             df = pd.read_csv(fp, parse_dates=["datetime"]).sort_values("datetime")
-            df = df[(df.datetime >= S - pd.Timedelta(days=140)) & (df.datetime <= E)]
+            df = df[(df.datetime >= S - pd.Timedelta(140, unit="D")) & (df.datetime <= E)]
             df = df.dropna(subset=["close"]).reset_index(drop=True)
         except Exception:
             continue
         if len(df) < 500:
             continue
-        df = df[df.datetime >= S - pd.Timedelta(days=130)]
+        df = df[df.datetime >= S - pd.Timedelta(130, unit="D")]
         if len(df) < 450:
             continue
         try:

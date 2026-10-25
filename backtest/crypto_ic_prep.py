@@ -90,7 +90,7 @@ def build_ic_events(df30, mc_size_filter):
             events.append(dict(
                 ic_idx=t, mc_idx=t - 1,
                 mc_high=h[t - 1], mc_low=l[t - 1],
-                ic_close_time=ts.iloc[t] + pd.Timedelta(minutes=30),
+                ic_close_time=ts.iloc[t] + pd.Timedelta(30, unit="min"),
             ))
     return events
 
@@ -99,7 +99,7 @@ def map_htf_asof(ts_htf, avail_offset_min, values, ts5):
     """Map higher-timeframe arrays onto the 5m index WITHOUT lookahead: a
     value formed on the HTF bar labelled `ts_htf[i]` only becomes usable from
     `ts_htf[i] + avail_offset_min` onward (asof/backward join)."""
-    avail = ts_htf + pd.Timedelta(minutes=avail_offset_min)
+    avail = ts_htf + pd.Timedelta(avail_offset_min, unit="min")
     base = pd.DataFrame({"avail": avail})
     for k, v in values.items():
         base[k] = v

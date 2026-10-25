@@ -84,13 +84,13 @@ def simulate(P, arm, fee_bp, slip_bp, debug=False):
                 continue
             if cur is None:
                 cur = dict(mc_high=e["mc_high"], mc_low=e["mc_low"], start=e["ic_close_time"],
-                           expiry=e["ic_close_time"] + pd.Timedelta(minutes=30 * arm["arm_bars"]),
+                           expiry=e["ic_close_time"] + pd.Timedelta(30 * arm["arm_bars"], unit="min"),
                            ever_broke=False)
             else:
                 if not (cur["mc_low"] <= e["mc_low"] and e["mc_high"] <= cur["mc_high"]):
                     # new MC range escapes the active one -> cancel & re-arm
                     cur = dict(mc_high=e["mc_high"], mc_low=e["mc_low"], start=e["ic_close_time"],
-                               expiry=e["ic_close_time"] + pd.Timedelta(minutes=30 * arm["arm_bars"]),
+                               expiry=e["ic_close_time"] + pd.Timedelta(30 * arm["arm_bars"], unit="min"),
                                ever_broke=False)
                 # else: nested inside current range -> ignore, keep watching original
 
@@ -137,7 +137,7 @@ def simulate(P, arm, fee_bp, slip_bp, debug=False):
             entry = raw_entry * (1 + direc * slip)
             tp = raw_entry + direc * rr * risk
 
-            t_entry1 = t5 + pd.Timedelta(minutes=5)
+            t_entry1 = t5 + pd.Timedelta(5, unit="min")
             j0 = int(np.searchsorted(ts1, np.datetime64(t_entry1), side="left"))
             if j0 >= n1:
                 cur = None
@@ -164,7 +164,7 @@ def simulate(P, arm, fee_bp, slip_bp, debug=False):
                            dbg_j0_ts1=str(pd.Timestamp(ts1[j0])),
                            dbg_max_hold=int(max_hold))
             trades.append(rec)
-            busy_until = pd.Timestamp(ts1[xk]) + pd.Timedelta(minutes=1)
+            busy_until = pd.Timestamp(ts1[xk]) + pd.Timedelta(1, unit="min")
             cur = None
             continue
 
@@ -287,7 +287,7 @@ def simulate_null(P, arm, fee_bp, slip_bp, mode, rng):
             stop = raw_entry - direc * risk
             tp = raw_entry + direc * rr * risk
             entry = raw_entry * (1 + direc * slip)
-            t_entry1 = ts5[j] + pd.Timedelta(minutes=5)
+            t_entry1 = ts5[j] + pd.Timedelta(5, unit="min")
             j0 = int(np.searchsorted(ts1, np.datetime64(t_entry1), side="left"))
             if j0 >= n1:
                 continue
