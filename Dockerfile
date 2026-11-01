@@ -1,6 +1,6 @@
 # One image for the three live dashboards and news-alerts.
 # Each compose service picks its entrypoint; see docker-compose.yml.
-FROM python:3.11-slim-bookworm
+FROM python:3.15-slim-bookworm
 
 COPY --from=ghcr.io/astral-sh/uv:0.9.5 /uv /usr/local/bin/uv
 
